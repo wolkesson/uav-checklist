@@ -2,7 +2,7 @@
   import { isStep, type Checklist } from '../model'
   import Markup from './Markup.svelte'
   import IconButton from './IconButton.svelte'
-  import { ArrowLeft, CircleAlert, OctagonX, RotateCcw } from '@lucide/svelte'
+  import { ArrowLeft, OctagonX, RotateCcw } from '@lucide/svelte'
 
   let { checklist: c, onDone }: { checklist: Checklist; onDone: () => void } = $props()
 
@@ -33,7 +33,6 @@
           <label>
             <input type="checkbox" bind:checked={done[item.id]} />
             <span class="text"><Markup text={item.text} />{#if item.type === 'critical'}<span class="visually-hidden"> (critical)</span>{/if}</span>
-            {#if item.type === 'critical'}<span class="crit-icon"><CircleAlert size={18} aria-hidden="true" /></span>{/if}
             <span class="dots"></span>
             <span class="expected"><Markup text={item.expected ?? ''} /></span>
           </label>
@@ -56,7 +55,7 @@
   .draft-tag { color: var(--draft-fg); font-weight: 700; }
   .bullet label, .bullet .info-row { padding-left: 28px; }
   /* Rows without a tick box line up with the text of rows that have one. */
-  .info-row { display: flex; align-items: center; gap: 10px; padding: 10px 4px 10px 32px; border-bottom: 1px solid var(--border); min-height: 44px; }
+  .info-row { display: flex; align-items: center; gap: 10px; padding: 10px 4px 10px 36px; border-bottom: 1px solid var(--border); min-height: 44px; }
   .notes .info-row { padding-left: 4px; border-bottom: none; min-height: 0; padding-block: 4px; }
   .notes .expected { font-family: inherit; font-weight: 400; text-transform: none; letter-spacing: normal; }
   /* Colours follow the convention in docs/ui-guidelines.md: a bar on the left plus a light tint.
@@ -73,6 +72,7 @@
   .abort .info-row { padding-left: 4px; }
   .abort-icon { display: inline-grid; width: 18px; color: var(--abort); }
   .abort .expected, .abort .text { color: var(--abort); font-weight: 700; }
-  /* Critical: orange marker icon (works on every section colour). */
-  .crit-icon { display: inline-grid; color: var(--crit); }
+  /* Critical: red bold text and a red tick box (same as in print). */
+  .critical .text, .critical .expected { color: var(--critical); font-weight: 700; }
+  .critical input[type=checkbox] { --tick: var(--critical); border-color: var(--critical); }
 </style>

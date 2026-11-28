@@ -69,7 +69,8 @@ function sectionTable(s: ChecklistSection, widthMm: number): Table {
   const rows = s.items.map((it, i) => {
     const abort = it.type === 'abort'
     const fill = abort ? 'E04403' : it.type === 'warning' ? 'FFFF00' : shade[i] ? 'F2F2F2' : undefined
-    const color = abort ? 'FFFFFF' : undefined
+    const critical = it.type === 'critical' // red bold, like the HTML print
+    const color = abort ? 'FFFFFF' : critical ? 'C00000' : undefined
     const bullet = it.type === 'bullet'
     const tabStops = [
       ...(bullet ? [{ type: TabStopType.LEFT, position: mm(6) }] : []),
@@ -77,9 +78,9 @@ function sectionTable(s: ChecklistSection, widthMm: number): Table {
     ]
     const children = [
       ...(bullet ? [new TextRun({ text: '•\t', font: FONT, size: 20, color })] : []),
-      ...runs(it.text, { color }),
+      ...runs(it.text, { color, bold: critical }),
       ...(it.expected
-        ? [new TextRun({ text: '\t', font: FONT, size: 20 }), ...runs(it.expected, { color, bold: s.style === 'emergency' })]
+        ? [new TextRun({ text: '\t', font: FONT, size: 20 }), ...runs(it.expected, { color, bold: s.style === 'emergency' || critical })]
         : []),
     ]
     return new TableRow({
