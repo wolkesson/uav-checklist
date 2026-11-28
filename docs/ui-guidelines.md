@@ -88,9 +88,9 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   note), yellow = warning / caution (Warning note), green = normal / go (Green section),
   blue = information (Blue section). The dropdown names say so ("Blue · information", …).
 - **On screen, a colour is a 6 px bar on the left plus a light tint**; the expected value takes the
-  colour's ink, other text keeps the normal text colour. Critical items get an orange `CircleAlert`
-  marker, Abort notes an `OctagonX` stop icon and bold red text without a tint, so neither can be
-  confused with a section colour.
+  colour's ink, other text keeps the normal text colour. Critical items have bold red text and a red
+  tick box (no icon), also in print, PDF and Word; Abort notes an `OctagonX` stop icon and bold red text
+  without a tint, so neither can be confused with a section colour.
 - **Print and Word keep their own fixed colours** (`src/lib/print/`), independent of the theme.
 
 ## Touch, contrast and readability
@@ -125,7 +125,6 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Edit version and date | `Pen` |
   | Warning in dialogs | `TriangleAlert` |
   | Switch to dark / light mode | `Moon` / `Sun` |
-  | Critical item (when running) | `CircleAlert` |
   | Abort note (when running) | `OctagonX` |
 
 - **Mutually exclusive choices use a dropdown**, not separate toggles. Example: an item is exactly

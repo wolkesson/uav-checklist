@@ -2,7 +2,7 @@
   import { isStep, type Checklist } from '../model'
   import Markup from './Markup.svelte'
   import IconButton from './IconButton.svelte'
-  import { ArrowLeft, CircleAlert, OctagonX, RotateCcw } from '@lucide/svelte'
+  import { ArrowLeft, OctagonX, RotateCcw } from '@lucide/svelte'
 
   let { checklist: c, onDone }: { checklist: Checklist; onDone: () => void } = $props()
 
@@ -33,7 +33,6 @@
           <label>
             <input type="checkbox" bind:checked={done[item.id]} />
             <span class="text"><Markup text={item.text} />{#if item.type === 'critical'}<span class="visually-hidden"> (critical)</span>{/if}</span>
-            {#if item.type === 'critical'}<span class="crit-icon"><CircleAlert size={18} aria-hidden="true" /></span>{/if}
             <span class="dots"></span>
             <span class="expected"><Markup text={item.expected ?? ''} /></span>
           </label>
@@ -73,6 +72,14 @@
   .abort .info-row { padding-left: 4px; }
   .abort-icon { display: inline-grid; width: 18px; color: var(--abort); }
   .abort .expected, .abort .text { color: var(--abort); font-weight: 700; }
-  /* Critical: orange marker icon (works on every section colour). */
-  .crit-icon { display: inline-grid; color: var(--crit); }
+  /* Critical: red bold text and a red tick box (same as in print). */
+  .critical .text, .critical .expected { color: var(--critical); font-weight: 700; }
+  .critical input[type=checkbox] {
+    appearance: none; box-sizing: border-box; width: 16px; height: 16px; min-width: 0; min-height: 0; padding: 0; margin: 0 2px; flex: none; cursor: pointer;
+    border: 2px solid var(--critical); border-radius: 3px; background: var(--bg);
+  }
+  .critical input[type=checkbox]:checked {
+    background: var(--critical) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 12px no-repeat;
+  }
+  .critical input[type=checkbox]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 </style>

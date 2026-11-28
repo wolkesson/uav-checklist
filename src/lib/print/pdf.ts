@@ -22,6 +22,7 @@ const SHADE = color('F2F2F2')
 const ABORT = color('E04403')
 const WARNING = color('FFFF00')
 const DRAFT_RED = color('C00000')
+const CRITICAL = color('C00000') // critical items: red bold text
 const STYLE: Record<SectionStyle, { border: RGB; width: number; titleFill?: RGB }> = {
   normal: { border: BLACK, width: 0.5 },
   info: { border: color('00B0F0'), width: 2.25, titleFill: color('00B0F0') },
@@ -100,16 +101,17 @@ interface RowLayout { text: Line[]; value: Line[]; height: number; item: Checkli
 function layoutRow(item: ChecklistItem, style: SectionStyle, fonts: Fonts, innerWidth: number): RowLayout {
   const lh = SIZE * LINE
   const bullet = item.type === 'bullet'
+  const critical = item.type === 'critical'
   const indent = bullet ? BULLET_INDENT_MM * PT : 0
   let value: Line[] = []
   let valueWidth = 0
   if (item.expected) {
     // The value keeps its natural width up to 75 %; the description wraps first (as in the HTML).
-    value = wrap(parseMarkup(item.expected), fonts, SIZE, innerWidth * 0.75, { bold: style === 'emergency' })
+    value = wrap(parseMarkup(item.expected), fonts, SIZE, innerWidth * 0.75, { bold: style === 'emergency' || critical })
     valueWidth = Math.max(...value.map(lineWidth))
   }
   const textWidth = innerWidth - indent - (item.expected ? valueWidth + GAP_MM * PT : 0)
-  const text = wrap(parseMarkup(item.text), fonts, SIZE, Math.max(textWidth, SIZE * 2))
+  const text = wrap(parseMarkup(item.text), fonts, SIZE, Math.max(textWidth, SIZE * 2), { bold: critical })
   return { text, value, height: Math.max(text.length, value.length, 1) * lh, item }
 }
 
@@ -154,7 +156,7 @@ function drawBox(page: PDFPage, s: ChecklistSection, sl: SectionLayout, from: nu
     const abort = r.item.type === 'abort'
     const fill = abort ? ABORT : r.item.type === 'warning' ? WARNING : shade[i] ? SHADE : undefined
     if (fill) page.drawRectangle({ x: innerX, y: y - r.height, width: innerW, height: r.height, color: fill })
-    const fg = abort ? WHITE : BLACK
+    const fg = abort ? WHITE : r.item.type === 'critical' ? CRITICAL : BLACK
     const left = innerX + PAD_MM * PT
     const right = innerX + innerW - PAD_MM * PT
     if (r.item.type === 'bullet') {

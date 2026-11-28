@@ -60,7 +60,7 @@ On screen, a colour is a **6 px bar on the left plus a light tint**. The expecte
 colour's ink and other text keeps the normal text colour. Two signals deliberately do not use a
 row colour, so they can't be confused with one:
 
-- **Critical**: an orange `CircleAlert` marker (it can sit in any coloured section).
+- **Critical**: bold red text and a red tick box, no icon (also in print, PDF and Word).
 - **Abort**: an `OctagonX` stop icon and bold red text, no tint.
 
 Colour is never the only signal: the dropdowns name each colour, and printouts keep the coloured

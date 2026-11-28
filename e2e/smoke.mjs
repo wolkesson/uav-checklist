@@ -125,6 +125,27 @@ try {
   if ((await firstType.inputValue()) !== 'normal') fail('new item should be Normal')
   await firstType.selectOption('critical')
   if ((await firstType.inputValue()) !== 'critical') fail('item type did not change to Critical')
+  {
+    // Critical: red bold text and a red tick box in Run mode, red bold in print.
+    await page.locator('.item .text').first().fill('Critical step')
+    await page.getByRole('button', { name: 'Run checklist', exact: true }).click()
+    const li = page.locator('.run li.critical').first()
+    const look = await li.evaluate((e) => {
+      const t = getComputedStyle(e.querySelector('.text')); const b = getComputedStyle(e.querySelector('input'))
+      return { color: t.color, weight: t.fontWeight, box: b.borderTopColor, icon: !!e.querySelector('svg') }
+    })
+    if (look.color !== look.box || Number(look.weight) < 700 || look.icon) fail(`critical item in Run mode should be bold red with a red tick box and no icon: ${JSON.stringify(look)}`)
+    await page.getByRole('button', { name: 'Back to checklists' }).click()
+    await page.locator('.card').first().getByRole('button', { name: 'Edit checklist' }).click()
+    await page.getByRole('button', { name: 'Print or export PDF / Word' }).click()
+    const row = page.locator('.sheet .cl-row.critical').first()
+    await row.waitFor({ timeout: 5000 }).catch(() => fail('critical row missing in print'))
+    const p = await row.evaluate((e) => ({ color: getComputedStyle(e).color, weight: getComputedStyle(e).fontWeight }))
+    if (p.color !== 'rgb(192, 0, 0)' || Number(p.weight) < 700) fail(`critical item in print should be bold red: ${JSON.stringify(p)}`)
+    await page.goBack() // back to the list (as tested at the end)
+    await page.locator('.card').first().getByRole('button', { name: 'Edit checklist' }).click()
+    await page.locator('.item .text').first().fill('')
+  }
   await firstType.selectOption('normal')
   for (const name of ['Back to checklists', 'Run checklist', 'Add item', 'Add section', 'Delete item', 'Section actions']) {
     if (!(await page.getByRole('button', { name, exact: true }).count())) fail(`editor button "${name}" missing`)
@@ -315,7 +336,7 @@ try {
 
   if (errors.length) fail('browser errors:\n  ' + errors.join('\n  '))
   await browser.close()
-  if (!process.exitCode) console.log('e2e smoke test passed (bundled fonts, version label and previews list, list icons and menu, tap to run, delete confirmation, editor icons, revision draft/release, item type, notes (warning) and Notes sections, reorder by drag/keyboard/menu with bullet groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, CSP applied)')
+  if (!process.exitCode) console.log('e2e smoke test passed (bundled fonts, version label and previews list, list icons and menu, tap to run, delete confirmation, editor icons, revision draft/release, item type, critical in red, notes (warning) and Notes sections, reorder by drag/keyboard/menu with bullet groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, CSP applied)')
 } finally {
   server.kill()
 }
