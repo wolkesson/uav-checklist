@@ -12,10 +12,11 @@ const item = (text: string, extra: object = {}) => ({ id: newId(), kind: 'check'
 
 describe('PDF export', () => {
   it('builds a PDF for every paper size and column count', async () => {
+    // The sample's SVG logo needs a browser to draw (tested in e2e); here it is left out.
     const [c] = parseFile(JSON.stringify(sample))
     for (const paper of ['A5', 'A4', 'Letter'] as const) {
       for (const columns of [1, 2] as const) {
-        const bytes = await buildPdf({ ...c, print: { paper, columns } })
+        const bytes = await buildPdf({ ...c, logo: undefined, print: { paper, columns } })
         expect(new TextDecoder().decode(bytes.slice(0, 5))).toBe('%PDF-')
         expect((await PDFDocument.load(bytes)).getPageCount()).toBeGreaterThan(0)
       }

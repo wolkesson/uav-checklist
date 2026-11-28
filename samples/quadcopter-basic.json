@@ -1,135 +1,320 @@
 {
   "kind": "uav-checklist",
-  "schemaVersion": 3,
-  "exportedAt": "2026-11-26T00:00:00Z",
+  "schemaVersion": 6,
+  "exportedAt": "2026-11-28T00:00:00Z",
   "checklists": [
     {
       "id": "sample-quadcopter-basic",
       "title": "Basic quadcopter flight (example)",
       "aircraft": "Generic multirotor",
-      "description": "Example only. Replace with your aircraft manufacturer's procedures and your local regulations.",
-      "revision": 1,
-      "updatedAt": "2026-11-26T00:00:00Z",
+      "description": "Example only, showing every feature: section colours, item types, notes, formatting and an SVG logo. Replace with your aircraft manufacturer's procedures and your local regulations.",
+      "revision": 2,
+      "revisionDate": "2026-11-28",
+      "status": "released",
+      "effectivity": "Effectivity: example only, not for operational use",
+      "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMDAiIGhlaWdodD0iODAiIHZpZXdCb3g9IjAgMCAyMDAgODAiPjxyZWN0IHg9IjMiIHk9IjMiIHdpZHRoPSIxOTQiIGhlaWdodD0iNzQiIHJ4PSIxMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMjQyMjFmIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1kYXNoYXJyYXk9IjEyIDgiLz48dGV4dCB4PSIxMDAiIHk9IjUyIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iQXJpYWwsIEhlbHZldGljYSwgc2Fucy1zZXJpZiIgZm9udC1zaXplPSIzMCIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iIzI0MjIxZiI+TE9HTzwvdGV4dD48L3N2Zz4=",
+      "print": {
+        "paper": "A5",
+        "columns": 2
+      },
+      "updatedAt": "2026-11-28T00:00:00Z",
       "sections": [
         {
-          "id": "ce5f0d4e-88a4-4cbc-a014-7b4ffc12930e",
+          "id": "sample-section-1",
           "title": "Planning",
           "items": [
             {
-              "id": "8a491c00-d756-4257-b960-6706003df273",
+              "id": "sample-item-01",
               "kind": "check",
               "text": "Airspace / restrictions checked",
               "expected": "CHECKED",
               "type": "critical"
             },
             {
-              "id": "4089ad3b-1cc6-49b2-8ce6-09c2bf817118",
+              "id": "sample-item-02",
+              "kind": "check",
+              "text": "NOTAMs and local rules",
+              "expected": "CHECKED",
+              "type": "bullet"
+            },
+            {
+              "id": "sample-item-03",
               "kind": "check",
               "text": "Weather and wind within limits",
               "expected": "CHECKED",
               "type": "critical"
             },
             {
-              "id": "36ee257c-ccb6-43ed-8487-f6570739aa54",
+              "id": "sample-item-04",
               "kind": "check",
               "text": "Flight authorisation / registration valid",
               "expected": "VALID"
+            },
+            {
+              "id": "sample-item-05",
+              "kind": "note",
+              "text": "Brief the crew on the *emergency procedures* below",
+              "expected": ""
             }
           ]
         },
         {
-          "id": "d700d154-65e9-43a4-81ed-3c2ff2b6c04f",
+          "id": "sample-section-2",
+          "title": "First flight of the day",
+          "style": "info",
+          "items": [
+            {
+              "id": "sample-item-06",
+              "kind": "check",
+              "text": "Firmware and app versions as approved",
+              "expected": "CHECKED"
+            },
+            {
+              "id": "sample-item-07",
+              "kind": "check",
+              "text": "Compass calibration (new location)",
+              "expected": "DONE"
+            }
+          ]
+        },
+        {
+          "id": "sample-section-3",
           "title": "Pre-flight",
           "items": [
             {
-              "id": "73bd9545-7e7a-432a-aaa3-df86e1ba94a4",
+              "id": "sample-item-08",
               "kind": "check",
               "text": "Airframe and arms undamaged",
               "expected": "CHECKED"
             },
             {
-              "id": "66c6a670-2d0a-42f9-898b-a3b4429b66c4",
+              "id": "sample-item-09",
               "kind": "check",
               "text": "Propellers secure, no damage",
               "expected": "CHECKED",
               "type": "critical"
             },
             {
-              "id": "2451a3b1-a51b-4b34-9c06-494529a318e8",
+              "id": "sample-item-10",
               "kind": "check",
               "text": "Flight battery charged",
               "expected": "> 90 %",
               "type": "critical"
             },
             {
-              "id": "7974d5a9-01b6-429d-9eca-ce7dceca651d",
+              "id": "sample-item-11",
+              "kind": "check",
+              "text": "Battery temperature",
+              "expected": "> 15 °C",
+              "type": "bullet"
+            },
+            {
+              "id": "sample-item-12",
               "kind": "check",
               "text": "Controller battery charged",
               "expected": "> 50 %"
             },
             {
-              "id": "f1e77755-2d2b-4920-820b-c8b0f73fdec4",
+              "id": "sample-item-13",
               "kind": "check",
               "text": "Camera / payload secured",
               "expected": "CHECKED"
+            },
+            {
+              "id": "sample-item-14",
+              "kind": "note",
+              "text": "Do not fly with a swollen or damaged battery",
+              "expected": "",
+              "type": "warning"
             }
           ]
         },
         {
-          "id": "6c9cab13-2924-42cd-8c4d-575b7ea236f2",
+          "id": "sample-section-4",
           "title": "Before takeoff",
           "items": [
             {
-              "id": "d77042e3-1a29-40a4-872a-e9d857ddf505",
+              "id": "sample-item-15",
               "kind": "check",
               "text": "Takeoff area clear",
               "expected": "CLEAR",
               "type": "critical"
             },
             {
-              "id": "1c00bd4b-9ce1-4b64-a8dd-a6e9bb10aec1",
+              "id": "sample-item-16",
+              "kind": "check",
+              "text": "Personnel and observers briefed",
+              "expected": "BRIEFED",
+              "type": "bullet"
+            },
+            {
+              "id": "sample-item-17",
               "kind": "check",
               "text": "GNSS lock / home point set",
               "expected": "SET",
               "type": "critical"
             },
             {
-              "id": "e93705d9-01bc-408c-a3a6-f5b483b56a82",
+              "id": "sample-item-18",
               "kind": "check",
               "text": "Return-to-home altitude",
               "expected": "SET",
               "type": "critical"
             },
             {
-              "id": "cbbc3a10-a838-49f1-a59d-dea635846734",
+              "id": "sample-item-19",
               "kind": "check",
               "text": "Compass / IMU status",
               "expected": "OK"
+            },
+            {
+              "id": "sample-item-20",
+              "kind": "note",
+              "text": "Wind at takeoff",
+              "expected": "max 10 m/s",
+              "type": "warning"
+            },
+            {
+              "id": "sample-item-21",
+              "kind": "note",
+              "text": "**Any** warning on the controller",
+              "expected": "ABORT",
+              "type": "abort"
             }
           ]
         },
         {
-          "id": "c68fe798-9e41-4d44-be13-4cb6a8fd37f2",
+          "id": "sample-section-5",
+          "title": "Takeoff",
+          "style": "green",
+          "items": [
+            {
+              "id": "sample-item-22",
+              "kind": "check",
+              "text": "Climb to 3 m and hover",
+              "expected": "10 s"
+            },
+            {
+              "id": "sample-item-23",
+              "kind": "check",
+              "text": "Controls respond normally",
+              "expected": "CHECKED"
+            },
+            {
+              "id": "sample-item-24",
+              "kind": "check",
+              "text": "Continue the mission",
+              "expected": "GO"
+            }
+          ]
+        },
+        {
+          "id": "sample-section-6",
+          "title": "Lost link",
+          "style": "emergency",
+          "items": [
+            {
+              "id": "sample-item-25",
+              "kind": "check",
+              "text": "Return-to-home",
+              "expected": "ACTIVE",
+              "type": "critical"
+            },
+            {
+              "id": "sample-item-26",
+              "kind": "check",
+              "text": "Inform observers and ATC if needed",
+              "expected": "DONE"
+            },
+            {
+              "id": "sample-item-27",
+              "kind": "note",
+              "text": "No return within 2 min",
+              "expected": "LAND / RECOVER",
+              "type": "abort"
+            }
+          ]
+        },
+        {
+          "id": "sample-section-7",
+          "title": "Low battery",
+          "style": "emergency",
+          "items": [
+            {
+              "id": "sample-item-28",
+              "kind": "check",
+              "text": "Return or land at the nearest safe spot",
+              "expected": "NOW",
+              "type": "critical"
+            },
+            {
+              "id": "sample-item-29",
+              "kind": "note",
+              "text": "Battery at 20 %",
+              "expected": "LAND",
+              "type": "warning"
+            }
+          ]
+        },
+        {
+          "id": "sample-section-8",
           "title": "Post-flight",
           "items": [
             {
-              "id": "74659b19-9436-4738-9000-fe5f997cf76d",
+              "id": "sample-item-30",
               "kind": "check",
               "text": "Motors disarmed",
               "expected": "DISARMED",
               "type": "critical"
             },
             {
-              "id": "b9e061ee-c6c8-42e2-94cd-dcf19379b4c9",
+              "id": "sample-item-31",
               "kind": "check",
               "text": "Battery removed",
               "expected": "REMOVED"
             },
             {
-              "id": "7a1467b3-0799-4e68-8372-0a3ec39da74e",
+              "id": "sample-item-32",
               "kind": "check",
               "text": "Flight logged",
               "expected": "LOGGED"
+            }
+          ]
+        },
+        {
+          "id": "sample-section-9",
+          "title": "Limits and performance (example figures)",
+          "style": "notes",
+          "items": [
+            {
+              "id": "sample-item-33",
+              "kind": "note",
+              "text": "Max wind",
+              "expected": "10 m/s"
+            },
+            {
+              "id": "sample-item-34",
+              "kind": "note",
+              "text": "Max altitude",
+              "expected": "120 m AGL"
+            },
+            {
+              "id": "sample-item-35",
+              "kind": "note",
+              "text": "Operating temperature",
+              "expected": "-10 to 40 °C"
+            },
+            {
+              "id": "sample-item-36",
+              "kind": "note",
+              "text": "Hover time, full battery",
+              "expected": "approx. 25 min"
+            },
+            {
+              "id": "sample-item-37",
+              "kind": "note",
+              "text": "Max climb acceleration",
+              "expected": "4 m/s^2^"
             }
           ]
         }
