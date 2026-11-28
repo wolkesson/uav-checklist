@@ -6,6 +6,9 @@
   import ChecklistRunner from './lib/components/ChecklistRunner.svelte'
   import PrintView from './lib/print/PrintView.svelte'
   import { formatHash, parseHash, type View } from './lib/route'
+  import IconButton from './lib/components/IconButton.svelte'
+  import { Moon, Sun } from '@lucide/svelte'
+  import { theme, toggleTheme } from './lib/theme.svelte'
 
   // Opening a checklist view from the list pushes one history entry; moving between
   // edit/run/print replaces it. So browser Back always returns to the list.
@@ -33,8 +36,15 @@
   }
 </script>
 
-<header>
-  <button class="link brand" onclick={() => go({ name: 'list' })}>UAV Checklist</button>
+<header class="app-header">
+  <a class="brand" href="./" onclick={(e) => { e.preventDefault(); go({ name: 'list' }) }}>
+    <img src="./favicon.svg" width="36" height="36" alt="" />
+    <span class="wordmark">UAV Checklist</span>
+  </a>
+  <span class="spacer"></span>
+  <!-- Light switch: the system setting is the default (theme.svelte.ts). -->
+  <IconButton icon={theme.current === 'dark' ? Sun : Moon} tipAlign="end"
+    label={theme.current === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} onclick={toggleTheme} />
 </header>
 
 <main>

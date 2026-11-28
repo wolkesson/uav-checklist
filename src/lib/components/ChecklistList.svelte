@@ -78,8 +78,8 @@
     flex: 1; min-width: 0; display: grid; gap: 2px; text-align: left;
     background: none; border: none; border-radius: 8px; padding: 12px; cursor: pointer;
   }
-  .card-main:hover { background: color-mix(in srgb, var(--accent) 6%, transparent); }
-  .card-main:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .card-main:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+  .card-main:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
   .card-main strong, .card-main span { overflow-wrap: anywhere; }
   .actions { flex: none; padding-right: 12px; }
   /* Narrow screens: tap the checklist to run it; no separate Run button. */
