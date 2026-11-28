@@ -3,7 +3,7 @@
   import { ArrowDown, ArrowLeft, ArrowUp, CircleCheck, FilePlus, ImageUp, Lock, LockOpen, Pen, Play, Plus, Printer, Share, Trash2 } from '@lucide/svelte'
   import { ITEM_TYPE_GROUPS, itemType, setItemType, newItem, newSection, SECTION_STYLES, type Checklist, type ChecklistItem, type ItemType, type SectionStyle } from '../model'
   import { touch } from '../store.svelte'
-  import { imageFileToPng } from '../image'
+  import { imageFileToLogo } from '../image'
   import { plainText } from '../markup'
   import { LOGO_MAX } from '../print/geometry'
   import ConfirmDialog from './ConfirmDialog.svelte'
@@ -81,10 +81,12 @@
     logoError = ''
     if (!file) return
     try {
-      c.logo = await imageFileToPng(file)
+      c.logo = await imageFileToLogo(file)
       touch(c)
-    } catch {
-      logoError = 'Could not read that image. Use PNG, JPG, GIF or SVG.'
+    } catch (err) {
+      logoError = (err as Error).message === 'SVG too large'
+        ? 'That SVG is larger than 300 kB. Simplify it or use a PNG.'
+        : 'Could not read that image. Use SVG, PNG, JPG or GIF.'
     }
     input.value = ''
   }

@@ -2,7 +2,7 @@
  * Checklist data model. This is the contract for storage and for import/export
  * files, so changes must bump SCHEMA_VERSION and add a migration in migrate().
  */
-export const SCHEMA_VERSION = 5
+export const SCHEMA_VERSION = 6
 export const FILE_KIND = 'uav-checklist'
 
 /**
@@ -113,7 +113,10 @@ export interface Checklist {
   revisionDatePinned?: boolean
   /** Footer text on every printed page, e.g. aircraft and app versions it applies to. */
   effectivity?: string
-  /** Company logo for the printed header, as a PNG data URL. Travels with exported files. */
+  /**
+   * Company logo for the printed header, as an SVG or PNG data URL (other uploads become PNG).
+   * Travels with exported files.
+   */
   logo?: string
   print?: PrintSettings
   updatedAt: string
@@ -186,6 +189,8 @@ export function migrate(data: { schemaVersion: number; checklists: unknown[] }):
       for (const s of c.sections ?? []) for (const i of s.items ?? []) if (i.type === 'abort') i.kind = 'note'
     }
   }
+  // v5 -> v6: `logo` may now also be an SVG data URL. No change to old data; the bump makes
+  // older app versions (whose Word export cannot handle SVG) refuse newer files with a clear message.
   data.checklists.forEach(assertChecklist)
   return data.checklists as Checklist[]
 }

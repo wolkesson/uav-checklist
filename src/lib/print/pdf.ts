@@ -12,6 +12,7 @@ import { geometry } from './geometry'
 import { layout, type MeasuredSection } from './layout'
 import { safeFilename } from '../io'
 import { isDraft, revisionText } from '../revision'
+import { logoToPng } from '../image'
 
 const PT = 72 / 25.4 // points per mm
 const color = (hex: string): RGB => rgb(parseInt(hex.slice(0, 2), 16) / 255, parseInt(hex.slice(2, 4), 16) / 255, parseInt(hex.slice(4, 6), 16) / 255)
@@ -170,12 +171,14 @@ function drawBox(page: PDFPage, s: ChecklistSection, sl: SectionLayout, from: nu
   return height
 }
 
-async function embedLogo(doc: PDFDocument, dataUrl: string): Promise<PDFImage | null> {
+async function embedLogo(doc: PDFDocument, logo: string): Promise<PDFImage | null> {
+  // PDF cannot embed SVG: SVG logos are drawn to a PNG first (high enough for print, 240 px for 10 mm).
+  const dataUrl = await logoToPng(logo)
   const [meta, b64] = dataUrl.split(',')
   const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
   if (meta.includes('png')) return doc.embedPng(bytes)
   if (meta.includes('jpeg') || meta.includes('jpg')) return doc.embedJpg(bytes)
-  return null // logos are stored as PNG; other formats are skipped
+  return null // logos are stored as SVG or PNG; other formats are skipped
 }
 
 export async function buildPdf(c: Checklist): Promise<Uint8Array> {
