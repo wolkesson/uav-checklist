@@ -63,12 +63,12 @@
   dialog::backdrop { background: rgba(0, 0, 0, .45); }
   .head { display: flex; gap: 10px; align-items: center; }
   .warn { color: var(--danger); display: inline-grid; }
-  .ok { color: var(--accent); display: inline-grid; }
+  .ok { color: var(--accent-ink); display: inline-grid; }
   h2 { font-size: 1.15rem; margin: 0; overflow-wrap: anywhere; text-transform: none; letter-spacing: normal; }
   p { margin: 12px 0 20px; color: var(--muted); }
   .buttons { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
   .buttons button { min-height: 40px; padding: 6px 16px; }
   .primary-solid { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
   .danger-solid { background: var(--danger-solid); border-color: var(--danger-solid); color: #fff; font-weight: 600; }
-  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 </style>

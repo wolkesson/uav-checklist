@@ -10,7 +10,7 @@ and can be deployed in an airgapped environment.
 
 - Create and edit checklists: sections (flight phases), items, expected response, critical flag, revision number
 - Run mode: tick items off, progress and open-critical count, reset; printable
-- Import / export as JSON files (single list or all)
+- Import / export checklists as JSON files
 - Print layout matching a Word checklist: header with logo, title and revision; footer with
   effectivity and page number; black / blue / green / red section boxes and notes without a box; striped rows; bullets; notes without tick boxes (normal, yellow warning, red abort)
 - Paper size A5 (default), A4 or Letter; one or two (default) columns
@@ -77,6 +77,7 @@ src/lib/print/          print layout engine, print preview, Word export
 samples/                example checklist files
 scripts/                offline packaging + local server
 docs/adr/               architecture decisions
+docs/brand.md           brand: icon, colours, themes
 ```
 
 ## Licence

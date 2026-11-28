@@ -77,8 +77,8 @@
   /* Solid red, not just a red icon: readable on low-contrast and sunlit screens. */
   .icon-btn.danger { background: var(--danger-solid); border-color: var(--danger-solid); color: #fff; }
   /* Toggle that is on: accent outline and tint, plus the icon in the accent colour. */
-  .icon-btn.pressed { border-color: var(--accent); background: var(--pressed-bg); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-  .icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .icon-btn.pressed { border-color: var(--accent-ink); background: var(--pressed-bg); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-ink); }
+  .icon-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
   /* Tooltip styles are shared in app.css (.has-tip). */
 </style>
