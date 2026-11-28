@@ -75,6 +75,11 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - An item moves **together with its bullets** and lands only between whole groups; a single bullet
   moves on its own.
 
+## Installing
+- **iOS / iPadOS in a browser tab** (not yet on the home screen): the header shows **Add to Home
+  Screen** (`SquarePlus`), which opens the three steps (Share, Add to Home Screen, Add). iOS has no
+  install prompt an app can trigger. Elsewhere the button is hidden (`src/lib/install.ts`).
+
 ## Colour and themes
 (Why and the full token table: `docs/brand.md`.)
 - **Q1 "Hi-vis" palette** (tokens in `src/app.css`): warm graphite and concrete with safety yellow.
@@ -125,6 +130,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Edit version and date | `Pen` |
   | Warning in dialogs | `TriangleAlert` |
   | Switch to dark / light mode | `Moon` / `Sun` |
+  | Add to Home Screen (iOS only, header) | `SquarePlus` |
   | Abort note (when running) | `OctagonX` |
 
 - **Mutually exclusive choices use a dropdown**, not separate toggles. Example: an item is exactly

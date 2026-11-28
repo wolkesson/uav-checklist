@@ -24,6 +24,10 @@ APP-6 / MIL-STD-2525 UAV symbol** (a filled chevron), with two ticked rows on th
 - Board outline and row lines: concrete white `#f7f6f2`. Chevron clip and ticks: safety yellow `#ffc72c`.
 - The chevron has a graphite outline (knockout) where it overlaps the board.
 - Used as the favicon, the PWA icon and in the app header (36 px) next to the wordmark.
+- **PNG versions are generated at build time** from `public/favicon.svg` (`app-icons.ts`, using
+  resvg): `apple-touch-icon.png` (180 px, iOS home screen), `icon-192.png`, `icon-512.png` and
+  `icon-maskable-512.png`. The apple-touch and maskable icons are full bleed (square tile), because
+  iOS and Android round the corners themselves. PNGs are never committed (`.gitignore`).
 - Below 32 px it becomes a plain clipboard. That is accepted; a simplified small version can be
   drawn later if needed.
 

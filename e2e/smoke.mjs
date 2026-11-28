@@ -2,7 +2,7 @@
 // Browser smoke test of the production build, run with the production
 // Content-Security-Policy from public/_headers applied (the local preview server
 // does not send it, Cloudflare does). Usage: npm run e2e  (builds first)
-import { chromium } from 'playwright'
+import { chromium, devices } from 'playwright'
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
@@ -334,9 +334,34 @@ try {
   if ((await themeOf()) !== 'light') fail('theme switch did not turn dark mode off')
   if ((await page.evaluate(() => localStorage.getItem('uav-checklist-theme'))) !== null) fail('back on the system theme, no choice should be stored')
 
+  // Home screen icons: PNGs generated from favicon.svg (iOS ignores SVG icons).
+  const touchHref = await page.locator('link[rel="apple-touch-icon"]').getAttribute('href')
+  const touch = await page.request.get(new URL(touchHref, BASE).href)
+  const touchPng = await touch.body()
+  if (!touch.ok() || touch.headers()['content-type'] !== 'image/png' || touchPng.readUInt32BE(16) !== 180 || touchPng.readUInt32BE(20) !== 180) fail('apple-touch-icon is not a 180 x 180 PNG')
+  const manifest = await (await page.request.get(new URL(await page.locator('link[rel="manifest"]').getAttribute('href'), BASE).href)).json()
+  for (const size of ['192x192', '512x512']) if (!manifest.icons.some((i) => i.sizes === size && i.type === 'image/png')) fail(`manifest has no ${size} PNG icon`)
+  if (await page.getByRole('button', { name: 'Add to Home Screen' }).count()) fail('Add to Home Screen should only show on iOS')
+
+  // iPhone (not installed): the header offers the steps to add the app to the home screen.
+  const ios = await browser.newContext({ ...devices['iPhone 13'] })
+  await ios.route(`${BASE}**`, async (route) => {
+    const r = await route.fetch()
+    await route.fulfill({ response: r, headers: { ...r.headers(), 'content-security-policy': csp } })
+  })
+  const phone = await ios.newPage()
+  phone.on('pageerror', (e) => errors.push(e.message))
+  await phone.goto(BASE)
+  await phone.getByRole('button', { name: 'Add to Home Screen' }).click({ timeout: 5000 }).catch(() => fail('no Add to Home Screen button on iPhone'))
+  const addDialog = phone.getByRole('dialog', { name: 'Add to Home Screen' })
+  await addDialog.waitFor({ timeout: 3000 }).catch(() => fail('Add to Home Screen steps did not open'))
+  await addDialog.getByRole('button', { name: 'OK' }).click()
+  if (await addDialog.isVisible()) fail('Add to Home Screen dialog did not close')
+  await ios.close()
+
   if (errors.length) fail('browser errors:\n  ' + errors.join('\n  '))
   await browser.close()
-  if (!process.exitCode) console.log('e2e smoke test passed (bundled fonts, version label and previews list, list icons and menu, tap to run, delete confirmation, editor icons, revision draft/release, item type, critical in red, notes (warning) and Notes sections, reorder by drag/keyboard/menu with bullet groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, CSP applied)')
+  if (!process.exitCode) console.log('e2e smoke test passed (bundled fonts, version label and previews list, list icons and menu, tap to run, delete confirmation, editor icons, revision draft/release, item type, critical in red, notes (warning) and Notes sections, reorder by drag/keyboard/menu with bullet groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, home screen icons and iOS Add to Home Screen, CSP applied)')
 } finally {
   server.kill()
 }
