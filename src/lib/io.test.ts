@@ -70,6 +70,20 @@ describe('schema v4 -> v5 (green and notes sections, note items)', () => {
   })
 })
 
+describe('schema v5 -> v6 (SVG logos)', () => {
+  it('loads v5 files unchanged, PNG logo included', () => {
+    const logo = 'data:image/png;base64,iVBORw0KGgo='
+    const v5 = { kind: 'uav-checklist', schemaVersion: 5, exportedAt: '', checklists: [
+      { id: 'a', title: 'T', revision: 1, status: 'draft', updatedAt: '', logo, sections: [
+        { id: 's', title: 'S', items: [{ id: '1', kind: 'check', text: 'x' }] },
+      ] },
+    ] }
+    const [c] = parseFile(JSON.stringify(v5))
+    expect(c.logo).toBe(logo)
+    expect(c.sections[0].items[0].text).toBe('x')
+  })
+})
+
 describe('item types', () => {
   const item = (): ChecklistItem => ({ id: 'i', kind: 'check', text: 'x' })
   it('sets kind and variant from one choice and reads it back', () => {

@@ -27,6 +27,7 @@
 
 <style>
   .version-tag {
+    font-family: var(--font-mono);
     position: fixed; z-index: 5;
     right: max(8px, env(safe-area-inset-right, 0px));
     bottom: max(6px, env(safe-area-inset-bottom, 0px));

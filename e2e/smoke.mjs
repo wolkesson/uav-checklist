@@ -11,6 +11,8 @@ const BASE = `http://127.0.0.1:${PORT}/`
 const csp = readFileSync(new URL('../public/_headers', import.meta.url), 'utf8')
   .match(/Content-Security-Policy:\s*(.+)/)[1].trim()
 // 2x1 px PNG: a generated test logo, so no real logo is ever needed in the repo.
+// Generated test SVG logo (viewBox only, plus a script and an event handler that must be removed).
+const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 50" onload="alert(1)"><script>alert(2)</script><rect width="200" height="50" fill="#1f6feb"/><circle cx="25" cy="25" r="18" fill="#ffc72c"/></svg>')
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DwnwEIGAEAHPAD/dK8i6IAAAAASUVORK5CYII=', 'base64')
 
 const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--host', '127.0.0.1', '--strictPort'], {
@@ -37,6 +39,14 @@ try {
   page.on('console', (m) => m.type() === 'error' && !m.location()?.url?.includes('api.github.com') && errors.push(m.text()))
 
   await page.goto(BASE)
+
+  // Bundled fonts (no CDN) load under the production CSP: Inter for text, JetBrains Mono for values.
+  const fontsOk = await page.evaluate(async () => {
+    await document.fonts.ready
+    await Promise.all([document.fonts.load('16px "Inter Variable"'), document.fonts.load('16px "JetBrains Mono Variable"')])
+    return document.fonts.check('16px "Inter Variable"') && document.fonts.check('16px "JetBrains Mono Variable"')
+  })
+  if (!fontsOk) fail('bundled fonts (Inter, JetBrains Mono) did not load')
 
   // Version label, bottom right: starts with the app version from package.json.
   const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
@@ -100,8 +110,15 @@ try {
   await page.locator('.logo-drop').hover()
   await remove.click({ timeout: 3000 }).catch(() => fail('Remove logo not clickable on hover'))
   await page.getByRole('button', { name: 'Logo Click to upload' }).waitFor({ timeout: 3000 }).catch(() => fail('removing the logo did not empty the area'))
-  await page.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG })
-  await page.locator('.logo-pick img').waitFor({ timeout: 5000 }).catch(() => fail('re-uploading the logo failed'))
+  // Re-upload as SVG: kept as SVG (not turned into PNG), cleaned, and given a size from its viewBox.
+  // Print preview, PDF and Word below then all use the SVG logo.
+  await page.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: SVG })
+  await page.locator('.logo-pick img').waitFor({ timeout: 5000 }).catch(() => fail('uploading an SVG logo failed'))
+  await page.waitForFunction(() => document.querySelector('.logo-pick img')?.getAttribute('src')?.startsWith('data:image/svg+xml'), null, { timeout: 5000 })
+    .catch(() => fail('SVG logo was not kept as SVG'))
+  const svgText = await page.locator('.logo-pick img').evaluate((img) => atob(img.getAttribute('src').split(',')[1]))
+  if (/<script|onload/i.test(svgText)) fail('SVG logo still contains a script or event handler')
+  if (!/width="\d+"/.test(svgText) || !/height="240"/.test(svgText)) fail(`SVG logo did not get a size from its viewBox: ${svgText.slice(0, 120)}`)
 
   // Editor: an item is exactly one type, chosen in a dropdown.
   const firstType = page.getByLabel('Item type').first()
@@ -251,12 +268,19 @@ try {
   else {
     const head = (await import('node:fs')).readFileSync(await pdf.path()).subarray(0, 5).toString()
     if (head !== '%PDF-') fail(`Export PDF file is not a PDF (starts with ${JSON.stringify(head)})`)
+    // The SVG logo is embedded as a (PNG) image.
+    if (!(await import('node:fs')).readFileSync(await pdf.path()).includes('/Subtype /Image')) fail('PDF has no logo image')
   }
   const [download] = await Promise.all([
     page.waitForEvent('download', { timeout: 10000 }),
     page.getByRole('button', { name: 'Export Word' }).click(),
   ]).catch(() => [null])
   if (!download || !download.suggestedFilename().endsWith('.docx')) fail('Word export did not download a .docx')
+  else {
+    // The SVG logo goes into Word as SVG with a PNG fallback (file names in the zip are plain text).
+    const docx = (await import('node:fs')).readFileSync(await download.path()).toString('latin1')
+    if (!/media\/[^"]*\.svg/.test(docx) || !/media\/[^"]*\.png/.test(docx)) fail('Word file is missing the SVG logo or its PNG fallback')
+  }
 
   // Browser Back returns to the list from print (opened via the editor) and from edit.
   await page.goBack()
@@ -291,7 +315,7 @@ try {
 
   if (errors.length) fail('browser errors:\n  ' + errors.join('\n  '))
   await browser.close()
-  if (!process.exitCode) console.log('e2e smoke test passed (version label and previews list, list icons and menu, tap to run, delete confirmation, editor icons, revision draft/release, item type, notes (warning) and Notes sections, reorder by drag/keyboard/menu with bullet groups and across sections, logo upload, print preview, PDF and Word export, Back button, light switch, CSP applied)')
+  if (!process.exitCode) console.log('e2e smoke test passed (bundled fonts, version label and previews list, list icons and menu, tap to run, delete confirmation, editor icons, revision draft/release, item type, notes (warning) and Notes sections, reorder by drag/keyboard/menu with bullet groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, CSP applied)')
 } finally {
   server.kill()
 }

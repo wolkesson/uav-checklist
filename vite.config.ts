@@ -24,6 +24,8 @@ export default defineConfig({
     __APP_BRANCH__: JSON.stringify(branch),
     __APP_COMMIT__: JSON.stringify(commit),
   },
+  // Never inline fonts as data: URLs: the CSP (public/_headers) only allows fonts from 'self'.
+  build: { assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined) },
   server: { host: process.env.CODESPACES || process.env.REMOTE_CONTAINERS ? true : 'localhost' },
   plugins: [
     svelte(),
@@ -41,7 +43,9 @@ export default defineConfig({
         scope: '.',
         icons: [{ src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml' }],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,json}'] },
+      // Fonts: only the Latin and Latin Extended files are kept for offline use (they cover the
+      // languages the app is used in); other scripts load when online, else fall back to system fonts.
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,json}', '**/*-latin-*.woff2', '**/*-latin-ext-*.woff2'] },
     }),
   ],
   test: { include: ['src/**/*.test.ts'] },

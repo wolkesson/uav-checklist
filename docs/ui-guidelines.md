@@ -138,6 +138,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   sections uses icon plus text.
 
 ## Offline and security
-- No external assets: no CDN, web fonts or remote images. Icons are compiled into the app.
+- No external assets: no CDN, remote fonts or remote images. Icons are compiled into the app and
+  fonts are bundled (`docs/brand.md`, "Typography").
 - Everything must work under the Content-Security-Policy in `public/_headers`
   (`npm run e2e` checks this).

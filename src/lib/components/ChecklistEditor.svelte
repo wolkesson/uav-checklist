@@ -3,7 +3,7 @@
   import { ArrowDown, ArrowLeft, ArrowUp, CircleCheck, FilePlus, ImageUp, Lock, LockOpen, Pen, Play, Plus, Printer, Share, Trash2 } from '@lucide/svelte'
   import { ITEM_TYPE_GROUPS, itemType, setItemType, newItem, newSection, SECTION_STYLES, type Checklist, type ChecklistItem, type ItemType, type SectionStyle } from '../model'
   import { touch } from '../store.svelte'
-  import { imageFileToPng } from '../image'
+  import { imageFileToLogo } from '../image'
   import { plainText } from '../markup'
   import { LOGO_MAX } from '../print/geometry'
   import ConfirmDialog from './ConfirmDialog.svelte'
@@ -81,10 +81,12 @@
     logoError = ''
     if (!file) return
     try {
-      c.logo = await imageFileToPng(file)
+      c.logo = await imageFileToLogo(file)
       touch(c)
-    } catch {
-      logoError = 'Could not read that image. Use PNG, JPG, GIF or SVG.'
+    } catch (err) {
+      logoError = (err as Error).message === 'SVG too large'
+        ? 'That SVG is larger than 300 kB. Simplify it or use a PNG.'
+        : 'Could not read that image. Use SVG, PNG, JPG or GIF.'
     }
     input.value = ''
   }
@@ -222,7 +224,7 @@
     color: var(--draft-fg); white-space: nowrap;
   }
   .released .badge { color: var(--released-fg); }
-  .rev-text { flex: 1; min-width: 0; font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rev-text { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   /* Narrow phones: drop the icon in Release / New draft so the date fits. */
   @media (max-width: 420px) { .rev-btn :global(svg) { display: none; } }
   .rev-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 6px 10px; white-space: nowrap; flex: none; }
@@ -300,7 +302,7 @@
   .handle { grid-area: handle; }
   .item .type { grid-area: type; }
   .item .text { grid-area: text; }
-  .item .expected { grid-area: expected; }
+  .item .expected { grid-area: expected; font-family: var(--font-mono); font-size: .95em; }
   .item .row-actions { grid-area: actions; }
   .item.type-bullet .text { margin-left: 24px; width: calc(100% - 24px); }
   /* The type is also visible at a glance: coloured border on the dropdown. */

@@ -13,6 +13,7 @@ import { bands } from './bands'
 import { geometry, LOGO_MAX, PX_PER_MM } from './geometry'
 import { safeFilename } from '../io'
 import { isDraft, revisionText } from '../revision'
+import { isSvgDataUrl, logoToPng } from '../image'
 
 const FONT = 'Arial'
 const TITLE_FONT = 'Arial Black'
@@ -113,6 +114,11 @@ function dataUrlToBytes(url: string): { data: Uint8Array; type: 'png' | 'jpg' | 
   return { data, type }
 }
 
+function svgBytes(url: string): Uint8Array {
+  const b64 = url.slice(url.indexOf(',') + 1)
+  return Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
+}
+
 async function imageSize(url: string): Promise<{ w: number; h: number }> {
   const img = new Image()
   img.src = url
@@ -126,12 +132,19 @@ async function header(c: Checklist, contentWidthMm: number): Promise<Header> {
   const middle = total - 2 * side
   let logo: Paragraph['options']['children'] = []
   if (c.logo) {
-    const { data, type } = dataUrlToBytes(c.logo)
     const { w, h } = await imageSize(c.logo)
     const maxH = LOGO_MAX.height * PX_PER_MM
     const maxW = LOGO_MAX.width * PX_PER_MM
     const scale = Math.min(maxH / h, maxW / w)
-    logo = [new ImageRun({ type, data, transformation: { width: Math.round(w * scale), height: Math.round(h * scale) } })]
+    const transformation = { width: Math.round(w * scale), height: Math.round(h * scale) }
+    if (isSvgDataUrl(c.logo)) {
+      // Word shows the SVG; the PNG fallback is for programs that cannot.
+      const fallback = dataUrlToBytes(await logoToPng(c.logo))
+      logo = [new ImageRun({ type: 'svg', data: svgBytes(c.logo), fallback: { type: fallback.type, data: fallback.data }, transformation })]
+    } else {
+      const { data, type } = dataUrlToBytes(c.logo)
+      logo = [new ImageRun({ type, data, transformation })]
+    }
   }
   const cell = (size: number, children: Paragraph[]) => new TableCell({
     width: { size, type: WidthType.DXA }, verticalAlign: VerticalAlign.CENTER, children,
