@@ -1,7 +1,7 @@
 /**
  * Direct PDF export (no print dialog). Loaded on demand so pdf-lib is not in the main bundle.
  * Follows the HTML print layout: same geometry (geometry.ts), pagination engine (layout.ts),
- * box styles, striping (bands.ts), bullets, caution and abort rows. Text uses the standard PDF
+ * box styles, striping (bands.ts), bullets, warning and abort rows. Text uses the standard PDF
  * Helvetica fonts (same widths as Arial), so nothing needs embedding and text stays selectable.
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib'
@@ -19,7 +19,7 @@ const BLACK = color('000000')
 const WHITE = color('FFFFFF')
 const SHADE = color('F2F2F2')
 const ABORT = color('E04403')
-const CAUTION = color('FFFF00')
+const WARNING = color('FFFF00')
 const DRAFT_RED = color('C00000')
 const STYLE: Record<SectionStyle, { border: RGB; width: number; titleFill?: RGB }> = {
   normal: { border: BLACK, width: 0.5 },
@@ -151,7 +151,7 @@ function drawBox(page: PDFPage, s: ChecklistSection, sl: SectionLayout, from: nu
   for (let i = from; i < to; i++) {
     const r = sl.rows[i]
     const abort = r.item.type === 'abort'
-    const fill = abort ? ABORT : r.item.type === 'caution' ? CAUTION : shade[i] ? SHADE : undefined
+    const fill = abort ? ABORT : r.item.type === 'warning' ? WARNING : shade[i] ? SHADE : undefined
     if (fill) page.drawRectangle({ x: innerX, y: y - r.height, width: innerW, height: r.height, color: fill })
     const fg = abort ? WHITE : BLACK
     const left = innerX + PAD_MM * PT

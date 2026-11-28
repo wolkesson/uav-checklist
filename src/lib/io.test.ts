@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseFile, toFile } from './io'
-import { isStep, newChecklist, SCHEMA_VERSION, type ChecklistItem, type SectionStyle } from './model'
+import { isStep, itemType, newChecklist, SCHEMA_VERSION, setItemType, type ChecklistItem, type ItemType, type SectionStyle } from './model'
 import sample from '../../samples/quadcopter-basic.json'
 
 describe('import/export', () => {
@@ -52,26 +52,45 @@ describe('schema v2 -> v3 (item type)', () => {
   })
 })
 
-describe('schema v4 -> v5 (green and notes sections, caution rows)', () => {
-  it('loads v4 files unchanged', () => {
+describe('schema v4 -> v5 (green and notes sections, note items)', () => {
+  it('loads v4 files; abort rows become notes (no tick box)', () => {
     const v4 = { kind: 'uav-checklist', schemaVersion: 4, exportedAt: '', checklists: [
       { id: 'a', title: 'T', revision: 2, revisionDate: '2025-01-01', status: 'released', updatedAt: '', sections: [
-        { id: 's', title: 'S', style: 'info', items: [{ id: '1', kind: 'check', text: 'x', type: 'abort' }] },
+        { id: 's', title: 'S', style: 'info', items: [
+          { id: '1', kind: 'check', text: 'x', type: 'abort' },
+          { id: '2', kind: 'check', text: 'y', type: 'critical' },
+        ] },
       ] },
     ] }
     const [c] = parseFile(JSON.stringify(v4))
     expect(c.sections[0].style).toBe('info')
-    expect(c.sections[0].items[0].type).toBe('abort')
+    expect(c.sections[0].items.map(itemType)).toEqual(['abort', 'critical'])
+    expect(c.sections[0].items[0].kind).toBe('note')
     expect(c.status).toBe('released')
   })
 })
 
-describe('isStep', () => {
-  it('gives tick boxes to steps only: not caution or abort rows, nothing in notes sections', () => {
-    const s = (style?: SectionStyle) => ({ id: 's', title: 'S', style, items: [] })
-    const i = (type?: ChecklistItem['type']) => ({ id: 'i', kind: 'check' as const, text: 'x', type })
-    expect([undefined, 'bullet', 'critical', 'caution', 'abort'].map((t) => isStep(s('green'), i(t as ChecklistItem['type']))))
-      .toEqual([true, true, true, false, false])
-    expect(isStep(s('notes'), i())).toBe(false)
+describe('item types', () => {
+  const item = (): ChecklistItem => ({ id: 'i', kind: 'check', text: 'x' })
+  it('sets kind and variant from one choice and reads it back', () => {
+    for (const t of ['normal', 'bullet', 'critical', 'note', 'warning', 'abort'] as ItemType[]) {
+      const i = item()
+      setItemType(i, t)
+      expect(itemType(i)).toBe(t)
+      expect(i.kind).toBe(['note', 'warning', 'abort'].includes(t) ? 'note' : 'check')
+    }
+  })
+  it('switching back to Normal clears the variant', () => {
+    const i = item()
+    setItemType(i, 'warning')
+    setItemType(i, 'normal')
+    expect(i).toEqual(item())
+  })
+  it('gives tick boxes to check items only, and nothing in a Notes section', () => {
+    const sec = (style?: SectionStyle) => ({ id: 's', title: 'S', style, items: [] })
+    const types = ['normal', 'bullet', 'critical', 'note', 'warning', 'abort'] as ItemType[]
+    expect(types.map((t) => { const i = item(); setItemType(i, t); return isStep(sec('green'), i) }))
+      .toEqual([true, true, true, false, false, false])
+    expect(isStep(sec('notes'), item())).toBe(false)
   })
 })

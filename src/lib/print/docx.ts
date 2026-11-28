@@ -67,7 +67,7 @@ function sectionTable(s: ChecklistSection, widthMm: number): Table {
   const last = s.items.length - 1
   const rows = s.items.map((it, i) => {
     const abort = it.type === 'abort'
-    const fill = abort ? 'E04403' : it.type === 'caution' ? 'FFFF00' : shade[i] ? 'F2F2F2' : undefined
+    const fill = abort ? 'E04403' : it.type === 'warning' ? 'FFFF00' : shade[i] ? 'F2F2F2' : undefined
     const color = abort ? 'FFFFFF' : undefined
     const bullet = it.type === 'bullet'
     const tabStops = [

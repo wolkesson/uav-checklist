@@ -5,6 +5,11 @@
 export const SCHEMA_VERSION = 5
 export const FILE_KIND = 'uav-checklist'
 
+/**
+ * - check: a step that gets a tick box when the checklist is run
+ * - note: information to read, no tick box (e.g. limits, abort criteria)
+ * ('value' is reserved and not used yet.)
+ */
 export type ItemKind = 'check' | 'note' | 'value'
 
 export interface ChecklistItem {
@@ -15,25 +20,37 @@ export interface ChecklistItem {
   /** Expected answer, e.g. "CHECKED" or "> 80 %". */
   expected?: string
   /**
-   * What kind of row this is; an item is exactly one of these. Absent = normal.
-   * - bullet: indented under the item above (moves with it)
-   * - critical: must never be skipped
-   * - caution: yellow warning row, e.g. "Motor temperature limit"
-   * - abort: red row, e.g. "ON ABORT ... LAND"
-   * Caution and abort rows are not steps of the checklist: they have no tick box when running.
+   * Variant of the row; absent = normal. Which ones apply depends on `kind`:
+   * - check: bullet (indented under the item above, moves with it) or critical (must never be skipped)
+   * - note: warning (yellow row, e.g. a limit) or abort (red row, e.g. "ON ABORT ... LAND")
    */
-  type?: 'bullet' | 'critical' | 'caution' | 'abort'
+  type?: 'bullet' | 'critical' | 'warning' | 'abort'
 }
 
-export type ItemType = NonNullable<ChecklistItem['type']> | 'normal'
-export const ITEM_TYPES: { value: ItemType; label: string }[] = [
-  { value: 'normal', label: 'Normal' },
-  { value: 'bullet', label: 'Bullet' },
-  { value: 'critical', label: 'Critical' },
-  { value: 'caution', label: 'Caution' },
-  { value: 'abort', label: 'Abort' },
+/** The one choice in the editor's "Item type" dropdown: kind and variant together. */
+export type ItemType = 'normal' | 'bullet' | 'critical' | 'note' | 'warning' | 'abort'
+export const ITEM_TYPE_GROUPS: { label: string; types: { value: ItemType; label: string }[] }[] = [
+  { label: 'Check item', types: [
+    { value: 'normal', label: 'Normal' },
+    { value: 'bullet', label: 'Bullet' },
+    { value: 'critical', label: 'Critical' },
+  ] },
+  { label: 'Note (no tick box)', types: [
+    { value: 'note', label: 'Note' },
+    { value: 'warning', label: 'Warning' },
+    { value: 'abort', label: 'Abort' },
+  ] },
 ]
-export const itemType = (i: ChecklistItem): ItemType => i.type ?? 'normal'
+export const itemType = (i: ChecklistItem): ItemType =>
+  i.kind === 'note' ? (i.type === 'warning' || i.type === 'abort' ? i.type : 'note')
+    : i.type === 'bullet' || i.type === 'critical' ? i.type : 'normal'
+/** Sets kind and variant from one dropdown choice. */
+export function setItemType(i: ChecklistItem, t: ItemType) {
+  i.kind = t === 'note' || t === 'warning' || t === 'abort' ? 'note' : 'check'
+  const type = t === 'normal' || t === 'note' ? undefined : t
+  if (type) i.type = type
+  else delete i.type
+}
 export const isBullet = (i: ChecklistItem) => i.type === 'bullet'
 
 /**
@@ -52,8 +69,7 @@ export const SECTION_STYLES: { value: SectionStyle; label: string }[] = [
 ]
 
 /** Whether the item is a step that gets a tick box when the checklist is run. */
-export const isStep = (s: ChecklistSection, i: ChecklistItem) =>
-  s.style !== 'notes' && i.type !== 'caution' && i.type !== 'abort'
+export const isStep = (s: ChecklistSection, i: ChecklistItem) => s.style !== 'notes' && i.kind !== 'note'
 
 export type PaperSize = 'A5' | 'A4' | 'Letter'
 export const PAPER_SIZES: Record<PaperSize, { width: number; height: number }> = {
@@ -163,8 +179,13 @@ export function migrate(data: { schemaVersion: number; checklists: unknown[] }):
       if (!c.revisionDate && c.updatedAt) c.revisionDate = c.updatedAt.slice(0, 10)
     }
   }
-  // v4 -> v5 only added values (section styles 'green' and 'notes', item type 'caution'), so
-  // v4 data is already valid v5 data. The bump makes older apps refuse files that use them.
+  // v4 -> v5: new section styles 'green' and 'notes' and the note item kind. Abort rows were
+  // check items with a tick box; they are now notes (information, not a step).
+  if (data.schemaVersion < 5) {
+    for (const c of data.checklists as { sections?: { items?: { kind?: string; type?: string }[] }[] }[]) {
+      for (const s of c.sections ?? []) for (const i of s.items ?? []) if (i.type === 'abort') i.kind = 'note'
+    }
+  }
   data.checklists.forEach(assertChecklist)
   return data.checklists as Checklist[]
 }
