@@ -77,6 +77,7 @@ src/lib/print/          print layout engine, print preview, Word export
 samples/                example checklist files
 scripts/                offline packaging + local server
 docs/adr/               architecture decisions
+docs/brand.md           brand: icon, colours, themes
 ```
 
 ## Licence

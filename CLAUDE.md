@@ -32,7 +32,8 @@
   and checklist content that came from a user's files.
 
 ## User interface
-- Follow `docs/ui-guidelines.md` (WCAG 2.2 AA based): Lucide icons only, icon-only buttons via
+- Follow `docs/brand.md` (icon, Q1 colours, light/dark themes, item colour convention, rejected options)
+  and `docs/ui-guidelines.md` (WCAG 2.2 AA based): Lucide icons only, icon-only buttons via
   `IconButton.svelte` (accessible name + tooltip), destructive actions red and confirmed with
   `ConfirmDialog.svelte`, never `alert()`/`confirm()`/`prompt()`.
 

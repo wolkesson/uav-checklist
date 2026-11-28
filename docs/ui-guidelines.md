@@ -74,6 +74,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   moves on its own.
 
 ## Colour and themes
+(Why and the full token table: `docs/brand.md`.)
 - **Q1 "Hi-vis" palette** (tokens in `src/app.css`): warm graphite and concrete with safety yellow.
   Use the tokens, never hard-coded colours, so both themes work. Primary buttons are yellow with
   dark text (`--accent` / `--accent-fg`); yellow is never used for text, icons or focus rings on a
