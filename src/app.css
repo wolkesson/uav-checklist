@@ -78,13 +78,29 @@ input[type=checkbox] { width: auto; accent-color: var(--done); }
 .progress { margin-left: auto; font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 .run { list-style: none; padding: 0; margin: 0; }
 .run li label { display: flex; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid var(--border); cursor: pointer; min-height: 44px; }
-.run input { transform: scale(1.4); }
+/* Run-mode tick boxes are drawn by us, so every box has the same size; only the colour varies
+   (--tick: normal = done green, critical = red). */
+.run input[type=checkbox] {
+  --tick: var(--done);
+  appearance: none; box-sizing: border-box; transform: none; flex: none; cursor: pointer;
+  width: 20px; height: 20px; min-width: 0; min-height: 0; padding: 0; margin: 0 2px;
+  border: 2px solid var(--muted); border-radius: 4px; background: var(--bg);
+}
+.run input[type=checkbox]:checked {
+  border-color: var(--tick);
+  background: var(--tick) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 14px no-repeat;
+}
+/* Dark theme: the tick colours are light, so the check mark is dark for contrast. */
+:root[data-theme="dark"] .run input[type=checkbox]:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23161513' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+.run input[type=checkbox]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .run .dots { flex: 1; border-bottom: 2px dotted var(--border); align-self: flex-end; margin-bottom: 6px; min-width: 12px; }
 .run .expected { font-family: var(--font-mono); font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
 .run li.done { color: var(--done); }
 .run li.done .text { text-decoration: line-through; }
 .complete { color: var(--done); font-weight: 700; font-size: 1.2rem; margin-top: 16px; }
-@media print { header, .toolbar { display: none; } .run input { transform: none; } }
+@media print { header, .toolbar { display: none; } }
 
 /* Tooltip for icon-only controls (IconButton, DragHandle): shown on hover (mouse only),
    keyboard focus, and .tip-touch (long-press). Text comes from data-tip.

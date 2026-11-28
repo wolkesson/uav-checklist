@@ -55,7 +55,7 @@
   .draft-tag { color: var(--draft-fg); font-weight: 700; }
   .bullet label, .bullet .info-row { padding-left: 28px; }
   /* Rows without a tick box line up with the text of rows that have one. */
-  .info-row { display: flex; align-items: center; gap: 10px; padding: 10px 4px 10px 32px; border-bottom: 1px solid var(--border); min-height: 44px; }
+  .info-row { display: flex; align-items: center; gap: 10px; padding: 10px 4px 10px 36px; border-bottom: 1px solid var(--border); min-height: 44px; }
   .notes .info-row { padding-left: 4px; border-bottom: none; min-height: 0; padding-block: 4px; }
   .notes .expected { font-family: inherit; font-weight: 400; text-transform: none; letter-spacing: normal; }
   /* Colours follow the convention in docs/ui-guidelines.md: a bar on the left plus a light tint.
@@ -74,12 +74,5 @@
   .abort .expected, .abort .text { color: var(--abort); font-weight: 700; }
   /* Critical: red bold text and a red tick box (same as in print). */
   .critical .text, .critical .expected { color: var(--critical); font-weight: 700; }
-  .critical input[type=checkbox] {
-    appearance: none; box-sizing: border-box; width: 16px; height: 16px; min-width: 0; min-height: 0; padding: 0; margin: 0 2px; flex: none; cursor: pointer;
-    border: 2px solid var(--critical); border-radius: 3px; background: var(--bg);
-  }
-  .critical input[type=checkbox]:checked {
-    background: var(--critical) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 12px no-repeat;
-  }
-  .critical input[type=checkbox]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .critical input[type=checkbox] { --tick: var(--critical); border-color: var(--critical); }
 </style>
