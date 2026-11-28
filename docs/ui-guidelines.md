@@ -38,6 +38,8 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - Drafts can be run and printed; printouts, PDF and Word show **DRAFT** next to the date.
 
 ## Checklist list
+- The page starts with the title **Checklists** on the left and **Import** (`Upload`) and
+  **New checklist** (`Plus`, primary) on the right, both icon plus text.
 - Each checklist shows **Run** and **Edit**; less frequent actions (print / PDF / Word, export file,
   delete) are in its "⋯" menu, with their icons.
 - Tapping the checklist itself runs it. On narrow screens (≤ 520 px) that is the only Run control.
@@ -111,7 +113,8 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Export file | `Share` |
   | Delete | `Trash2` |
   | Reorder (drag handle) | `GripVertical` |
-  | Add item / section | `Plus` (with text) |
+  | Add item / section, new checklist | `Plus` (with text) |
+  | Import file | `Upload` (with text) |
   | Upload / change logo | `ImageUp` (with text, in the logo upload area) |
   | Export PDF | `FileDown` (with text) |
   | Export Word | `FileText` (with text) |

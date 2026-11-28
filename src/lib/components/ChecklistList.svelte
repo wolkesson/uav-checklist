@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Play, SquarePen, Printer, Share, Trash2 } from '@lucide/svelte'
+  import { Play, Plus, SquarePen, Printer, Share, Trash2, Upload } from '@lucide/svelte'
   import { app, removeChecklist, importChecklists } from '../store.svelte'
   import { download, parseFile, safeFilename } from '../io'
   import type { Checklist } from '../model'
@@ -32,10 +32,16 @@
   }
 </script>
 
-<div class="toolbar">
-  <button class="primary" onclick={onNew}>New checklist</button>
-  <label class="button">Import…<input type="file" accept=".json,application/json" multiple hidden onchange={onImport} /></label>
-  <button onclick={() => download(app.checklists, 'uav-checklists-backup.json')} disabled={!app.checklists.length}>Export all</button>
+<!-- Title left, actions right (docs/brand.md). "Export all" is hidden for now; download(app.checklists, …) still works. -->
+<div class="list-head">
+  <h1>Checklists</h1>
+  <div class="head-actions">
+    <label class="button icon-text">
+      <Upload size={20} aria-hidden="true" />Import
+      <input type="file" accept=".json,application/json" multiple hidden onchange={onImport} />
+    </label>
+    <button class="primary icon-text" onclick={onNew}><Plus size={20} aria-hidden="true" />New checklist</button>
+  </div>
 </div>
 {#if error}<p class="error" role="alert">{error}</p>{/if}
 
@@ -73,6 +79,11 @@
 />
 
 <style>
+  .list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 16px; }
+  .list-head h1 { flex: 1; margin: 0; font-size: 1.5rem; letter-spacing: -.01em; }
+  .head-actions { display: flex; gap: 8px; }
+  .icon-text { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; font-weight: 600; border-radius: 8px; }
+  .button.icon-text:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
   .card { flex-wrap: nowrap; padding: 0; }
   .card-main {
     flex: 1; min-width: 0; display: grid; gap: 2px; text-align: left;
