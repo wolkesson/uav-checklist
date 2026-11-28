@@ -40,6 +40,14 @@ try {
 
   await page.goto(BASE)
 
+  // Bundled fonts (no CDN) load under the production CSP: Inter for text, JetBrains Mono for values.
+  const fontsOk = await page.evaluate(async () => {
+    await document.fonts.ready
+    await Promise.all([document.fonts.load('16px "Inter Variable"'), document.fonts.load('16px "JetBrains Mono Variable"')])
+    return document.fonts.check('16px "Inter Variable"') && document.fonts.check('16px "JetBrains Mono Variable"')
+  })
+  if (!fontsOk) fail('bundled fonts (Inter, JetBrains Mono) did not load')
+
   // Version label, bottom right: starts with the app version from package.json.
   const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
   const tag = page.locator('.version-tag')
@@ -307,7 +315,7 @@ try {
 
   if (errors.length) fail('browser errors:\n  ' + errors.join('\n  '))
   await browser.close()
-  if (!process.exitCode) console.log('e2e smoke test passed (version label and previews list, list icons and menu, tap to run, delete confirmation, editor icons, revision draft/release, item type, notes (warning) and Notes sections, reorder by drag/keyboard/menu with bullet groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, CSP applied)')
+  if (!process.exitCode) console.log('e2e smoke test passed (bundled fonts, version label and previews list, list icons and menu, tap to run, delete confirmation, editor icons, revision draft/release, item type, notes (warning) and Notes sections, reorder by drag/keyboard/menu with bullet groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, CSP applied)')
 } finally {
   server.kill()
 }

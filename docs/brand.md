@@ -118,9 +118,18 @@ differs from the system, so switching back follows the system again. See `src/li
 
 ## Typography
 
-System UI fonts for now. The mockups used **Inter** (UI) and **JetBrains Mono** (values,
-revisions, expected responses, labels). Both are open-licensed and could be bundled as local
-files later (no CDN; ADR 0001).
+Both fonts are **bundled with the app** (npm `@fontsource-variable/*`, SIL Open Font Licence),
+so they work offline and airgapped. There is no CDN (ADR 0001).
+
+- **Inter** (`--font-sans`): all UI text. Variable weight, upright and italic (for `*italic*`).
+- **JetBrains Mono** (`--font-mono`): values to read exactly, such as expected responses when
+  running and in the editor, the revision line, the progress counter and the version label.
+  Notes sections keep Inter, because they hold reference text, not responses.
+- Only the Latin and Latin Extended files are cached for offline use (Swedish and other European
+  languages). Other scripts load when online, otherwise system fonts are used.
+- Fonts are never inlined as `data:` URLs (`build.assetsInlineLimit` in `vite.config.ts`): the
+  CSP only allows fonts from `'self'`.
+- **Print, PDF and Word keep Arial / Helvetica**, so the preview matches the exported files.
 
 ## Considered and rejected (Nov 2026)
 
@@ -141,7 +150,6 @@ So these don't come back as new ideas without a new reason:
 
 ## Open
 
-- Bundle Inter and JetBrains Mono locally.
 - Align print and Word colours with the screen colours, if the owner wants that (today they follow
   the printed-checklist conventions already in use).
 - A dedicated small icon (16 and 32 px) if the clipboard is too detailed there.

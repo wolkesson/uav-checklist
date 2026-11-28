@@ -58,7 +58,7 @@
   /* Rows without a tick box line up with the text of rows that have one. */
   .info-row { display: flex; align-items: center; gap: 10px; padding: 10px 4px 10px 32px; border-bottom: 1px solid var(--border); min-height: 44px; }
   .notes .info-row { padding-left: 4px; border-bottom: none; min-height: 0; padding-block: 4px; }
-  .notes .expected { font-weight: 400; text-transform: none; }
+  .notes .expected { font-family: inherit; font-weight: 400; text-transform: none; letter-spacing: normal; }
   /* Colours follow the convention in docs/ui-guidelines.md: a bar on the left plus a light tint.
      Blue = information, Green = normal / go, Emergency = red; Warning notes yellow. */
   h2.sec-info, h2.sec-green, h2.sec-emergency { padding: 6px 10px; border-left: 6px solid var(--bar); background: var(--tint); color: var(--ink); border-radius: 0 4px 0 0; margin-bottom: 0; }

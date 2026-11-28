@@ -82,4 +82,4 @@ docs/brand.md           brand: icon, colours, themes
 
 ## Licence
 
-MIT
+MIT. Bundled fonts: Inter and JetBrains Mono, SIL Open Font Licence 1.1.

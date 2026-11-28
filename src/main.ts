@@ -1,4 +1,8 @@
 import { mount } from 'svelte'
+// Fonts are bundled with the app (no CDN, works airgapped; docs/brand.md). Variable weights.
+import '@fontsource-variable/inter/wght.css'
+import '@fontsource-variable/inter/wght-italic.css'
+import '@fontsource-variable/jetbrains-mono/wght.css'
 import './app.css'
 import App from './App.svelte'
 import { initTheme } from './lib/theme.svelte'

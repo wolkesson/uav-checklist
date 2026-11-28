@@ -13,7 +13,7 @@ const host = process.env.HOST ?? '127.0.0.1'
 const types = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
   '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png',
-  '.webmanifest': 'application/manifest+json',
+  '.webmanifest': 'application/manifest+json', '.woff2': 'font/woff2',
 }
 
 /** Maps a URL path to a file inside root, or null if it would escape root. */
