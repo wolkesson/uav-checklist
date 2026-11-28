@@ -168,14 +168,14 @@ try {
   await page.getByRole('button', { name: 'Add section' }).click()
   const sec = (n) => page.locator('.section').nth(n)
 
-  // Box style dropdown (keyboard): choose Emergency; the section gets its colour class.
+  // Box style dropdown (keyboard): choose Red · emergency; the section gets its colour class.
   const styleBtn = sec(1).getByRole('button', { name: /^Box style:/ })
   await styleBtn.focus()
   await page.keyboard.press('ArrowDown') // opens the list on the current option
   await page.keyboard.press('End') // Notes
-  await page.keyboard.press('ArrowUp') // Emergency
+  await page.keyboard.press('ArrowUp') // Red · emergency
   await page.keyboard.press('Enter')
-  if ((await styleBtn.getAttribute('aria-label')) !== 'Box style: Emergency') fail(`box style dropdown: got ${await styleBtn.getAttribute('aria-label')}`)
+  if ((await styleBtn.getAttribute('aria-label')) !== 'Box style: Red · emergency') fail(`box style dropdown: got ${await styleBtn.getAttribute('aria-label')}`)
   if (!(await sec(1).evaluate((e) => e.classList.contains('style-emergency')))) fail('section did not take the emergency colour')
   // Box style dropdown (mouse): back to Normal.
   await styleBtn.click()
@@ -290,9 +290,24 @@ try {
   if (!(await page.locator('.progress').textContent()).startsWith('0 / 0')) fail(`progress should count steps only: ${await page.locator('.progress').textContent()}`)
   await page.getByRole('button', { name: 'Back to checklists' }).click()
 
+  // Light switch: follows the system by default; a choice is kept after reload; switching back
+  // to the system's theme follows the system again.
+  const themeOf = () => page.evaluate(() => document.documentElement.dataset.theme)
+  if ((await themeOf()) !== 'light') fail(`theme should follow the (light) system setting, got ${await themeOf()}`)
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.waitForFunction(() => document.documentElement.dataset.theme === 'dark', null, { timeout: 3000 }).catch(() => fail('theme did not follow a system change to dark'))
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click()
+  if ((await themeOf()) !== 'dark') fail('theme switch did not turn on dark mode')
+  await page.reload()
+  if ((await themeOf()) !== 'dark') fail('dark mode was not kept after reload')
+  await page.getByRole('button', { name: 'Switch to light mode' }).click()
+  if ((await themeOf()) !== 'light') fail('theme switch did not turn dark mode off')
+  if ((await page.evaluate(() => localStorage.getItem('uav-checklist-theme'))) !== null) fail('back on the system theme, no choice should be stored')
+
   if (errors.length) fail('browser errors:\n  ' + errors.join('\n  '))
   await browser.close()
-  if (!process.exitCode) console.log('e2e smoke test passed (version label and previews list, list icons and menu, tap to run, delete confirmation, editor icons, revision draft/release, item type, notes (warning) and Notes sections, reorder by drag/keyboard/menu with bullet groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, CSP applied)')
+  if (!process.exitCode) console.log('e2e smoke test passed (version label and previews list, list icons and menu, tap to run, delete confirmation, editor icons, revision draft/release, item type, notes (warning) and Notes sections, reorder by drag/keyboard/menu with bullet groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, CSP applied)')
 } finally {
   server.kill()
 }

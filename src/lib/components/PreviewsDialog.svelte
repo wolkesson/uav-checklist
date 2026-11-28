@@ -62,7 +62,7 @@
   .close { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; }
   ul { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 10px; }
   li { display: grid; gap: 2px; }
-  li > a { font-weight: 600; color: var(--accent); overflow-wrap: anywhere; display: inline-flex; gap: 6px; align-items: center; }
+  li > a { font-weight: 600; color: var(--accent-ink); overflow-wrap: anywhere; display: inline-flex; gap: 6px; align-items: center; }
   .small { overflow-wrap: anywhere; }
   .small a { color: inherit; }
 </style>

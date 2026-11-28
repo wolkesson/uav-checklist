@@ -132,7 +132,7 @@
     display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 10px;
     white-space: nowrap;
   }
-  .trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .trigger:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .swatch {
     width: 16px; height: 16px; border-radius: 3px; flex: none;
     background: var(--swatch); border: 1px solid var(--swatch);
@@ -146,7 +146,7 @@
     box-shadow: 0 6px 20px rgba(0, 0, 0, .2);
   }
   .options:focus { outline: none; }
-  .options:focus-visible .active { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .options:focus-visible .active { outline: 2px solid var(--focus); outline-offset: -2px; }
   li {
     display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 10px;
     border-radius: 6px; cursor: pointer; white-space: nowrap;

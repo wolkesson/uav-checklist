@@ -106,7 +106,7 @@
 <style>
   .menu-button { position: relative; }
   .trigger { width: 40px; height: 40px; min-height: 40px; padding: 0; display: inline-grid; place-items: center; }
-  .trigger:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .trigger:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .menu {
     position: absolute; top: calc(100% + 4px); right: 0; z-index: 25; min-width: 190px;
     display: grid; gap: 2px; padding: 4px;
@@ -119,7 +119,7 @@
     border: none; border-radius: 6px; background: none; text-align: left; white-space: nowrap;
   }
   .menu button:hover:not(:disabled), .menu button:focus-visible { background: var(--card); }
-  .menu button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .menu button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
   .menu button:disabled { opacity: .45; }
   /* Destructive: solid red, readable on low-contrast screens (guideline). */
   .menu button.danger { background: var(--danger-solid); color: #fff; font-weight: 600; }

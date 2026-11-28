@@ -1,26 +1,48 @@
 :root {
-  --bg: #ffffff; --fg: #111827; --muted: #6b7280; --border: #d1d5db; --card: #f9fafb;
-  --accent: #1d4ed8; --accent-fg: #ffffff; --danger: #b91c1c; --done: #15803d; --crit: #b45309;
-  --danger-solid: #b91c1c; --tip-bg: #111827; --tip-fg: #f9fafb; --pressed-bg: #dbe6fe; --abort: #c2410c;
-  --box-info: #00b0f0; --box-emergency: #e00000; --box-info-tint: #e0f6fe; --box-emergency-tint: #fde8e8;
-  --box-green: #4d8a1c; --box-green-tint: #eef7e4; --warning: #a16207;
-  --draft-bg: #fffbeb; --draft-border: #d97706; --draft-fg: #b45309;
-  --released-bg: #f0fdf4; --released-border: #16a34a; --released-fg: #15803d; --released-solid: #15803d;
+  /* Q1 "Hi-vis" theme (docs/ui-guidelines.md, "Colour"): warm graphite and concrete with safety
+     yellow. Dark uses the same yellow on a warm near-black. Item colours follow the common
+     convention: red = emergency / abort, yellow = warning / caution, green = normal / go,
+     blue = information. Each has a bar colour, a row tint and an ink (text on that tint). */
+  --bg: #f7f6f2; --fg: #24221f; --muted: #5f5b55; --border: #d3cfc5; --card: #ffffff;
+  --head: #24221f; --head-fg: #f7f6f2; --head-border: #3d3a33;
+  --accent: #ffc72c; --accent-fg: #24221f; --accent-ink: #7a5a00; --focus: #24221f; --pressed-bg: #fff2c4;
+  --danger: #c92a2a; --danger-solid: #c92a2a; --done: #237a36; --crit: #c2410c; --abort: #c92a2a;
+  --tip-bg: #24221f; --tip-fg: #f7f6f2;
+  --box-info: #1f6feb; --box-info-tint: #eaf2fe; --box-info-ink: #1655b8;
+  --box-green: #2e8b47; --box-green-tint: #e7f4eb; --box-green-ink: #1f6b35;
+  --box-emergency: #d32f2f; --box-emergency-tint: #fdecec; --box-emergency-ink: #b71c1c;
+  --warning: #6f5200; --warning-bar: #a87900; --warning-tint: #fff6d1;
+  --draft-bg: #fff8dc; --draft-border: #a87900; --draft-fg: #7a5a00;
+  --released-bg: #e3f3e6; --released-border: #237a36; --released-fg: #1f6b35; --released-solid: #237a36;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  color: var(--fg); background: var(--bg); color-scheme: light dark;
+  color: var(--fg); background: var(--bg); color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root { --bg: #0b1220; --fg: #e5e7eb; --muted: #9ca3af; --border: #374151; --card: #111827;
-    --accent: #3b82f6; --danger: #f87171; --done: #4ade80; --crit: #fbbf24;
-    --danger-solid: #dc2626; --tip-bg: #e5e7eb; --tip-fg: #0b1220; --pressed-bg: #172a52; --abort: #fb923c;
-    --box-info: #22c3ff; --box-emergency: #ff5252; --box-info-tint: #0b2a3a; --box-emergency-tint: #3a1212;
-    --box-green: #92d050; --box-green-tint: #1a2a0c; --warning: #facc15;
-    --draft-bg: #2a1f05; --draft-border: #d97706; --draft-fg: #fbbf24;
-    --released-bg: #052e16; --released-border: #22c55e; --released-fg: #4ade80; --released-solid: #15803d; }
+/* Dark: chosen by the theme switch, or by the system setting when no choice is stored (theme.ts
+   sets data-theme on <html> before the app renders). */
+:root[data-theme="dark"] {
+  --bg: #161513; --fg: #f2efe8; --muted: #a9a297; --border: #4a463e; --card: #1e1c19;
+  --head: #0e0d0b; --head-fg: #f2efe8; --head-border: #2a2824;
+  --accent: #ffc72c; --accent-fg: #1e1c19; --accent-ink: #ffc72c; --focus: #ffc72c; --pressed-bg: #3a3015;
+  --danger: #ff6b6b; --danger-solid: #c92a2a; --done: #5ccf7a; --crit: #ff8a4c; --abort: #ff6b6b;
+  --tip-bg: #f2efe8; --tip-fg: #161513;
+  --box-info: #5ea0ff; --box-info-tint: #18263a; --box-info-ink: #9cc3ff;
+  --box-green: #5ccf7a; --box-green-tint: #1a2e20; --box-green-ink: #8fe0a5;
+  --box-emergency: #ff6b6b; --box-emergency-tint: #3a1f1f; --box-emergency-ink: #ff9e9e;
+  --warning: #ffd666; --warning-bar: #ffc72c; --warning-tint: #352d12;
+  --draft-bg: #2e2712; --draft-border: #ffc72c; --draft-fg: #ffd666;
+  --released-bg: #1a2e20; --released-border: #5ccf7a; --released-fg: #8fe0a5; --released-solid: #237a36;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); }
-header { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+/* App header: graphite in both themes, with the app icon, the wordmark and the theme switch.
+   Controls inside use header colours (the variables are re-pointed for its children). */
+header.app-header {
+  display: flex; align-items: center; gap: 10px; padding: 8px 16px; min-height: 56px;
+  background: var(--head); color: var(--head-fg); border-bottom: 1px solid var(--head-border);
+  --fg: var(--head-fg); --card: transparent; --border: color-mix(in srgb, var(--head-fg) 30%, transparent);
+  --focus: #ffc72c; --tip-bg: #f7f6f2; --tip-fg: #24221f;
+}
 main { max-width: 900px; margin: 0 auto; padding: 16px 16px 32px; } /* bottom room for the version label */
 h1 { font-size: 1.5rem; margin: 8px 0; }
 h2 { font-size: 1.1rem; margin: 20px 0 8px; text-transform: uppercase; letter-spacing: .04em; }
@@ -30,9 +52,13 @@ button:disabled { opacity: .5; cursor: default; }
 button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
 button.danger { background: var(--danger-solid); border-color: var(--danger-solid); color: #fff; }
 button.link { background: none; border: none; padding: 0; }
-.brand { font-weight: 700; font-size: 1.1rem; }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; min-height: 40px; }
+.brand img { display: block; }
+.brand .wordmark { font-weight: 700; font-size: 1rem; letter-spacing: .14em; text-transform: uppercase; }
+.brand:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
+header.app-header .spacer { flex: 1; }
 input, textarea { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; width: 100%; }
-input[type=checkbox] { width: auto; }
+input[type=checkbox] { width: auto; accent-color: var(--done); }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
 .muted { color: var(--muted); } .small { font-size: .85rem; }
 .error { color: var(--danger); }
@@ -53,7 +79,6 @@ input[type=checkbox] { width: auto; }
 .run input { transform: scale(1.4); }
 .run .dots { flex: 1; border-bottom: 2px dotted var(--border); align-self: flex-end; margin-bottom: 6px; min-width: 12px; }
 .run .expected { font-weight: 700; text-transform: uppercase; }
-.run li.critical .text::after { content: ' ●'; color: var(--crit); }
 .run li.done { color: var(--done); }
 .run li.done .text { text-decoration: line-through; }
 .complete { color: var(--done); font-weight: 700; font-size: 1.2rem; margin-top: 16px; }

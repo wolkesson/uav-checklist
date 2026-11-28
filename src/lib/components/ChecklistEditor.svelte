@@ -244,7 +244,7 @@
     border: 2px dashed var(--border); border-radius: 6px; background: var(--card);
   }
   .logo-drop.has-logo { border-style: solid; background: #fff; }
-  .logo-drop:hover, .logo-drop:focus-within { border-color: var(--accent); }
+  .logo-drop:hover, .logo-drop:focus-within { border-color: var(--accent-ink); }
   .logo-drop:has(.logo-pick:disabled) { border-color: var(--border); }
   .logo-pick:disabled { cursor: default; }
   .logo-pick {
@@ -252,11 +252,11 @@
     background: transparent; overflow: hidden; display: flex; align-items: center; justify-content: center;
   }
   .has-logo .logo-pick { justify-content: flex-start; } /* left-aligned, as in the printed header */
-  .logo-pick:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
+  .logo-pick:focus-visible { outline: 3px solid var(--focus); outline-offset: 4px; }
   .logo-pick img { max-width: 100%; max-height: 100%; display: block; }
   .logo-hint { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
   .logo-hint.overlay {
-    position: absolute; inset: 0; padding-left: 10px; justify-content: flex-start; background: rgb(17 24 39 / .75); color: #fff;
+    position: absolute; inset: 0; padding-left: 10px; justify-content: flex-start; background: rgb(36 34 31 / .78); color: #fff;
     opacity: 0; transition: opacity .15s;
   }
   .logo-remove { position: absolute; top: 50%; right: 5px; transform: translateY(-50%); opacity: 0; transition: opacity .15s; }
@@ -310,7 +310,7 @@
   .item.type-note .type { border-style: dashed; }
   .item.type-warning .type { border-color: var(--warning); color: var(--warning); font-weight: 600; border-style: dashed; }
   .item.type-abort .type { border-color: var(--abort); color: var(--abort); font-weight: 600; border-style: dashed; }
-  .item.type-bullet .type { border-color: var(--accent); color: var(--accent); }
+  .item.type-bullet .type { border-color: var(--accent-ink); color: var(--accent-ink); }
   .item + .item { padding-top: 6px; border-top: 1px dashed var(--border); }
 
   @media (max-width: 700px) {

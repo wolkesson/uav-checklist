@@ -38,6 +38,8 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - Drafts can be run and printed; printouts, PDF and Word show **DRAFT** next to the date.
 
 ## Checklist list
+- The page starts with the title **Checklists** on the left and **Import** (`Upload`) and
+  **New checklist** (`Plus`, primary) on the right, both icon plus text.
 - Each checklist shows **Run** and **Edit**; less frequent actions (print / PDF / Word, export file,
   delete) are in its "⋯" menu, with their icons.
 - Tapping the checklist itself runs it. On narrow screens (≤ 520 px) that is the only Run control.
@@ -50,7 +52,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   square and the name (`SwatchSelect.svelte`): same height as other buttons, with a ▾ arrow.
 - Both work with the keyboard: Arrow keys move, Enter chooses, Escape closes and returns focus.
 - **Sections in the editor show their box colour**: Blue and Green sections a coloured border and
-  header strip, Emergency sections red, Normal sections neutral, Notes sections (printed without a
+  header strip, Red (emergency) sections red, Normal sections neutral, Notes sections (printed without a
   box) a dashed outline, matching the printout.
 - **Only check items get tick boxes when running.** Notes (Note, Warning in yellow, Abort in red) and
   every row in a Notes section are information to read, not steps to do: no tick box, not counted in
@@ -73,6 +75,24 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - An item moves **together with its bullets** and lands only between whole groups; a single bullet
   moves on its own.
 
+## Colour and themes
+(Why and the full token table: `docs/brand.md`.)
+- **Q1 "Hi-vis" palette** (tokens in `src/app.css`): warm graphite and concrete with safety yellow.
+  Use the tokens, never hard-coded colours, so both themes work. Primary buttons are yellow with
+  dark text (`--accent` / `--accent-fg`); yellow is never used for text, icons or focus rings on a
+  light background, use `--accent-ink` and `--focus` instead.
+- **Light and dark themes.** The system setting is the default; the light switch in the header
+  (`Moon` / `Sun`) overrides it. A choice is stored only while it differs from the system, so
+  switching back follows the system again (`src/lib/theme.svelte.ts`). The header is graphite in both.
+- **Item colours follow the common convention:** red = emergency (Red section) and abort (Abort
+  note), yellow = warning / caution (Warning note), green = normal / go (Green section),
+  blue = information (Blue section). The dropdown names say so ("Blue · information", …).
+- **On screen, a colour is a 6 px bar on the left plus a light tint**; the expected value takes the
+  colour's ink, other text keeps the normal text colour. Critical items get an orange `CircleAlert`
+  marker, Abort notes an `OctagonX` stop icon and bold red text without a tint, so neither can be
+  confused with a section colour.
+- **Print and Word keep their own fixed colours** (`src/lib/print/`), independent of the theme.
+
 ## Touch, contrast and readability
 - Touch targets at least **40 × 40 px** (WCAG 2.2 requires 24 px; 40 px+ suits gloves).
 - Contrast at least 4.5:1 for text and 3:1 for icons, borders and focus rings, in both
@@ -93,7 +113,8 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Export file | `Share` |
   | Delete | `Trash2` |
   | Reorder (drag handle) | `GripVertical` |
-  | Add item / section | `Plus` (with text) |
+  | Add item / section, new checklist | `Plus` (with text) |
+  | Import file | `Upload` (with text) |
   | Upload / change logo | `ImageUp` (with text, in the logo upload area) |
   | Export PDF | `FileDown` (with text) |
   | Export Word | `FileText` (with text) |
@@ -103,6 +124,9 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Draft / Released | `LockOpen` / `Lock` |
   | Edit version and date | `Pen` |
   | Warning in dialogs | `TriangleAlert` |
+  | Switch to dark / light mode | `Moon` / `Sun` |
+  | Critical item (when running) | `CircleAlert` |
+  | Abort note (when running) | `OctagonX` |
 
 - **Mutually exclusive choices use a dropdown**, not separate toggles. Example: an item is exactly
   one type, chosen in one dropdown grouped as *Check item* (Normal, Bullet, Critical) and *Note,

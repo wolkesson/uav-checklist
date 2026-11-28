@@ -54,17 +54,21 @@ export function setItemType(i: ChecklistItem, t: ItemType) {
 export const isBullet = (i: ChecklistItem) => i.type === 'bullet'
 
 /**
- * Box style used when printing. The value 'info' is the blue box (kept for old files).
- * - normal: black box; blue (info / first flight) and green (info with tick boxes)
- * - emergency: red box
+ * Box style used when printing (and the section colour on screen). The value 'info' is the blue
+ * box (kept for old files). Colours follow the common convention (docs/ui-guidelines.md):
+ * - normal: black box
+ * - info: blue = information (e.g. first flight of the day)
+ * - green: green = normal / go
+ * - emergency: red = emergency
  * - notes: no box and no tick boxes, for reference text such as performance figures
+ * (Yellow = warning / caution is a row type, see ChecklistItem.type.)
  */
 export type SectionStyle = 'normal' | 'info' | 'green' | 'emergency' | 'notes'
 export const SECTION_STYLES: { value: SectionStyle; label: string }[] = [
   { value: 'normal', label: 'Normal' },
-  { value: 'info', label: 'Blue' },
-  { value: 'green', label: 'Green' },
-  { value: 'emergency', label: 'Emergency' },
+  { value: 'info', label: 'Blue · information' },
+  { value: 'green', label: 'Green · go' },
+  { value: 'emergency', label: 'Red · emergency' },
   { value: 'notes', label: 'Notes' },
 ]
 

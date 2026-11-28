@@ -417,7 +417,7 @@
   }
   .handle:hover { color: var(--fg); }
   .handle:active { cursor: grabbing; }
-  .handle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .handle:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .menu {
     position: absolute; top: calc(100% + 4px); left: 0; z-index: 25;
     display: grid; min-width: 150px; padding: 4px;

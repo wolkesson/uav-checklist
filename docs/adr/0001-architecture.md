@@ -59,3 +59,37 @@ from branch names. The Content-Security-Policy allows `connect-src https://api.g
 shows a message and the rest of the app is unaffected. GitHub allows 60 unauthenticated requests
 per hour per network. Very long branch names may get a shortened preview address from Cloudflare.
 
+
+---
+
+# ADR 0004: Brand, colour scheme and themes
+
+Date: 2026-11-28 · Status: Accepted
+
+**Decision:**
+
+- **Icon:** a checklist clipboard whose clip is the NATO UAV chevron (concept J).
+- **Colours:** the Q1 "Hi-vis" palette, warm graphite and concrete with safety-yellow primary
+  buttons.
+- **Themes:** light and a warm-black dark theme. The system setting is the default; a light switch
+  in the header overrides it.
+- **Item colours** follow the common convention: red = emergency / abort, yellow = warning,
+  green = normal / go, blue = information. They map onto the existing section styles and note
+  types, so there is no new data field and no schema change.
+- **Print, PDF and Word keep their fixed colours.**
+
+Details, tokens and rejected options are in `docs/brand.md`.
+
+**Why:** The owner wanted the app to look like a tool for professional UAVs: serious aviation,
+but neither corporate (navy) nor comic. Safety yellow and international orange were preferred;
+navy and petrol were rejected. Dark mode helps at night and in ground control stations, while the
+system default keeps it zero-configuration. Reusing the existing section styles and note types for
+the four colours avoids a data migration.
+
+**Consequences:**
+
+- Components use colour tokens only. Yellow may not be used as text, icons or focus rings on light
+  backgrounds (`--accent-ink`, `--focus`).
+- Every new colour pair must pass WCAG AA in both themes.
+- Screen and print colours can differ; aligning them is an open decision.
+- Changing the icon means updating `public/favicon.svg` (also the PWA icon and header logo).

@@ -34,6 +34,6 @@
     background: none; border: none; padding: 2px 4px; min-height: 0; border-radius: 4px;
     cursor: default; user-select: none; touch-action: manipulation; font-variant-numeric: tabular-nums;
   }
-  .version-tag:focus-visible { outline: 2px solid var(--accent); opacity: 1; }
+  .version-tag:focus-visible { outline: 2px solid var(--focus); opacity: 1; }
   @media print { .version-tag { display: none; } }
 </style>
