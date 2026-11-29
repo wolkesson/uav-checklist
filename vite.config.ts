@@ -3,6 +3,7 @@ import { defineConfig } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
 import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { appIcons } from './app-icons.ts'
 
 /**
  * Build info shown faded in the corner of the app. Cloudflare's build system sets
@@ -29,6 +30,7 @@ export default defineConfig({
   server: { host: process.env.CODESPACES || process.env.REMOTE_CONTAINERS ? true : 'localhost' },
   plugins: [
     svelte(),
+    appIcons(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg'],
@@ -41,11 +43,16 @@ export default defineConfig({
         display: 'standalone',
         start_url: '.',
         scope: '.',
-        icons: [{ src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml' }],
+        icons: [
+          { src: 'favicon.svg', sizes: 'any', type: 'image/svg+xml' },
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
       },
       // Fonts: only the Latin and Latin Extended files are kept for offline use (they cover the
       // languages the app is used in); other scripts load when online, else fall back to system fonts.
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,json}', '**/*-latin-*.woff2', '**/*-latin-ext-*.woff2'] },
+      workbox: { globPatterns: ['**/*.{js,css,html,svg,json}', '*.png', '**/*-latin-*.woff2', '**/*-latin-ext-*.woff2'] },
     }),
   ],
   test: { include: ['src/**/*.test.ts'] },
