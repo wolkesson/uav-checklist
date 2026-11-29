@@ -2,7 +2,7 @@
   import { isStep, type Checklist } from '../model'
   import Markup from './Markup.svelte'
   import IconButton from './IconButton.svelte'
-  import { ArrowLeft, OctagonX, RotateCcw } from '@lucide/svelte'
+  import { ArrowLeft, Hourglass, OctagonX, RotateCcw } from '@lucide/svelte'
 
   let { checklist: c, onDone }: { checklist: Checklist; onDone: () => void } = $props()
 
@@ -27,12 +27,13 @@
   <h2 class="sec-{s.style ?? 'normal'}"><Markup text={s.title} /></h2>
   <ul class="run sec-{s.style ?? 'normal'}" class:notes={s.style === 'notes'}>
     {#each s.items as item (item.id)}
-      <li class:done={done[item.id]} class:critical={item.type === 'critical'} class:bullet={item.type === 'bullet'}
-        class:abort={item.type === 'abort'} class:warning={item.type === 'warning'}>
+      <li class:done={done[item.id]} class:critical={item.type === 'critical'} class:subitem={item.type === 'subitem'}
+        class:abort={item.type === 'abort'} class:warning={item.type === 'warning'} class:await={item.type === 'await'}>
         {#if isStep(s, item)}
           <label>
             <input type="checkbox" bind:checked={done[item.id]} />
-            <span class="text"><Markup text={item.text} />{#if item.type === 'critical'}<span class="visually-hidden"> (critical)</span>{/if}</span>
+            {#if item.type === 'await'}<span class="await-icon"><Hourglass size={18} aria-hidden="true" /></span>{/if}
+            <span class="text"><Markup text={item.text} />{#if item.type === 'critical'}<span class="visually-hidden"> (critical)</span>{:else if item.type === 'await'}<span class="visually-hidden"> (wait for it)</span>{/if}</span>
             <span class="dots"></span>
             <span class="expected"><Markup text={item.expected ?? ''} /></span>
           </label>
@@ -53,7 +54,7 @@
 
 <style>
   .draft-tag { color: var(--draft-fg); font-weight: 700; }
-  .bullet label, .bullet .info-row { padding-left: 28px; }
+  .subitem label, .subitem .info-row { padding-left: 28px; }
   /* Rows without a tick box line up with the text of rows that have one. */
   .info-row { display: flex; align-items: center; gap: 10px; padding: 10px 4px 10px 36px; border-bottom: 1px solid var(--border); min-height: 44px; }
   .notes .info-row { padding-left: 4px; border-bottom: none; min-height: 0; padding-block: 4px; }
@@ -75,4 +76,7 @@
   /* Critical: red bold text and a red tick box (same as in print). */
   .critical .text, .critical .expected { color: var(--critical); font-weight: 700; }
   .critical input[type=checkbox] { --tick: var(--critical); border-color: var(--critical); }
+  /* Await: hold for a response. Hourglass and italic text; ticked when the response arrives. */
+  .await .text { font-style: italic; }
+  .await-icon { display: inline-grid; color: var(--muted); }
 </style>

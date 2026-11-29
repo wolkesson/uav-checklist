@@ -7,7 +7,7 @@ export interface MeasuredSection {
   title: number
   /** Height of each item row. */
   items: number[]
-  /** 1 = item is an indented bullet that belongs to the item above it. */
+  /** 1 = item is an indented sub-item that belongs to the item above it. */
   levels: number[]
   /** Top + bottom border thickness together. */
   border: number
@@ -82,7 +82,7 @@ export function layout(sections: MeasuredSection[], o: LayoutOptions): Page[] {
       let h = head
       while (k < n && h + s.items[k] <= avail) h += s.items[k++]
       if (k === i) k = i + 1
-      // Don't split inside a bullet group: move the break back to before its parent item.
+      // Don't split inside a sub-item group: move the break back to before its parent item.
       while (k > i + 1 && k < n && s.levels[k] === 1) k--
 
       col.push({ section: si, from: i, to: k, showTitle: first })

@@ -52,7 +52,7 @@
     document.querySelector<HTMLButtonElement>(`[data-menu-id="${CSS.escape(id)}"]`)?.focus()
   }
 
-  /** Moves items (an item with its bullets, or one bullet) within or between sections. */
+  /** Moves items (an item with its sub-items, or one sub-item) within or between sections. */
   function moveItems(from: MoveFrom, to: MoveTo) {
     const src = c.sections.find((x) => x.id === from.list)
     const dst = c.sections.find((x) => x.id === to.list)
@@ -144,8 +144,9 @@
   <label>Description <textarea bind:value={c.description} disabled={locked} rows="2"></textarea></label>
   {#if logoError}<p class="error" role="alert">{logoError}</p>{/if}
   <p class="muted small">Formatting in any text: <code>*italic*</code>, <code>**bold**</code>, <code>^superscript^</code>.</p>
-  <p class="muted small">Item type: <strong>Bullet</strong> is indented under the item above and moves with it;
-    <strong>Critical</strong> must never be skipped; <strong>Abort</strong> is a highlighted row when printed.</p>
+  <p class="muted small">Item type: <strong>Subitem</strong> is indented under the item above and moves with it;
+    <strong>Critical</strong> must never be skipped; <strong>Await</strong> is a hold for a response (ticked when it arrives,
+    italic and centred when printed); <strong>Abort</strong> is a highlighted row when printed.</p>
 </div>
 
 <div class="sections" class:locked>
@@ -164,11 +165,11 @@
 
     <div class="items" data-sortable-list data-group="items" data-list-id={s.id} data-list-label={`section ${plainText(s.title)}`}>
     {#each s.items as item, ii (item.id)}
-      <div class="item type-{itemType(item)}" data-sortable-item data-bullet={item.type === 'bullet' || undefined}
+      <div class="item type-{itemType(item)}" data-sortable-item data-subitem={item.type === 'subitem' || undefined}
         data-flip-key={item.id}>
         <div class="handle">
-          {#if !locked}<DragHandle id={item.id} group="items" groupBullets={item.type !== 'bullet'}
-            label={item.type !== 'bullet' && s.items[ii + 1]?.type === 'bullet' ? 'item with its bullets' : 'item'}
+          {#if !locked}<DragHandle id={item.id} group="items" groupSubitems={item.type !== 'subitem'}
+            label={item.type !== 'subitem' && s.items[ii + 1]?.type === 'subitem' ? 'item with its sub-items' : 'item'}
             onmove={moveItems} />{/if}
         </div>
         <input class="text" bind:value={item.text} disabled={locked} placeholder="Item to check" aria-label="Item to check" />
@@ -304,13 +305,14 @@
   .item .text { grid-area: text; }
   .item .expected { grid-area: expected; font-family: var(--font-mono); font-size: .95em; }
   .item .row-actions { grid-area: actions; }
-  .item.type-bullet .text { margin-left: 24px; width: calc(100% - 24px); }
+  .item.type-subitem .text { margin-left: 24px; width: calc(100% - 24px); }
   /* The type is also visible at a glance: coloured border on the dropdown. */
   .item.type-critical .type { border-color: var(--crit); color: var(--crit); font-weight: 600; }
   .item.type-note .type { border-style: dashed; }
   .item.type-warning .type { border-color: var(--warning); color: var(--warning); font-weight: 600; border-style: dashed; }
   .item.type-abort .type { border-color: var(--abort); color: var(--abort); font-weight: 600; border-style: dashed; }
-  .item.type-bullet .type { border-color: var(--accent-ink); color: var(--accent-ink); }
+  .item.type-subitem .type { border-color: var(--accent-ink); color: var(--accent-ink); }
+  .item.type-await .type, .item.type-await .text { font-style: italic; }
   .item + .item { padding-top: 6px; border-top: 1px dashed var(--border); }
 
   @media (max-width: 700px) {

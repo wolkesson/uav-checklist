@@ -5,12 +5,12 @@ export type Unit = [start: number, end: number]
 export const singleUnits = (n: number): Unit[] => Array.from({ length: n }, (_, i) => [i, i + 1] as Unit)
 
 /**
- * Groups rows into units: a top-level row together with the bullet rows (flag 1) that follow it.
- * A bullet with no row above it forms a unit of its own.
+ * Groups rows into units: a top-level row together with the sub-item rows (flag 1) that follow it.
+ * A sub-item with no row above it forms a unit of its own.
  */
-export function itemUnits(bullets: number[]): Unit[] {
+export function itemUnits(subitems: number[]): Unit[] {
   const units: Unit[] = []
-  bullets.forEach((b, i) => {
+  subitems.forEach((b, i) => {
     if (b === 1 && units.length) units[units.length - 1][1] = i + 1
     else units.push([i, i + 1])
   })

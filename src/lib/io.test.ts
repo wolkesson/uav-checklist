@@ -40,7 +40,7 @@ describe('schema v2 -> v3 (item type)', () => {
       { id: '3', kind: 'check', text: 'critical', critical: true },
       { id: '4', kind: 'check', text: 'abort', highlight: 'abort' },
     ]))
-    expect(c.sections[0].items.map((i) => i.type)).toEqual([undefined, 'bullet', 'critical', 'abort'])
+    expect(c.sections[0].items.map((i) => i.type)).toEqual([undefined, 'subitem', 'critical', 'abort'])
     expect(c.sections[0].items[1]).not.toHaveProperty('level')
   })
   it('keeps one type when old data had several: abort, then critical, then bullet', () => {
@@ -84,10 +84,27 @@ describe('schema v5 -> v6 (SVG logos)', () => {
   })
 })
 
+describe('schema v6 -> v7 (bullet renamed subitem, await added)', () => {
+  it('loads v6 files; bullet items become subitems, nothing else changes', () => {
+    const v6 = { kind: 'uav-checklist', schemaVersion: 6, exportedAt: '', checklists: [
+      { id: 'a', title: 'T', revision: 1, status: 'draft', updatedAt: '', sections: [
+        { id: 's', title: 'S', items: [
+          { id: '1', kind: 'check', text: 'parent' },
+          { id: '2', kind: 'check', text: 'child', type: 'bullet' },
+          { id: '3', kind: 'check', text: 'x', type: 'critical' },
+          { id: '4', kind: 'note', text: 'y', type: 'warning' },
+        ] },
+      ] },
+    ] }
+    const [c] = parseFile(JSON.stringify(v6))
+    expect(c.sections[0].items.map(itemType)).toEqual(['normal', 'subitem', 'critical', 'warning'])
+  })
+})
+
 describe('item types', () => {
   const item = (): ChecklistItem => ({ id: 'i', kind: 'check', text: 'x' })
   it('sets kind and variant from one choice and reads it back', () => {
-    for (const t of ['normal', 'bullet', 'critical', 'note', 'warning', 'abort'] as ItemType[]) {
+    for (const t of ['normal', 'subitem', 'critical', 'await', 'note', 'warning', 'abort'] as ItemType[]) {
       const i = item()
       setItemType(i, t)
       expect(itemType(i)).toBe(t)
@@ -102,9 +119,9 @@ describe('item types', () => {
   })
   it('gives tick boxes to check items only, and nothing in a Notes section', () => {
     const sec = (style?: SectionStyle) => ({ id: 's', title: 'S', style, items: [] })
-    const types = ['normal', 'bullet', 'critical', 'note', 'warning', 'abort'] as ItemType[]
+    const types = ['normal', 'subitem', 'critical', 'await', 'note', 'warning', 'abort'] as ItemType[]
     expect(types.map((t) => { const i = item(); setItemType(i, t); return isStep(sec('green'), i) }))
-      .toEqual([true, true, true, false, false, false])
+      .toEqual([true, true, true, true, false, false, false])
     expect(isStep(sec('notes'), item())).toBe(false)
   })
 })

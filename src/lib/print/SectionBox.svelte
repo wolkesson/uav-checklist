@@ -12,9 +12,14 @@
 <div class="box {s.style ?? 'normal'}">
   {#if showTitle}<div class="cl-row cl-title"><span><Markup text={s.title} /></span></div>{/if}
   {#each s.items.slice(from, to) as item, j (item.id)}
-    <div class="cl-row" class:shaded={shade[from + j]} class:bullet={item.type === 'bullet'} class:abort={item.type === 'abort'} class:warning={item.type === 'warning'} class:critical={item.type === 'critical'}>
-      <span class="text"><Markup text={item.text} /></span>
-      {#if item.expected}<span class="value"><Markup text={item.expected} /></span>{/if}
+    <div class="cl-row" class:shaded={shade[from + j]} class:subitem={item.type === 'subitem'} class:abort={item.type === 'abort'} class:warning={item.type === 'warning'} class:critical={item.type === 'critical'} class:await={item.type === 'await'}>
+      {#if item.type === 'await'}
+        <!-- Await (hold for a response): centred italic, "Text – EXPECTED"; PDF and Word do the same. -->
+        <span class="text"><Markup text={item.text} />{#if item.expected}{' – '}<span class="await-value"><Markup text={item.expected} /></span>{/if}</span>
+      {:else}
+        <span class="text"><Markup text={item.text} /></span>
+        {#if item.expected}<span class="value"><Markup text={item.expected} /></span>{/if}
+      {/if}
     </div>
   {/each}
 </div>
@@ -34,10 +39,12 @@
   /* Value keeps its natural width (up to 75 %); the description wraps first. */
   .value { flex: 0 0 auto; text-align: right; max-width: 75%; }
   .emergency .value { font-weight: 700; }
-  .bullet .text { position: relative; padding-left: 6mm; }
-  .bullet .text::before { content: '•'; position: absolute; left: 1.5mm; }
+  .subitem .text { position: relative; padding-left: 6mm; }
+  .subitem .text::before { content: '•'; position: absolute; left: 1.5mm; }
   .abort { background: #e04403; color: #fff; }
   .critical { color: #c00000; font-weight: 700; }
   .warning { background: #ffff00; color: #000; }
+  .await .text { font-style: italic; text-align: center; }
+  .emergency .await-value { font-weight: 700; }
   :global(.box sup) { font-size: 0.65em; line-height: 0; }
 </style>

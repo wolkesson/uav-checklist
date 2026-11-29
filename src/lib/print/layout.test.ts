@@ -40,8 +40,8 @@ describe('layout', () => {
     expect(pages.length).toBeGreaterThan(1)
   })
 
-  it('keeps a bullet group with its parent item', () => {
-    // 9 rows fit in the first column; rows 7..10 are parent + bullets
+  it('keeps a sub-item group with its parent item', () => {
+    // 9 rows fit in the first column; rows 7..10 are parent + sub-items
     const s = sec(12, [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0])
     const pages = layout([s], { columnHeight: 102, columns: 2, gap: 5 })
     expect(pages[0][0][0].to).toBe(7) // split before the parent (index 7), not inside the group

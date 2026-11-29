@@ -27,7 +27,7 @@
    * Markup it works with:
    *  - lists:  elements with `data-sortable-list`, `data-group`, `data-list-id`, `data-list-label`;
    *            lists with the same group accept each other's rows (e.g. items across sections);
-   *  - rows:   direct children with `data-sortable-item`; bullet rows also have `data-bullet`;
+   *  - rows:   direct children with `data-sortable-item`; sub-item rows also have `data-subitem`;
    *            `data-flip-key` (row and section ids) lets rows slide smoothly when the layout changes.
    *
    * Three ways to move (WCAG 2.2, 2.5.7):
@@ -41,7 +41,7 @@
     id,
     group,
     label,
-    groupBullets = false,
+    groupSubitems = false,
     onmove,
   }: {
     /** Id of the row's data; used to keep keyboard focus after a move. */
@@ -50,8 +50,8 @@
     group: string
     /** What is moved, e.g. "item" or "section"; used in the tooltip and announcements. */
     label: string
-    /** Move this row together with the bullet rows below it, landing only between groups. */
-    groupBullets?: boolean
+    /** Move this row together with the sub-item rows below it, landing only between groups. */
+    groupSubitems?: boolean
     /** `at` is an index in the target list as it is before the move. */
     onmove: (from: MoveFrom, to: MoveTo) => void
   } = $props()
@@ -75,7 +75,7 @@
   const rowsIn = (list: HTMLElement) =>
     [...list.children].filter((e): e is HTMLElement => e.hasAttribute('data-sortable-item'))
   const unitsIn = (rows: HTMLElement[]): Unit[] =>
-    groupBullets ? itemUnits(rows.map((r) => (r.hasAttribute('data-bullet') ? 1 : 0))) : singleUnits(rows.length)
+    groupSubitems ? itemUnits(rows.map((r) => (r.hasAttribute('data-subitem') ? 1 : 0))) : singleUnits(rows.length)
 
   /** Where this row is: its list, the rows that move with it, and that list's units. */
   function locate() {
@@ -85,8 +85,8 @@
     const rows = rowsIn(list)
     const units = unitsIn(rows)
     const i = rows.indexOf(row)
-    const unit = groupBullets ? unitOf(units, i) : i
-    const [start, end] = groupBullets ? units[unit] : [i, i + 1]
+    const unit = groupSubitems ? unitOf(units, i) : i
+    const [start, end] = groupSubitems ? units[unit] : [i, i + 1]
     return { list, rows, units, unit, start, end }
   }
 

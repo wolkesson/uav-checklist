@@ -26,13 +26,13 @@ const STYLE: Record<SectionStyle, { border: string; size: number; titleFill?: st
 }
 const NONE = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }
 
-interface RunOpts { font?: string; size?: number; bold?: boolean; color?: string }
+interface RunOpts { font?: string; size?: number; bold?: boolean; italic?: boolean; color?: string }
 
 function runs(text: string, o: RunOpts = {}): TextRun[] {
   return parseMarkup(text).map(
     (r) => new TextRun({
       text: r.text, font: o.font ?? FONT, size: o.size ?? 20, color: o.color,
-      bold: o.bold || r.bold, italics: r.italic, superScript: r.sup,
+      bold: o.bold || r.bold, italics: o.italic || r.italic, superScript: r.sup,
     }),
   )
 }
@@ -71,13 +71,17 @@ function sectionTable(s: ChecklistSection, widthMm: number): Table {
     const fill = abort ? 'E04403' : it.type === 'warning' ? 'FFFF00' : shade[i] ? 'F2F2F2' : undefined
     const critical = it.type === 'critical' // red bold, like the HTML print
     const color = abort ? 'FFFFFF' : critical ? 'C00000' : undefined
-    const bullet = it.type === 'bullet'
+    const subitem = it.type === 'subitem'
     const tabStops = [
-      ...(bullet ? [{ type: TabStopType.LEFT, position: mm(6) }] : []),
+      ...(subitem ? [{ type: TabStopType.LEFT, position: mm(6) }] : []),
       { type: TabStopType.RIGHT, position: right },
     ]
-    const children = [
-      ...(bullet ? [new TextRun({ text: '•\t', font: FONT, size: 20, color })] : []),
+    const awaiting = it.type === 'await' // centred italic "Text – EXPECTED", like the HTML print
+    const children = awaiting ? [
+      ...runs(it.text, { italic: true }),
+      ...(it.expected ? [new TextRun({ text: ' – ', font: FONT, size: 20, italics: true }), ...runs(it.expected, { italic: true, bold: s.style === 'emergency' })] : []),
+    ] : [
+      ...(subitem ? [new TextRun({ text: '•\t', font: FONT, size: 20, color })] : []),
       ...runs(it.text, { color, bold: critical }),
       ...(it.expected
         ? [new TextRun({ text: '\t', font: FONT, size: 20 }), ...runs(it.expected, { color, bold: s.style === 'emergency' || critical })]
@@ -89,8 +93,9 @@ function sectionTable(s: ChecklistSection, widthMm: number): Table {
         margins: cellMargins,
         shading: fill ? { type: ShadingType.CLEAR, color: 'auto', fill } : undefined,
         children: [new Paragraph({
-          spacing: tight, keepNext: i === 0 || (keepWhole && i < last), tabStops,
-          indent: bullet ? { left: mm(6), hanging: mm(4.5) } : undefined,
+          spacing: tight, keepNext: i === 0 || (keepWhole && i < last), tabStops: awaiting ? [] : tabStops,
+          alignment: awaiting ? AlignmentType.CENTER : undefined,
+          indent: subitem ? { left: mm(6), hanging: mm(4.5) } : undefined,
           children,
         })],
       })],

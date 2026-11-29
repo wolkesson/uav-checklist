@@ -1,7 +1,7 @@
 /**
  * Direct PDF export (no print dialog). Loaded on demand so pdf-lib is not in the main bundle.
  * Follows the HTML print layout: same geometry (geometry.ts), pagination engine (layout.ts),
- * box styles, striping (bands.ts), bullets, warning and abort rows. Text uses the standard PDF
+ * box styles, striping (bands.ts), sub-items, warning and abort rows. Text uses the standard PDF
  * Helvetica fonts (same widths as Arial), so nothing needs embedding and text stays selectable.
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib'
@@ -37,7 +37,7 @@ const TITLE_SIZE = 10.5
 const LINE = 1.15 // line height factor (Word's "single" for Arial)
 const PAD_MM = 2 // left/right padding in a row
 const GAP_MM = 1 // gap between text and value
-const BULLET_INDENT_MM = 6
+const SUBITEM_INDENT_MM = 6
 const TITLE_PAD_MM = { top: 0.3, bottom: 0.2 }
 // Arial / Helvetica vertical metrics, to place the baseline like the browser does.
 const ASCENT = 0.905
@@ -67,11 +67,11 @@ function sanitize(text: string, font: PDFFont): string {
 }
 
 /** Splits formatted text into words and wraps it to `maxWidth` points. */
-function wrap(runs: Run[], fonts: Fonts, size: number, maxWidth: number, opts: { bold?: boolean; upper?: boolean } = {}): Line[] {
+function wrap(runs: Run[], fonts: Fonts, size: number, maxWidth: number, opts: { bold?: boolean; italic?: boolean; upper?: boolean } = {}): Line[] {
   const lines: Line[] = [[]]
   let x = 0
   for (const r of runs) {
-    const font = fontFor(fonts, !!(opts.bold || r.bold), !!r.italic)
+    const font = fontFor(fonts, !!(opts.bold || r.bold), !!(opts.italic || r.italic))
     const s = r.sup ? size * 0.65 : size
     const rise = r.sup ? size * 0.35 : 0
     const text = sanitize(opts.upper ? r.text.toUpperCase() : r.text, font)
@@ -96,13 +96,20 @@ function wrap(runs: Run[], fonts: Fonts, size: number, maxWidth: number, opts: {
 
 const lineWidth = (l: Line) => l.reduce((a, p) => a + p.width, 0)
 
-interface RowLayout { text: Line[]; value: Line[]; height: number; item: ChecklistItem }
+interface RowLayout { text: Line[]; value: Line[]; height: number; item: ChecklistItem; centred?: boolean }
 
 function layoutRow(item: ChecklistItem, style: SectionStyle, fonts: Fonts, innerWidth: number): RowLayout {
   const lh = SIZE * LINE
-  const bullet = item.type === 'bullet'
+  const subitem = item.type === 'subitem'
   const critical = item.type === 'critical'
-  const indent = bullet ? BULLET_INDENT_MM * PT : 0
+  const indent = subitem ? SUBITEM_INDENT_MM * PT : 0
+  if (item.type === 'await') {
+    // Await (hold for a response): one centred italic line, "Text – EXPECTED", as in the HTML print.
+    const runs: Run[] = [...parseMarkup(item.text)]
+    if (item.expected) runs.push({ text: ' – ' }, ...parseMarkup(item.expected).map((r) => ({ ...r, bold: r.bold || style === 'emergency' })))
+    const text = wrap(runs, fonts, SIZE, innerWidth, { italic: true })
+    return { text, value: [], height: Math.max(text.length, 1) * lh, item, centred: true }
+  }
   let value: Line[] = []
   let valueWidth = 0
   if (item.expected) {
@@ -126,11 +133,11 @@ function layoutSection(s: ChecklistSection, fonts: Fonts, boxWidth: number): Sec
 }
 
 /** Draws lines of text starting at (x, top) in PDF coordinates (y grows upwards). */
-function drawLines(page: PDFPage, lines: Line[], x: number, top: number, size: number, colour: RGB, align: 'left' | 'right' = 'left', right = 0) {
+function drawLines(page: PDFPage, lines: Line[], x: number, top: number, size: number, colour: RGB, align: 'left' | 'right' | 'center' = 'left', right = 0) {
   const lh = size * LINE
   lines.forEach((line, i) => {
     const baseline = top - i * lh - ((lh - (ASCENT + DESCENT) * size) / 2 + ASCENT * size)
-    let cx = align === 'right' ? right - lineWidth(line) : x
+    let cx = align === 'right' ? right - lineWidth(line) : align === 'center' ? (x + right - lineWidth(line)) / 2 : x
     for (const p of line) {
       if (p.text !== ' ') page.drawText(p.text, { x: cx, y: baseline + p.rise, size: p.size, font: p.font, color: colour })
       cx += p.width
@@ -159,9 +166,11 @@ function drawBox(page: PDFPage, s: ChecklistSection, sl: SectionLayout, from: nu
     const fg = abort ? WHITE : r.item.type === 'critical' ? CRITICAL : BLACK
     const left = innerX + PAD_MM * PT
     const right = innerX + innerW - PAD_MM * PT
-    if (r.item.type === 'bullet') {
+    if (r.item.type === 'subitem') {
       drawLines(page, [[{ text: '•', font: fonts.regular, size: SIZE, rise: 0, width: 0 }]], left + 1.5 * PT, y, SIZE, fg)
-      drawLines(page, r.text, left + BULLET_INDENT_MM * PT, y, SIZE, fg)
+      drawLines(page, r.text, left + SUBITEM_INDENT_MM * PT, y, SIZE, fg)
+    } else if (r.centred) {
+      drawLines(page, r.text, left, y, SIZE, fg, 'center', right)
     } else {
       drawLines(page, r.text, left, y, SIZE, fg)
     }
@@ -200,7 +209,7 @@ export async function buildPdf(c: Checklist): Promise<Uint8Array> {
   const measured: MeasuredSection[] = sections.map((sl, i) => ({
     title: sl.titleHeight,
     items: sl.rows.map((r) => r.height),
-    levels: c.sections[i].items.map((it) => (it.type === 'bullet' ? 1 : 0)),
+    levels: c.sections[i].items.map((it) => (it.type === 'subitem' ? 1 : 0)),
     border: 2 * sl.border,
     keepTogether: c.sections[i].style === 'emergency',
   }))

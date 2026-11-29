@@ -28,7 +28,7 @@ describe('PDF export', () => {
       id: 'x', title: '**Test** 1^st^ — ≥ ✓', revision: 3, revisionDate: '2026-11-27', updatedAt: '',
       effectivity: 'Effectivity: Rädda, Larma, Släck', logo: PNG, print: { paper: 'A5', columns: 2 },
       sections: [
-        { id: 's1', title: 'Normal', items: [item('Parent'), item('Bullet one', { type: 'bullet' }), item('*Italic* critical', { type: 'critical' })] },
+        { id: 's1', title: 'Normal', items: [item('Parent'), item('Subitem one', { type: 'subitem' }), item('*Italic* critical', { type: 'critical' }), item('Wait for GNSS 3D fix', { type: 'await', expected: 'LOCKED' }), item('Hold for clearance', { type: 'await' })] },
         { id: 's2', title: '1^st^ flight', style: 'info', items: [item('A long description that has to wrap over several lines in a narrow column', { expected: 'A LONG EXPECTED VALUE TOO' })] },
         { id: 's3', title: 'Crash', style: 'emergency', items: [item('On abort', { type: 'abort', expected: 'LAND' })] },
       ],

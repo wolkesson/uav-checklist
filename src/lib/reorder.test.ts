@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { itemUnits, moveBlock, singleUnits, unitOf } from './reorder'
 
-describe('units (items with their bullets)', () => {
-  // A, a1, a2 (bullets of A), B, C, c1
-  const bullets = [0, 1, 1, 0, 0, 1]
-  it('groups each item with the bullets below it', () => {
-    expect(itemUnits(bullets)).toEqual([[0, 3], [3, 4], [4, 6]])
-    expect(itemUnits([1, 0, 1])).toEqual([[0, 1], [1, 3]]) // a leading bullet stands alone
+describe('units (items with their sub-items)', () => {
+  // A, a1, a2 (sub-items of A), B, C, c1
+  const subitems = [0, 1, 1, 0, 0, 1]
+  it('groups each item with the sub-items below it', () => {
+    expect(itemUnits(subitems)).toEqual([[0, 3], [3, 4], [4, 6]])
+    expect(itemUnits([1, 0, 1])).toEqual([[0, 1], [1, 3]]) // a leading sub-item stands alone
     expect(singleUnits(2)).toEqual([[0, 1], [1, 2]])
   })
   it('finds the unit of a row', () => {
-    const u = itemUnits(bullets)
+    const u = itemUnits(subitems)
     expect([0, 2, 3, 5].map((i) => unitOf(u, i))).toEqual([0, 0, 1, 2])
   })
 })

@@ -125,6 +125,10 @@ try {
   if ((await firstType.inputValue()) !== 'normal') fail('new item should be Normal')
   await firstType.selectOption('critical')
   if ((await firstType.inputValue()) !== 'critical') fail('item type did not change to Critical')
+  for (const label of ['Subitem', 'Await']) if (!(await firstType.locator('option', { hasText: label }).count())) fail(`item type "${label}" missing`)
+  await firstType.selectOption('await')
+  if ((await firstType.inputValue()) !== 'await') fail('item type did not change to Await')
+  await firstType.selectOption('critical')
   {
     // Critical: red bold text and a red tick box in Run mode, red bold in print.
     await page.locator('.item .text').first().fill('Critical step')
@@ -178,13 +182,13 @@ try {
   await page.getByRole('button', { name: 'Move down', exact: true }).click()
   if ((await order()) !== 'BCA') fail(`menu reorder: expected BCA, got ${await order()}`)
 
-  // Bullets move with their parent: make C a bullet under B, then move B down past A.
-  await page.getByLabel('Item type').nth(1).selectOption('bullet')
+  // Sub-items move with their parent: make C a sub-item under B, then move B down past A.
+  await page.getByLabel('Item type').nth(1).selectOption('subitem')
   await handles.nth(0).focus()
   await page.keyboard.press('ArrowDown')
-  if ((await order()) !== 'ABC') fail(`group move: expected ABC (B kept its bullet C), got ${await order()}`)
-  if ((await page.getByLabel('Item type').nth(2).inputValue()) !== 'bullet') fail('C is no longer a bullet after the group move')
-  // Dragging A to the bottom lands after the whole B group, never between B and its bullet.
+  if ((await order()) !== 'ABC') fail(`group move: expected ABC (B kept its sub-item C), got ${await order()}`)
+  if ((await page.getByLabel('Item type').nth(2).inputValue()) !== 'subitem') fail('C is no longer a sub-item after the group move')
+  // Dragging A to the bottom lands after the whole B group, never between B and its sub-item.
   const a = await handles.nth(0).boundingBox()
   const last = await handles.nth(2).boundingBox()
   await page.mouse.move(a.x + 20, a.y + 20)
@@ -236,11 +240,11 @@ try {
   await sec(0).locator('.item .handle button').nth(2).focus()
   await page.keyboard.press('ArrowDown')
   if ((await textsOf(0)) !== 'BC' || (await textsOf(1)) !== 'A_') fail(`keyboard to next section: got ${await textsOf(0)} / ${await textsOf(1)}`)
-  // Drag B with its bullet C to the end of section 2.
+  // Drag B with its sub-item C to the end of section 2.
   const lastRow = await sec(1).locator('.item').last().boundingBox()
   await dragTo(sec(0).locator('.item .handle button').first(), lastRow.y + lastRow.height + 2)
   if ((await textsOf(0)) !== '' || (await textsOf(1)) !== 'A_BC') fail(`drag group to other section: got ${await textsOf(0)} / ${await textsOf(1)}`)
-  if ((await sec(1).getByLabel('Item type').nth(3).inputValue()) !== 'bullet') fail('C lost its bullet type when moved between sections')
+  if ((await sec(1).getByLabel('Item type').nth(3).inputValue()) !== 'subitem') fail('C lost its sub-item type when moved between sections')
   // Drag A into the now empty section 1.
   const empty = await sec(0).locator('.items').boundingBox()
   await dragTo(sec(1).locator('.item .handle button').first(), empty.y + empty.height / 2)
@@ -319,6 +323,15 @@ try {
   if (!(await page.locator('.progress').textContent()).startsWith('0 / 0')) fail(`progress should count steps only: ${await page.locator('.progress').textContent()}`)
   await page.getByRole('button', { name: 'Back to checklists' }).click()
 
+  // Await: a check item (tick box, counted) shown with an hourglass when running.
+  await page.getByRole('button', { name: 'New checklist' }).click()
+  await page.getByLabel('Item to check').first().fill('Wait for GNSS 3D fix')
+  await page.getByLabel('Item type').first().selectOption('await')
+  await page.getByRole('button', { name: 'Run checklist' }).click()
+  if ((await page.locator('.run li.await input[type=checkbox]').count()) !== 1 || !(await page.locator('.run li.await .await-icon').count())) fail('Await item should have a tick box and an hourglass when running')
+  if (!(await page.locator('.progress').textContent()).startsWith('0 / 1')) fail(`Await should count as a step: ${await page.locator('.progress').textContent()}`)
+  await page.getByRole('button', { name: 'Back to checklists' }).click()
+
   // Light switch: follows the system by default; a choice is kept after reload; switching back
   // to the system's theme follows the system again.
   const themeOf = () => page.evaluate(() => document.documentElement.dataset.theme)
@@ -361,7 +374,7 @@ try {
 
   if (errors.length) fail('browser errors:\n  ' + errors.join('\n  '))
   await browser.close()
-  if (!process.exitCode) console.log('e2e smoke test passed (bundled fonts, version label and previews list, list icons and menu, tap to run, delete confirmation, editor icons, revision draft/release, item type, critical in red, notes (warning) and Notes sections, reorder by drag/keyboard/menu with bullet groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, home screen icons and iOS Add to Home Screen, CSP applied)')
+  if (!process.exitCode) console.log('e2e smoke test passed (bundled fonts, version label and previews list, list icons and menu, tap to run, delete confirmation, editor icons, revision draft/release, item type incl. subitem and await, critical in red, notes (warning) and Notes sections, reorder by drag/keyboard/menu with sub-item groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, home screen icons and iOS Add to Home Screen, CSP applied)')
 } finally {
   server.kill()
 }

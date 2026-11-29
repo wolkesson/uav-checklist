@@ -2,7 +2,7 @@
  * Checklist data model. This is the contract for storage and for import/export
  * files, so changes must bump SCHEMA_VERSION and add a migration in migrate().
  */
-export const SCHEMA_VERSION = 6
+export const SCHEMA_VERSION = 7
 export const FILE_KIND = 'uav-checklist'
 
 /**
@@ -21,19 +21,21 @@ export interface ChecklistItem {
   expected?: string
   /**
    * Variant of the row; absent = normal. Which ones apply depends on `kind`:
-   * - check: bullet (indented under the item above, moves with it) or critical (must never be skipped)
+   * - check: subitem (indented under the item above, moves with it), critical (must never be
+   *   skipped) or await (hold for a response, e.g. "GNSS 3D fix"; italic and centred when printed)
    * - note: warning (yellow row, e.g. a limit) or abort (red row, e.g. "ON ABORT ... LAND")
    */
-  type?: 'bullet' | 'critical' | 'warning' | 'abort'
+  type?: 'subitem' | 'critical' | 'await' | 'warning' | 'abort'
 }
 
 /** The one choice in the editor's "Item type" dropdown: kind and variant together. */
-export type ItemType = 'normal' | 'bullet' | 'critical' | 'note' | 'warning' | 'abort'
+export type ItemType = 'normal' | 'subitem' | 'critical' | 'await' | 'note' | 'warning' | 'abort'
 export const ITEM_TYPE_GROUPS: { label: string; types: { value: ItemType; label: string }[] }[] = [
   { label: 'Check item', types: [
     { value: 'normal', label: 'Normal' },
-    { value: 'bullet', label: 'Bullet' },
+    { value: 'subitem', label: 'Subitem' },
     { value: 'critical', label: 'Critical' },
+    { value: 'await', label: 'Await' },
   ] },
   { label: 'Note (no tick box)', types: [
     { value: 'note', label: 'Note' },
@@ -41,17 +43,19 @@ export const ITEM_TYPE_GROUPS: { label: string; types: { value: ItemType; label:
     { value: 'abort', label: 'Abort' },
   ] },
 ]
+const CHECK_TYPES: ItemType[] = ['subitem', 'critical', 'await']
+const NOTE_TYPES: ItemType[] = ['note', 'warning', 'abort']
 export const itemType = (i: ChecklistItem): ItemType =>
   i.kind === 'note' ? (i.type === 'warning' || i.type === 'abort' ? i.type : 'note')
-    : i.type === 'bullet' || i.type === 'critical' ? i.type : 'normal'
+    : i.type && CHECK_TYPES.includes(i.type) ? i.type : 'normal'
 /** Sets kind and variant from one dropdown choice. */
 export function setItemType(i: ChecklistItem, t: ItemType) {
-  i.kind = t === 'note' || t === 'warning' || t === 'abort' ? 'note' : 'check'
+  i.kind = NOTE_TYPES.includes(t) ? 'note' : 'check'
   const type = t === 'normal' || t === 'note' ? undefined : t
   if (type) i.type = type
   else delete i.type
 }
-export const isBullet = (i: ChecklistItem) => i.type === 'bullet'
+export const isSubitem = (i: ChecklistItem) => i.type === 'subitem'
 
 /**
  * Box style used when printing (and the section colour on screen). The value 'info' is the blue
@@ -195,6 +199,12 @@ export function migrate(data: { schemaVersion: number; checklists: unknown[] }):
   }
   // v5 -> v6: `logo` may now also be an SVG data URL. No change to old data; the bump makes
   // older app versions (whose Word export cannot handle SVG) refuse newer files with a clear message.
+  // v6 -> v7: the item type 'bullet' is renamed 'subitem' (and the new check type 'await' added).
+  if (data.schemaVersion < 7) {
+    for (const c of data.checklists as { sections?: { items?: { type?: string }[] }[] }[]) {
+      for (const s of c.sections ?? []) for (const i of s.items ?? []) if (i.type === 'bullet') i.type = 'subitem'
+    }
+  }
   data.checklists.forEach(assertChecklist)
   return data.checklists as Checklist[]
 }

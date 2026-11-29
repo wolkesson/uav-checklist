@@ -54,6 +54,9 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - **Sections in the editor show their box colour**: Blue and Green sections a coloured border and
   header strip, Red (emergency) sections red, Normal sections neutral, Notes sections (printed without a
   box) a dashed outline, matching the printout.
+- **Await** is a check item for holding until a response comes (e.g. "Wait for GNSS 3D fix"): it gets a
+  tick box, is counted in progress and shows an `Hourglass` when running; when printed (HTML, PDF and
+  Word alike) the row is italic and centred, "Text – EXPECTED".
 - **Only check items get tick boxes when running.** Notes (Note, Warning in yellow, Abort in red) and
   every row in a Notes section are information to read, not steps to do: no tick box, not counted in
   progress. In the editor, note types have a dashed border on the type dropdown.
@@ -72,7 +75,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   With "reduce motion" turned on, rows move instantly instead of sliding.
 - Items can move **between sections** (drag into another section, also an empty one; with the
   keyboard or menu, moving past the first or last item continues into the neighbouring section).
-- An item moves **together with its bullets** and lands only between whole groups; a single bullet
+- An item moves **together with its subitems** and lands only between whole groups; a single subitem
   moves on its own.
 
 ## Installing
@@ -132,9 +135,10 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Switch to dark / light mode | `Moon` / `Sun` |
   | Add to Home Screen (iOS only, header) | `SquarePlus` |
   | Abort note (when running) | `OctagonX` |
+  | Await item (when running) | `Hourglass` |
 
 - **Mutually exclusive choices use a dropdown**, not separate toggles. Example: an item is exactly
-  one type, chosen in one dropdown grouped as *Check item* (Normal, Bullet, Critical) and *Note,
+  one type, chosen in one dropdown grouped as *Check item* (Normal, Subitem, Critical, Await) and *Note,
   no tick box* (Note, Warning, Abort); the data model enforces this too. A non-default choice
   is also shown in colour on the dropdown, so the row's type is visible at a glance.
 - **Independent on/off settings** use icon toggle buttons (`IconButton` with `pressed`): when on,

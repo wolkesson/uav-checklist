@@ -1,13 +1,13 @@
 {
   "kind": "uav-checklist",
-  "schemaVersion": 6,
+  "schemaVersion": 7,
   "exportedAt": "2026-11-28T00:00:00Z",
   "checklists": [
     {
       "id": "sample-quadcopter-basic",
       "title": "Basic quadcopter flight (example)",
       "aircraft": "Generic multirotor",
-      "description": "Example only, showing every feature: section colours, item types, notes, formatting and an SVG logo. Replace with your aircraft manufacturer's procedures and your local regulations.",
+      "description": "Example only, showing every feature: section colours, item types (including subitems and await), notes, formatting and an SVG logo. Replace with your aircraft manufacturer's procedures and your local regulations.",
       "revision": 2,
       "revisionDate": "2026-11-28",
       "status": "released",
@@ -35,7 +35,7 @@
               "kind": "check",
               "text": "NOTAMs and local rules",
               "expected": "CHECKED",
-              "type": "bullet"
+              "type": "subitem"
             },
             {
               "id": "sample-item-03",
@@ -106,7 +106,7 @@
               "kind": "check",
               "text": "Battery temperature",
               "expected": "> 15 °C",
-              "type": "bullet"
+              "type": "subitem"
             },
             {
               "id": "sample-item-12",
@@ -145,7 +145,14 @@
               "kind": "check",
               "text": "Personnel and observers briefed",
               "expected": "BRIEFED",
-              "type": "bullet"
+              "type": "subitem"
+            },
+            {
+              "id": "sample-item-await-1",
+              "kind": "check",
+              "text": "Wait for GNSS 3D fix",
+              "expected": "12+ SATELLITES",
+              "type": "await"
             },
             {
               "id": "sample-item-17",
@@ -219,6 +226,13 @@
               "text": "Return-to-home",
               "expected": "ACTIVE",
               "type": "critical"
+            },
+            {
+              "id": "sample-item-await-2",
+              "kind": "check",
+              "text": "Hold for the link to recover",
+              "expected": "",
+              "type": "await"
             },
             {
               "id": "sample-item-26",
