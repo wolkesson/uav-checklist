@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parseFile, toFile } from './io'
-import { isStep, itemType, newChecklist, SCHEMA_VERSION, setItemType, type ChecklistItem, type ItemType, type SectionStyle } from './model'
+import { isStep, itemType, newChecklist, SCHEMA_VERSION, setIndent, setItemType, type ChecklistItem, type ItemType, type SectionStyle } from './model'
 import sample from '../../samples/quadcopter-basic.json'
 
 describe('import/export', () => {
@@ -40,15 +40,17 @@ describe('schema v2 -> v3 (item type)', () => {
       { id: '3', kind: 'check', text: 'critical', critical: true },
       { id: '4', kind: 'check', text: 'abort', highlight: 'abort' },
     ]))
-    expect(c.sections[0].items.map((i) => i.type)).toEqual([undefined, 'bullet', 'critical', 'abort'])
+    expect(c.sections[0].items.map(itemType)).toEqual(['check', 'check', 'critical', 'abort'])
+    expect(c.sections[0].items.map((i) => i.indent)).toEqual([undefined, 1, undefined, undefined])
     expect(c.sections[0].items[1]).not.toHaveProperty('level')
   })
-  it('keeps one type when old data had several: abort, then critical, then bullet', () => {
+  it('keeps one type when old data had several (abort, then critical), and the indent', () => {
     const [c] = parseFile(v2([
       { id: '1', kind: 'check', text: 'x', level: 1, critical: true, highlight: 'abort' },
       { id: '2', kind: 'check', text: 'y', level: 1, critical: true },
     ]))
     expect(c.sections[0].items.map((i) => i.type)).toEqual(['abort', 'critical'])
+    expect(c.sections[0].items.map((i) => i.indent)).toEqual([1, 1])
   })
 })
 
@@ -85,26 +87,48 @@ describe('schema v5 -> v6 (SVG logos)', () => {
 })
 
 describe('item types', () => {
+  const ALL: ItemType[] = ['check', 'critical', 'note', 'caution', 'warning', 'abort']
   const item = (): ChecklistItem => ({ id: 'i', kind: 'check', text: 'x' })
-  it('sets kind and variant from one choice and reads it back', () => {
-    for (const t of ['normal', 'bullet', 'critical', 'note', 'warning', 'abort'] as ItemType[]) {
+  it('sets kind and type from one choice and reads it back', () => {
+    for (const t of ALL) {
       const i = item()
       setItemType(i, t)
       expect(itemType(i)).toBe(t)
-      expect(i.kind).toBe(['note', 'warning', 'abort'].includes(t) ? 'note' : 'check')
+      expect(i.kind).toBe(['note', 'caution', 'warning', 'abort'].includes(t) ? 'note' : 'check')
     }
   })
-  it('switching back to Normal clears the variant', () => {
+  it('switching back to Check clears the type and keeps the indent', () => {
     const i = item()
+    setIndent(i, true)
     setItemType(i, 'warning')
-    setItemType(i, 'normal')
+    setItemType(i, 'check')
+    expect(i).toEqual({ ...item(), indent: 1 })
+    setIndent(i, false)
     expect(i).toEqual(item())
   })
   it('gives tick boxes to check items only, and nothing in a Notes section', () => {
     const sec = (style?: SectionStyle) => ({ id: 's', title: 'S', style, items: [] })
-    const types = ['normal', 'bullet', 'critical', 'note', 'warning', 'abort'] as ItemType[]
-    expect(types.map((t) => { const i = item(); setItemType(i, t); return isStep(sec('green'), i) }))
-      .toEqual([true, true, true, false, false, false])
+    expect(ALL.map((t) => { const i = item(); setItemType(i, t); return isStep(sec('green'), i) }))
+      .toEqual([true, true, false, false, false, false])
     expect(isStep(sec('notes'), item())).toBe(false)
+  })
+})
+
+describe('schema v6 -> v7 (indent separate from type, yellow note is Caution)', () => {
+  it('turns bullets into indented check items and yellow warnings into cautions', () => {
+    const v6 = { kind: 'uav-checklist', schemaVersion: 6, exportedAt: '', checklists: [
+      { id: 'a', title: 'T', revision: 1, status: 'draft', updatedAt: '', sections: [{ id: 's', title: 'S', items: [
+        { id: '1', kind: 'check', text: 'Monitor' },
+        { id: '2', kind: 'check', text: 'Warnings', type: 'bullet' },
+        { id: '3', kind: 'note', text: 'Max hold', type: 'warning' },
+        { id: '4', kind: 'note', text: 'Abort', type: 'abort' },
+        { id: '5', kind: 'check', text: 'Arm', type: 'critical' },
+      ] }] },
+    ] }
+    const [c] = parseFile(JSON.stringify(v6))
+    const items = c.sections[0].items
+    expect(items.map(itemType)).toEqual(['check', 'check', 'caution', 'abort', 'critical'])
+    expect(items.map((i) => i.indent)).toEqual([undefined, 1, undefined, undefined, undefined])
+    expect(items[1]).not.toHaveProperty('type')
   })
 })

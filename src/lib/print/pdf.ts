@@ -1,7 +1,7 @@
 /**
  * Direct PDF export (no print dialog). Loaded on demand so pdf-lib is not in the main bundle.
  * Follows the HTML print layout: same geometry (geometry.ts), pagination engine (layout.ts),
- * box styles, striping (bands.ts), bullets, warning and abort rows. Text uses the standard PDF
+ * box styles, striping (bands.ts), bullets, caution, warning and abort rows. Text uses the standard PDF
  * Helvetica fonts (same widths as Arial), so nothing needs embedding and text stays selectable.
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib'
@@ -20,7 +20,9 @@ const BLACK = color('000000')
 const WHITE = color('FFFFFF')
 const SHADE = color('F2F2F2')
 const ABORT = color('E04403')
-const WARNING = color('FFFF00')
+const CAUTION = color('FFFF00')
+const WARNING = color('FFC7CE')
+const WARNING_INK = color('9C0006')
 const DRAFT_RED = color('C00000')
 const CRITICAL = color('C00000') // critical items: red bold text
 const STYLE: Record<SectionStyle, { border: RGB; width: number; titleFill?: RGB }> = {
@@ -100,8 +102,8 @@ interface RowLayout { text: Line[]; value: Line[]; height: number; item: Checkli
 
 function layoutRow(item: ChecklistItem, style: SectionStyle, fonts: Fonts, innerWidth: number): RowLayout {
   const lh = SIZE * LINE
-  const bullet = item.type === 'bullet'
-  const critical = item.type === 'critical'
+  const bullet = item.indent === 1
+  const critical = item.type === 'critical' || item.type === 'warning' // bold rows
   const indent = bullet ? BULLET_INDENT_MM * PT : 0
   let value: Line[] = []
   let valueWidth = 0
@@ -154,12 +156,13 @@ function drawBox(page: PDFPage, s: ChecklistSection, sl: SectionLayout, from: nu
   for (let i = from; i < to; i++) {
     const r = sl.rows[i]
     const abort = r.item.type === 'abort'
-    const fill = abort ? ABORT : r.item.type === 'warning' ? WARNING : shade[i] ? SHADE : undefined
+    const t = r.item.type
+    const fill = abort ? ABORT : t === 'caution' ? CAUTION : t === 'warning' ? WARNING : shade[i] ? SHADE : undefined
     if (fill) page.drawRectangle({ x: innerX, y: y - r.height, width: innerW, height: r.height, color: fill })
-    const fg = abort ? WHITE : r.item.type === 'critical' ? CRITICAL : BLACK
+    const fg = abort ? WHITE : t === 'critical' ? CRITICAL : t === 'warning' ? WARNING_INK : BLACK
     const left = innerX + PAD_MM * PT
     const right = innerX + innerW - PAD_MM * PT
-    if (r.item.type === 'bullet') {
+    if (r.item.indent === 1) {
       drawLines(page, [[{ text: '•', font: fonts.regular, size: SIZE, rise: 0, width: 0 }]], left + 1.5 * PT, y, SIZE, fg)
       drawLines(page, r.text, left + BULLET_INDENT_MM * PT, y, SIZE, fg)
     } else {
@@ -200,7 +203,7 @@ export async function buildPdf(c: Checklist): Promise<Uint8Array> {
   const measured: MeasuredSection[] = sections.map((sl, i) => ({
     title: sl.titleHeight,
     items: sl.rows.map((r) => r.height),
-    levels: c.sections[i].items.map((it) => (it.type === 'bullet' ? 1 : 0)),
+    levels: c.sections[i].items.map((it) => it.indent ?? 0),
     border: 2 * sl.border,
     keepTogether: c.sections[i].style === 'emergency',
   }))

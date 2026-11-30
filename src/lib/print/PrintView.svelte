@@ -40,7 +40,7 @@
         return {
           title: rows[0].getBoundingClientRect().height,
           items: rows.slice(1).map((r) => r.getBoundingClientRect().height),
-          levels: c.sections[si].items.map((i) => (i.type === 'bullet' ? 1 : 0)),
+          levels: c.sections[si].items.map((i) => i.indent ?? 0),
           border: parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth),
           keepTogether: c.sections[si].style === 'emergency',
         }

@@ -54,7 +54,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - **Sections in the editor show their box colour**: Blue and Green sections a coloured border and
   header strip, Red (emergency) sections red, Normal sections neutral, Notes sections (printed without a
   box) a dashed outline, matching the printout.
-- **Only check items get tick boxes when running.** Notes (Note, Warning in yellow, Abort in red) and
+- **Only check items get tick boxes when running.** Notes (Note, Caution, Warning, Abort) and
   every row in a Notes section are information to read, not steps to do: no tick box, not counted in
   progress. In the editor, note types have a dashed border on the type dropdown.
 
@@ -72,8 +72,8 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   With "reduce motion" turned on, rows move instantly instead of sliding.
 - Items can move **between sections** (drag into another section, also an empty one; with the
   keyboard or menu, moving past the first or last item continues into the neighbouring section).
-- An item moves **together with its bullets** and lands only between whole groups; a single bullet
-  moves on its own.
+- An item moves **together with the rows indented under it** and lands only between whole groups;
+  a single indented row moves on its own.
 
 ## Installing
 - **iOS / iPadOS in a browser tab** (not yet on the home screen): the header shows **Add to Home
@@ -89,8 +89,8 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - **Light and dark themes.** The system setting is the default; the light switch in the header
   (`Moon` / `Sun`) overrides it. A choice is stored only while it differs from the system, so
   switching back follows the system again (`src/lib/theme.svelte.ts`). The header is graphite in both.
-- **Item colours follow the common convention:** red = emergency (Red section) and abort (Abort
-  note), yellow = warning / caution (Warning note), green = normal / go (Green section),
+- **Item colours follow the common convention:** red = emergency (Red section), warning and abort
+  (Warning and Abort notes), yellow = caution (Caution note), green = normal / go (Green section),
   blue = information (Blue section). The dropdown names say so ("Blue · information", …).
 - **On screen, a colour is a 6 px bar on the left plus a light tint**; the expected value takes the
   colour's ink, other text keeps the normal text colour. Critical items have bold red text and a red
@@ -132,10 +132,13 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Switch to dark / light mode | `Moon` / `Sun` |
   | Add to Home Screen (iOS only, header) | `SquarePlus` |
   | Abort note (when running) | `OctagonX` |
+  | Warning note (when running) | `TriangleAlert` |
+  | Indent under the row above (toggle) | `ListIndentIncrease` |
 
 - **Mutually exclusive choices use a dropdown**, not separate toggles. Example: an item is exactly
-  one type, chosen in one dropdown grouped as *Check item* (Normal, Bullet, Critical) and *Note,
-  no tick box* (Note, Warning, Abort); the data model enforces this too. A non-default choice
+  one type, chosen in one dropdown grouped as *Check item* (Check, Critical) and *Note, no tick
+  box* (Note, Caution, Warning, Abort); the data model enforces this too. Types name a meaning,
+  not a colour (docs/brand.md, "Item types"). Indenting is a separate toggle, since it is layout. A non-default choice
   is also shown in colour on the dropdown, so the row's type is visible at a glance.
 - **Independent on/off settings** use icon toggle buttons (`IconButton` with `pressed`): when on,
   the button gets an accent outline and tint and `aria-pressed="true"`. The tooltip names the setting.

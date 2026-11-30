@@ -2,7 +2,7 @@
  * Checklist data model. This is the contract for storage and for import/export
  * files, so changes must bump SCHEMA_VERSION and add a migration in migrate().
  */
-export const SCHEMA_VERSION = 6
+export const SCHEMA_VERSION = 7
 export const FILE_KIND = 'uav-checklist'
 
 /**
@@ -20,38 +20,53 @@ export interface ChecklistItem {
   /** Expected answer, e.g. "CHECKED" or "> 80 %". */
   expected?: string
   /**
-   * Variant of the row; absent = normal. Which ones apply depends on `kind`:
-   * - check: bullet (indented under the item above, moves with it) or critical (must never be skipped)
-   * - note: warning (yellow row, e.g. a limit) or abort (red row, e.g. "ON ABORT ... LAND")
+   * What the row means; absent = plain Check or Note. The look follows the meaning
+   * (docs/brand.md, "Item types"), using the usual aviation terms:
+   * - check: critical = must never be skipped (bold red)
+   * - note:  caution = risk of damage, e.g. a limit (yellow)
+   *          warning = risk of injury or loss of the aircraft (red)
+   *          abort   = what to do to abort, e.g. a take-off or landing; one action or a
+   *                    reference to another checklist (solid red-orange)
    */
-  type?: 'bullet' | 'critical' | 'warning' | 'abort'
+  type?: 'critical' | 'caution' | 'warning' | 'abort'
+  /**
+   * 1 = indented under the row above (shown with a bullet) and moved together with it.
+   * Layout only, independent of the type.
+   */
+  indent?: 1
 }
 
-/** The one choice in the editor's "Item type" dropdown: kind and variant together. */
-export type ItemType = 'normal' | 'bullet' | 'critical' | 'note' | 'warning' | 'abort'
+/** The one choice in the editor's "Item type" dropdown: kind and type together. */
+export type ItemType = 'check' | 'critical' | 'note' | 'caution' | 'warning' | 'abort'
 export const ITEM_TYPE_GROUPS: { label: string; types: { value: ItemType; label: string }[] }[] = [
   { label: 'Check item', types: [
-    { value: 'normal', label: 'Normal' },
-    { value: 'bullet', label: 'Bullet' },
+    { value: 'check', label: 'Check' },
     { value: 'critical', label: 'Critical' },
   ] },
   { label: 'Note (no tick box)', types: [
     { value: 'note', label: 'Note' },
+    { value: 'caution', label: 'Caution' },
     { value: 'warning', label: 'Warning' },
     { value: 'abort', label: 'Abort' },
   ] },
 ]
+const NOTE_TYPES: ItemType[] = ['note', 'caution', 'warning', 'abort']
 export const itemType = (i: ChecklistItem): ItemType =>
-  i.kind === 'note' ? (i.type === 'warning' || i.type === 'abort' ? i.type : 'note')
-    : i.type === 'bullet' || i.type === 'critical' ? i.type : 'normal'
-/** Sets kind and variant from one dropdown choice. */
+  i.kind === 'note'
+    ? (i.type === 'caution' || i.type === 'warning' || i.type === 'abort' ? i.type : 'note')
+    : i.type === 'critical' ? 'critical' : 'check'
+/** Sets kind and type from one dropdown choice. The indent is left as it is. */
 export function setItemType(i: ChecklistItem, t: ItemType) {
-  i.kind = t === 'note' || t === 'warning' || t === 'abort' ? 'note' : 'check'
-  const type = t === 'normal' || t === 'note' ? undefined : t
-  if (type) i.type = type
-  else delete i.type
+  i.kind = NOTE_TYPES.includes(t) ? 'note' : 'check'
+  if (t === 'check' || t === 'note') delete i.type
+  else i.type = t
 }
-export const isBullet = (i: ChecklistItem) => i.type === 'bullet'
+/** Indented under the row above (a bullet). */
+export const isBullet = (i: ChecklistItem) => i.indent === 1
+export function setIndent(i: ChecklistItem, on: boolean) {
+  if (on) i.indent = 1
+  else delete i.indent
+}
 
 /**
  * Box style used when printing (and the section colour on screen). The value 'info' is the blue
@@ -195,6 +210,18 @@ export function migrate(data: { schemaVersion: number; checklists: unknown[] }):
   }
   // v5 -> v6: `logo` may now also be an SVG data URL. No change to old data; the bump makes
   // older app versions (whose Word export cannot handle SVG) refuse newer files with a clear message.
+  // v6 -> v7: indenting is separate from the type (type 'bullet' becomes indent: 1), and the
+  // yellow note is called Caution (aviation term); Warning is now the red note.
+  if (data.schemaVersion < 7) {
+    for (const c of data.checklists as { sections?: { items?: Record<string, unknown>[] }[] }[]) {
+      for (const s of c.sections ?? []) {
+        for (const i of s.items ?? []) {
+          if (i.type === 'bullet') { delete i.type; i.indent = 1 }
+          else if (i.kind === 'note' && i.type === 'warning') i.type = 'caution'
+        }
+      }
+    }
+  }
   data.checklists.forEach(assertChecklist)
   return data.checklists as Checklist[]
 }
@@ -209,6 +236,8 @@ function itemFlagsToType(checklist: unknown) {
       const type = item.highlight === 'abort' ? 'abort' : item.critical ? 'critical' : item.level === 1 ? 'bullet' : undefined
       delete item.highlight
       delete item.critical
+      // An indented critical/abort row keeps its indent (since v7 indent is separate from type).
+      if (item.level === 1 && type !== 'bullet') item.indent = 1
       delete item.level
       if (type) item.type = type
     }

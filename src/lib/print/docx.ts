@@ -68,10 +68,11 @@ function sectionTable(s: ChecklistSection, widthMm: number): Table {
   const last = s.items.length - 1
   const rows = s.items.map((it, i) => {
     const abort = it.type === 'abort'
-    const fill = abort ? 'E04403' : it.type === 'warning' ? 'FFFF00' : shade[i] ? 'F2F2F2' : undefined
-    const critical = it.type === 'critical' // red bold, like the HTML print
-    const color = abort ? 'FFFFFF' : critical ? 'C00000' : undefined
-    const bullet = it.type === 'bullet'
+    const fill = abort ? 'E04403' : it.type === 'caution' ? 'FFFF00' : it.type === 'warning' ? 'FFC7CE' : shade[i] ? 'F2F2F2' : undefined
+    // Critical: red bold; Warning: dark red bold on light red (like the HTML print).
+    const critical = it.type === 'critical' || it.type === 'warning'
+    const color = abort ? 'FFFFFF' : it.type === 'warning' ? '9C0006' : critical ? 'C00000' : undefined
+    const bullet = it.indent === 1
     const tabStops = [
       ...(bullet ? [{ type: TabStopType.LEFT, position: mm(6) }] : []),
       { type: TabStopType.RIGHT, position: right },
