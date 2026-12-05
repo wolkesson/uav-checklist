@@ -294,7 +294,8 @@
             { label: 'Move section up', icon: ArrowUp, disabled: si === 0, onselect: () => move('section', s.id, -1) },
             { label: 'Move section down', icon: ArrowDown, disabled: si === c.sections.length - 1, onselect: () => move('section', s.id, 1) },
           ]} />
-          <IconButton icon={Trash2} label="Delete section" variant="danger" tipAlign="end" onclick={() => deleteSection(s)} />
+          <IconButton icon={Trash2} label="Delete section" variant="danger" onclick={() => deleteSection(s)} />
+          <IconButton icon={Check} label="Done with this section" variant="primary" tipAlign="end" onclick={() => activate(null, 'row')} />
         </div>
       </div>
     {:else if editing}
@@ -343,8 +344,9 @@
                   { label: 'Move up', icon: ArrowUp, disabled: !canMoveItem(c.sections, item.id, -1), onselect: () => move('item', item.id, -1) },
                   { label: 'Move down', icon: ArrowDown, disabled: !canMoveItem(c.sections, item.id, 1), onselect: () => move('item', item.id, 1) },
                 ]} />
+                <IconButton icon={Trash2} label="Delete item" variant="danger" onclick={() => deleteItem(item.id)} />
                 <span class="sp"></span>
-                <IconButton icon={Trash2} label="Delete item" variant="danger" tipAlign="end" onclick={() => deleteItem(item.id)} />
+                <IconButton icon={Check} label="Done with this item" variant="primary" tipAlign="end" onclick={() => activate(null, 'row')} />
               </div>
             </div>
           {:else if editing}
@@ -482,13 +484,15 @@
   .active-editor { background: var(--pressed-bg) !important; box-shadow: inset 0 0 0 3px var(--accent) !important; }
   .caution .active-editor { box-shadow: inset 0 0 0 3px var(--accent), inset 9px 0 0 var(--caution-bar) !important; }
   .warning .active-editor { box-shadow: inset 0 0 0 3px var(--accent), inset 9px 0 0 var(--warning-bar) !important; }
-  .run li .row.active-editor { flex-wrap: wrap; align-items: flex-start; padding-right: 8px; }
+  .run li .row.active-editor { flex-wrap: wrap; align-items: flex-start; padding-right: 12px; }
   .active-editor .mark { min-height: 26px; }
+  /* A faint box around each field. The negative margin cancels border and padding, so the text sits
+     where it does in Run and wraps the same. */
   .e-text, .e-expected {
-    min-width: 0; border: none; border-bottom: 2px solid var(--accent-ink); border-radius: 0;
-    background: transparent; padding: 2px 0; font: inherit; color: inherit; min-height: 0;
+    min-width: 0; border: 1px solid var(--border); border-radius: 4px; margin: -4px -6px;
+    background: var(--bg); padding: 3px 5px; font: inherit; color: inherit; min-height: 0;
   }
-  .e-text:focus-visible, .e-expected:focus-visible { outline: none; border-bottom-color: var(--fg); border-bottom-width: 3px; }
+  .e-text:focus-visible, .e-expected:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; border-color: transparent; }
   /* One line, as in Run: [mark][text][dots, their 12 px minimum][value sized to itself, at most half]. */
   textarea.e-text { flex: 1 1 0; resize: none; overflow: hidden; line-height: 1.35; display: block; }
   .active-editor .dots { flex: 0 0 12px; align-self: flex-end; }
@@ -501,7 +505,7 @@
   .e-type { min-height: 40px; font: inherit; font-weight: 400; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px; }
   .sec-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px; margin: 20px 0 0; border-radius: 4px 4px 0 0; }
   .sec-tools { display: flex; gap: 6px; flex: none; }
-  .sec-edit .sec-title { flex: 1 1 100%; order: 0; font-size: 1.1rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+  .sec-edit .sec-title { flex: 1 1 100%; margin: 0; order: 0; font-size: 1.1rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
   /* Title on its own line; box style and the tools share the line below (the style name may shorten). */
   .sec-edit .e-bar { order: 1; flex: 1 1 0; min-width: 0; padding-left: 0; margin-top: 0; }
   .sec-edit .sec-tools { order: 2; }

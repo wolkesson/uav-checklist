@@ -42,8 +42,8 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   mode, Done switches back. The layout stays the Run layout, so what you edit is what you will run.
 - Edit mode is always visible: an amber bar (*Editing v6*) replaces the toolbar, with **Undo**, the
   ⋯ menu and **Done**. Ticks stay visible but cannot change while editing.
-- **Tap a row to edit it in place**: its text and expected value become fields where they are, with
-  a slim tool line below (indent under the tick box, then type, ⋯ with Move up / down, delete). Text and
+- **Tap a row to edit it in place**: its text and expected value become fields in faint boxes where they are,
+  with a slim tool line below (indent under the tick box, then type, ⋯ with Move up / down, delete; Done for the row at the right). Text and
   value stay on one line at every width, the value sized to itself as in Run, so the text wraps nearly
   where it does when running. Only one row (or heading) is edited at a time, framed in the accent colour.
 - Keyboard: **Enter** adds a row below and moves there, **Tab** goes to the value, **Escape** closes
@@ -135,6 +135,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Run | `Play` |
   | Edit (checklist, row and heading hints) | `SquarePen` |
   | Done (leave edit mode) | `Check` (with text) |
+  | Done with this item / section (close the row editor) | `Check` (icon only, primary) |
   | Undo | `Undo2` |
   | Checklist details | `Info` |
   | Release / New draft | `CircleCheck` / `FilePlus` |
