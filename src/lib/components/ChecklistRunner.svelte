@@ -65,6 +65,8 @@
   .run li .row { display: flex; align-items: center; gap: 10px; padding: 10px 4px 10px 10px; min-height: 44px; border-bottom: 1px solid var(--border); }
   .mark { flex: none; width: 24px; display: grid; place-items: center; }
   .text { min-width: 0; }
+  /* Size to the value and sit at the right edge (overrides the editor's fixed 140px .row .expected). */
+  .run li .row .expected { flex: 0 1 auto; max-width: 50%; text-align: right; }
   /* Indented: the content moves one marker slot to the right; background and bar stay at the edge. */
   .run li.bullet .row { padding-left: 44px; }
   .notes .row { border-bottom: none; min-height: 0; padding-block: 4px; }
