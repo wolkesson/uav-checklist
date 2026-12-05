@@ -8,7 +8,7 @@ and can be deployed in an airgapped environment.
 
 ## Features (v0.2)
 
-- Create and edit checklists: sections (flight phases), items, expected response, critical flag, revision number
+- Create and edit checklists in the Run view: tap a row to edit it in place, Enter for the next row, undo; sections (flight phases), items, expected response, item types, revision number
 - Run mode: tick items off, progress and open-critical count, reset; printable
 - Import / export checklists as JSON files
 - Print layout matching a Word checklist: header with logo (SVG kept sharp, or PNG / JPG / GIF), title and revision; footer with
@@ -72,7 +72,7 @@ src/lib/model.ts        data model, schema version, migrations
 src/lib/storage.ts      persistence interface + localStorage implementation
 src/lib/io.ts           import / export files
 src/lib/store.svelte.ts app state
-src/lib/components/     list, editor, runner
+src/lib/components/     list, runner (also the editor), dialogs
 src/lib/print/          print layout engine, print preview, Word export
 samples/                example checklist files
 scripts/                offline packaging + local server
