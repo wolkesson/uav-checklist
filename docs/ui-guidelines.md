@@ -43,8 +43,9 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - Edit mode is always visible: an amber bar (*Editing v6*) replaces the toolbar, with **Undo**, the
   ⋯ menu and **Done**. Ticks stay visible but cannot change while editing.
 - **Tap a row to edit it in place**: its text and expected value become fields where they are, with
-  a slim tool line below (type, indent, ⋯ with Move up / down, delete). On phones the value moves to its own
-  line. Only one row (or heading) is edited at a time, framed in the accent colour.
+  a slim tool line below (indent under the tick box, then type, ⋯ with Move up / down, delete). Text and
+  value stay on one line at every width, the value sized to itself as in Run, so the text wraps nearly
+  where it does when running. Only one row (or heading) is edited at a time, framed in the accent colour.
 - Keyboard: **Enter** adds a row below and moves there, **Tab** goes to the value, **Escape** closes
   (from any control in the row), Arrow Up / Down at the start / end of the text go to the row above / below,
   **Alt + Arrow Up / Down** moves the row.
