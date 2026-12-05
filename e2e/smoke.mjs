@@ -140,7 +140,7 @@ try {
     if (!(await page.getByRole('button', { name, exact: true }).count())) fail(`edit mode button "${name}" missing`)
   }
   if (!(await page.locator('.editbar').textContent()).includes('Editing v12')) fail('edit bar should say Editing v12')
-  const rowBtn = (n, sec = 0) => page.locator('.sec').nth(sec).locator('.row-btn').nth(n)
+  const rowBtn = (n, sec = 0) => page.locator('.sec').nth(sec).locator('.row-grab').nth(n)
   const itemText = page.getByLabel('Item text')
   const itemType = page.getByLabel('Item type')
   await rowBtn(0).click()
@@ -189,10 +189,11 @@ try {
   if ((await order()) !== 'ABC') fail(`Enter should add rows: expected ABC, got ${await order()}`)
   if (!(await rowBtn(2).evaluate((e) => e === document.activeElement))) fail('Escape should return focus to the row')
 
-  // Reordering rows: drag, keyboard and the tap menu on the ⠿ handle.
+  // Reordering rows: the row is its own handle. Drag it (mouse), Alt + Arrow keys, or the ⋯ menu of the row being edited.
+  if (await page.locator('.handle').count()) fail('rows should have no separate drag handles')
   const handles = page.locator('.sec').nth(0).locator('li [data-handle-id]')
   await handles.nth(0).focus()
-  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Alt+ArrowDown')
   if ((await order()) !== 'BAC') fail(`keyboard reorder: expected BAC, got ${await order()}`)
   const dragTo = async (handle, y) => {
     const h = await handle.boundingBox()
@@ -203,9 +204,12 @@ try {
   }
   await dragTo(handles.nth(2), (await handles.nth(0).boundingBox()).y - 15) // drag C to the top
   if ((await order()) !== 'CBA') fail(`drag reorder: expected CBA, got ${await order()}`)
-  await handles.nth(0).click() // tap without dragging opens the move menu
-  await page.getByRole('button', { name: 'Move down', exact: true }).click()
+  await handles.nth(0).click() // a click without dragging edits the row
+  if (await page.getByRole('button', { name: /^Move (up|down)$/ }).count()) fail('the row being edited should have no arrow buttons')
+  await page.getByRole('button', { name: 'Item actions' }).click()
+  await page.getByRole('menuitem', { name: 'Move down' }).click()
   if ((await order()) !== 'BCA') fail(`menu reorder: expected BCA, got ${await order()}`)
+  await page.keyboard.press('Escape')
 
   // Indented rows move with the row above: indent C under B (indent toggle), then move B down past A.
   await rowBtn(1).click()
@@ -214,16 +218,17 @@ try {
   if ((await indentBtn.getAttribute('aria-pressed')) !== 'true') fail('indent toggle not pressed after indenting')
   await page.keyboard.press('Escape')
   await handles.nth(0).focus()
-  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Alt+ArrowDown')
   if ((await order()) !== 'ABC') fail(`group move: expected ABC (B kept its indented C), got ${await order()}`)
   if (!(await rowsOf(0).nth(2).evaluate((e) => e.classList.contains('bullet')))) fail('C is no longer indented after the group move')
   // Dragging A to the bottom lands after the whole B group, never between B and its indented row.
   const lastBox = await handles.nth(2).boundingBox()
   await dragTo(handles.nth(0), lastBox.y + 40)
   if ((await order()) !== 'BCA') fail(`drag past a group: expected BCA, got ${await order()}`)
-  // The row being edited has Move up / down; a top-level row jumps over a whole group.
+  // The row being edited: Move up in its ⋯ menu; a top-level row jumps over a whole group.
   await rowBtn(2).click()
-  await page.getByRole('button', { name: 'Move up', exact: true }).click()
+  await page.getByRole('button', { name: 'Item actions' }).click()
+  await page.getByRole('menuitem', { name: 'Move up' }).click()
   if ((await order()) !== 'ABC') fail(`Move up in the row: expected ABC, got ${await order()}`)
   // Undo puts it back; deleting needs no question, Undo brings the row back.
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
@@ -252,19 +257,21 @@ try {
   await page.locator('.head-btn').first().click()
   await page.getByLabel('Section title').fill('First')
   const titles = () => page.locator('.sec').evaluateAll((els) => els.map((e) => e.querySelector('.sec-title')?.value ?? e.querySelector('.head-btn').textContent.replace('(edit section)', '').trim()).join('|'))
-  if (!(await page.getByRole('button', { name: 'Move section up' }).isDisabled())) fail('Move section up should be disabled for the first section')
-  await page.getByRole('button', { name: 'Move section down' }).click()
+  const sectionMenu = page.getByRole('button', { name: 'Section actions' })
+  await sectionMenu.click()
+  if (!(await page.getByRole('menuitem', { name: 'Move section up' }).isDisabled())) fail('Move section up should be disabled for the first section')
+  await page.getByRole('menuitem', { name: 'Move section down' }).click()
   if ((await titles()) !== 'Second|First') fail(`Move section down: got ${await titles()}`)
-  await page.getByRole('button', { name: 'Move section up' }).click()
+  if (!(await sectionMenu.evaluate((e) => e === document.activeElement))) fail('focus should return to the section menu after a move')
+  await page.keyboard.press('ArrowUp') // opens the menu on its last item
+  await page.keyboard.press('Enter') // Move section up
   if ((await titles()) !== 'First|Second') fail(`Move section up: got ${await titles()}`)
-  // At the top, Move section up is disabled, so focus moves to Move section down.
-  if (!(await page.getByRole('button', { name: 'Move section down' }).evaluate((e) => e === document.activeElement))) fail('focus should move to Move section down at the top')
   await page.getByLabel('Section title').press('Escape')
 
   // Moving rows between sections: keyboard at the edge of a section, and dragging.
   // A is the last row of section 1: Arrow Down moves it to the top of section 2 (which has an empty row).
   await page.locator('.sec').nth(0).locator('li [data-handle-id]').nth(2).focus()
-  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Alt+ArrowDown')
   if ((await textsOf(0)) !== 'BC' || (await textsOf(1)) !== 'A_') fail(`keyboard to next section: got ${await textsOf(0)} / ${await textsOf(1)}`)
   // Drag B with its indented C to the end of section 2.
   const lastRow = await rowsOf(1).last().boundingBox()
@@ -385,6 +392,42 @@ try {
   await addDialog.waitFor({ timeout: 3000 }).catch(() => fail('Add to Home Screen steps did not open'))
   await addDialog.getByRole('button', { name: 'OK' }).click()
   if (await addDialog.isVisible()) fail('Add to Home Screen dialog did not close')
+
+  // Touch (phone): tap edits a row, a quick swipe scrolls and moves nothing, hold then drag moves it.
+  {
+    const run = await phone.locator('.card-main').first()
+    await run.click()
+    await phone.getByRole('button', { name: 'Edit', exact: true }).click()
+    await phone.getByRole('dialog').getByRole('button', { name: /^Start draft/ }).click()
+    const rows = phone.locator('.sec').first().locator('li[data-sortable-item]')
+    const names = () => rows.evaluateAll((els) => els.map((e) => e.querySelector('.text')?.textContent.trim().slice(0, 8)).join('|'))
+    const before = await names()
+    const cdp = await ios.newCDPSession(phone)
+    const touchAt = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+    const box = await rows.last().locator('.row-grab').boundingBox()
+    const x = box.x + 40; const y = box.y + box.height / 2
+    // Quick swipe: no hold, so nothing is lifted.
+    await touchAt('touchStart', x, y)
+    for (let i = 1; i <= 5; i++) await touchAt('touchMove', x, y - i * 20)
+    await touchAt('touchEnd')
+    if ((await names()) !== before) fail(`a quick swipe moved a row: ${await names()}`)
+    // Hold, then drag the last row of the section to the top (the swipe scrolled: measure again).
+    await phone.waitForTimeout(800) // let the swipe's scroll finish
+    await phone.evaluate(() => scrollTo(0, 0))
+    const top = await rows.first().boundingBox()
+    const held = await rows.last().locator('.row-grab').boundingBox()
+    const y2 = held.y + held.height / 2
+    await touchAt('touchStart', x, y2)
+    await phone.waitForTimeout(550)
+    if (!(await rows.last().evaluate((e) => e.classList.contains('dragging')))) fail('holding a row did not lift it for dragging')
+    for (let i = 1; i <= 10; i++) await touchAt('touchMove', x, y2 + ((top.y - 10 - y2) * i) / 10)
+    await touchAt('touchEnd')
+    const after = await names()
+    if (after === before || after.split('|')[0] !== before.split('|').at(-1)) fail(`hold and drag did not move the row to the top: ${after}`)
+    if (await phone.locator('.active-editor').count()) fail('a drag should not also open the row for editing')
+    await rows.nth(1).locator('.row-grab').tap()
+    await phone.locator('.active-editor').waitFor({ timeout: 3000 }).catch(() => fail('tapping a row on a phone did not edit it'))
+  }
   // Detach the CSP route first: the service worker may still be precaching, and closing
   // under an in-flight route.fulfill throws "Fetch response has been disposed".
   await ios.unrouteAll({ behavior: 'ignoreErrors' })
@@ -393,7 +436,7 @@ try {
   if (errors.length) fail('browser errors:\n  ' + errors.join('\n  '))
   await ctx.unrouteAll({ behavior: 'ignoreErrors' })
   await browser.close()
-  if (!process.exitCode) console.log('e2e smoke test passed (bundled fonts, version label and previews list, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent toggle, reorder by drag/keyboard/menu with indented groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, home screen icons and iOS Add to Home Screen, CSP applied)')
+  if (!process.exitCode) console.log('e2e smoke test passed (bundled fonts, version label and previews list, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent toggle, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, home screen icons and iOS Add to Home Screen, CSP applied)')
 } finally {
   server.kill()
 }

@@ -36,6 +36,15 @@ export function moveItemBy(sections: ChecklistSection[], itemId: string, d: -1 |
   return next ? moveBlock(items, block, next.items, 0) : false
 }
 
+/** Whether moveItemBy can move the item that way (false at the very start / end of the list). */
+export function canMoveItem(sections: ChecklistSection[], itemId: string, d: -1 | 1): boolean {
+  const si = sections.findIndex((s) => s.items.some((x) => x.id === itemId))
+  if (si < 0) return false
+  const items = sections[si].items
+  const [start, end] = blockOf(items, items.findIndex((x) => x.id === itemId))
+  return d < 0 ? start > 0 || si > 0 : end < items.length || si < sections.length - 1
+}
+
 /**
  * Adds an empty item after item i (Enter in a row): an indented row gets an indented row under it;
  * a top-level item gets a new top-level item after its own indented rows. Returns the new item.

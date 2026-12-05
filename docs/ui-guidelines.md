@@ -43,12 +43,13 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - Edit mode is always visible: an amber bar (*Editing v6*) replaces the toolbar, with **Undo**, the
   ⋯ menu and **Done**. Ticks stay visible but cannot change while editing.
 - **Tap a row to edit it in place**: its text and expected value become fields where they are, with
-  a slim tool line below (type, indent, move up / down, delete). On phones the value moves to its own
+  a slim tool line below (type, indent, ⋯ with Move up / down, delete). On phones the value moves to its own
   line. Only one row (or heading) is edited at a time, framed in the accent colour.
 - Keyboard: **Enter** adds a row below and moves there, **Tab** goes to the value, **Escape** closes
-  (from any control in the row), Arrow Up / Down at the start / end of the text go to the row above / below.
+  (from any control in the row), Arrow Up / Down at the start / end of the text go to the row above / below,
+  **Alt + Arrow Up / Down** moves the row.
   A row left empty is removed.
-- **Tap a section heading** to edit its title, box style, position and delete it.
+- **Tap a section heading** to edit its title and box style; its ⋯ menu moves it, the red button deletes it.
 - Title, aircraft, description, effectivity, logo and revision are in **Checklist details** (⋯ menu,
   or tap the title in edit mode). A new checklist opens with this dialog.
 - Every change can be undone (Undo, this session). Deleting an item therefore needs no question;
@@ -75,13 +76,15 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   progress.
 
 ## Reordering
-- Items are reordered with a **drag handle** (`DragHandle.svelte`), not up/down arrow buttons.
-  The row or section heading being edited also has Move up / Move down buttons; sections are moved only with these.
-  The handle is shown as a plain grip icon without a button frame (it is a grip, not a button),
-  but keeps a 40 px touch area and a visible focus ring for keyboard users.
-- Dragging must never be the only way (WCAG 2.2, 2.5.7). Every handle also supports:
-  - **keyboard:** focus the handle and press Arrow Up / Arrow Down; the new position is announced;
-  - **single tap or click** without dragging: a small menu with "Move up" / "Move down".
+- **The row is its own handle** (`SortableRow.svelte`), no grip icons and no arrow buttons, so rows keep
+  their full width on phones:
+  - **mouse or pen:** press on a row and drag (a click without moving edits the row);
+  - **touch:** press and **hold** about 0.4 s until the row lifts (short vibration where supported),
+    then drag; a quick swipe scrolls the page as usual, a tap edits the row.
+- Dragging must never be the only way (WCAG 2.2, 2.5.7):
+  - **keyboard:** Alt + Arrow Up / Down on a row (or in the row being edited); the new position is announced;
+  - **single tap:** the row being edited has a "⋯" menu (*Item actions*) with Move up / Move down.
+- Sections move with *Move section up / down* in the "⋯" menu of the heading being edited.
 - While dragging, the row lifts (shadow) and follows the pointer, and the other rows slide apart
   to open a gap where it will land. In another section, that section grows and the sections below
   move down. On drop the row glides into place. The page scrolls near the top or bottom edge.
@@ -137,7 +140,6 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Print / print page | `Printer` |
   | Export file | `Share` |
   | Delete | `Trash2` |
-  | Reorder (drag handle) | `GripVertical` |
   | Add item / section, new checklist | `Plus` (with text) |
   | Import file | `Upload` (with text) |
   | Upload / change logo | `ImageUp` (with text, in the logo upload area) |

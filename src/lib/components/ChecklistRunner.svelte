@@ -7,19 +7,19 @@
   import { download, safeFilename } from '../io'
   import { isDraft, release, setRevision, startNewDraft } from '../revision'
   import { moveBlock } from '../reorder'
-  import { addItemAfter, isEmptyItem, moveItemBy, moveSectionBy, restore, snapshotOf, UndoStack } from '../edit'
+  import { addItemAfter, canMoveItem, isEmptyItem, moveItemBy, moveSectionBy, restore, snapshotOf, UndoStack } from '../edit'
   import Markup from './Markup.svelte'
   import IconButton from './IconButton.svelte'
   import MenuButton, { type MenuItem } from './MenuButton.svelte'
   import ConfirmDialog from './ConfirmDialog.svelte'
   import EditRevisionDialog from './EditRevisionDialog.svelte'
   import ChecklistDetailsDialog from './ChecklistDetailsDialog.svelte'
-  import DragHandle, { type MoveFrom, type MoveTo } from './DragHandle.svelte'
+  import SortableRow, { type MoveFrom, type MoveTo } from './SortableRow.svelte'
   import SwatchSelect from './SwatchSelect.svelte'
 
   /**
    * Run view, and the place where a checklist is edited (docs/ui-guidelines.md, "Editing").
-   * Edit mode keeps the Run layout: tap a row to edit it in place; the ⠿ handle moves rows.
+   * Edit mode keeps the Run layout: tap a row to edit it in place; drag a row (touch: hold) to move it.
    * Ticks stay while editing but cannot change.
    */
   let { checklist: c, editing, onDone, onEditing, onPrint, openDetails = false }: {
@@ -163,15 +163,13 @@
     touch(c)
     active = null
   }
-  /** Up / down buttons of the row or heading being edited; focus stays on the button. */
-  async function move(kind: 'item' | 'section', id: string, d: -1 | 1, button: string) {
+  /** Move up / down of the row or heading being edited (its ⋯ menu, or Alt + Arrow keys). */
+  async function move(kind: 'item' | 'section', id: string, d: -1 | 1, refocus: 'menu' | 'text' = 'menu') {
     checkpoint()
     if (kind === 'item' ? moveItemBy(c.sections, id, d) : moveSectionBy(c.sections, id, d)) touch(c)
     await tick()
-    // At the top or bottom the button is disabled: focus goes to the one for the other direction.
-    const other = button.includes('up') ? button.replace('up', 'down') : button.replace('down', 'up')
-    const btn = (label: string) => document.querySelector<HTMLButtonElement>(`.active-editor [aria-label="${label}"]`)
-    ;(btn(button)?.disabled ? btn(other) : btn(button))?.focus()
+    // The row's DOM moved, which drops focus: put it back where it was.
+    document.querySelector<HTMLElement>(refocus === 'menu' ? '.active-editor [data-menu-id]' : '.active-editor .e-text')?.focus()
   }
   /** Drag handle: moves items (an item with its indented rows, or one row) within or between sections. */
   function moveItems(from: MoveFrom, to: MoveTo) {
@@ -195,6 +193,9 @@
     } else if (e.key === 'Escape') {
       e.preventDefault()
       activate(null, 'row')
+    } else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      e.preventDefault()
+      move('item', item.id, e.key === 'ArrowUp' ? -1 : 1, 'text')
     } else if (el.classList.contains('e-text') && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
       const atStart = el.selectionStart === 0 && el.selectionEnd === 0
       const atEnd = el.selectionStart === el.value.length
@@ -289,8 +290,10 @@
             onchange={(v) => { checkpoint(); s.style = v; touch(c) }} />
         </div>
         <div class="sec-tools">
-          <IconButton icon={ArrowUp} label="Move section up" disabled={si === 0} onclick={() => move('section', s.id, -1, 'Move section up')} />
-          <IconButton icon={ArrowDown} label="Move section down" disabled={si === c.sections.length - 1} onclick={() => move('section', s.id, 1, 'Move section down')} />
+          <MenuButton label="Section actions" id="section-tools" items={[
+            { label: 'Move section up', icon: ArrowUp, disabled: si === 0, onselect: () => move('section', s.id, -1) },
+            { label: 'Move section down', icon: ArrowDown, disabled: si === c.sections.length - 1, onselect: () => move('section', s.id, 1) },
+          ]} />
           <IconButton icon={Trash2} label="Delete section" variant="danger" tipAlign="end" onclick={() => deleteSection(s)} />
         </div>
       </div>
@@ -330,21 +333,24 @@
                 </select>
                 <IconButton icon={ListIndentIncrease} label="Indent under the row above" pressed={item.indent === 1}
                   onclick={() => { checkpoint(); setIndent(item, item.indent !== 1); touch(c) }} />
-                <IconButton icon={ArrowUp} label="Move up" onclick={() => move('item', item.id, -1, 'Move up')} />
-                <IconButton icon={ArrowDown} label="Move down" onclick={() => move('item', item.id, 1, 'Move down')} />
+                <!-- Moving without dragging (WCAG 2.5.7); dragging the row is the usual way. -->
+                <MenuButton label="Item actions" id="item-tools" items={[
+                  { label: 'Move up', icon: ArrowUp, disabled: !canMoveItem(c.sections, item.id, -1), onselect: () => move('item', item.id, -1) },
+                  { label: 'Move down', icon: ArrowDown, disabled: !canMoveItem(c.sections, item.id, 1), onselect: () => move('item', item.id, 1) },
+                ]} />
                 <span class="sp"></span>
                 <IconButton icon={Trash2} label="Delete item" variant="danger" tipAlign="end" onclick={() => deleteItem(item.id)} />
               </div>
             </div>
           {:else if editing}
             <div class="row" class:info-row={!isStep(s, item)}>
-              <button type="button" class="row-btn" data-edit-id={item.id} onclick={() => activate({ kind: 'item', id: item.id })}>
+              <!-- The row is its own handle: tap to edit, drag (touch: hold, then drag) to move. -->
+              <SortableRow id={item.id} group="items" groupBullets={item.indent !== 1}
+                label={item.indent !== 1 && s.items[ii + 1]?.indent === 1 ? 'item with its indented rows' : 'item'}
+                onmove={moveItems} ontap={() => activate({ kind: 'item', id: item.id })}>
                 {@render mark(s, item, false)}
                 {@render content(item)}
-              </button>
-              <DragHandle id={item.id} group="items" groupBullets={item.indent !== 1}
-                label={item.indent !== 1 && s.items[ii + 1]?.indent === 1 ? 'item with its indented rows' : 'item'}
-                onmove={moveItems} />
+              </SortableRow>
             </div>
           {:else if isStep(s, item)}
             <label class="row">
@@ -454,16 +460,9 @@
   :global(:root[data-theme="dark"]) .tickbox.on {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23161513' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
   }
-  .editing .row { padding-right: 0; }
   .editing li.done .text { text-decoration: none; }
   .editing ul.run { min-height: 12px; } /* an empty section still takes dropped rows */
-  /* A row is one button (tap to edit); it keeps the Run layout, so the text does not move. */
-  .row-btn {
-    flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; align-self: stretch;
-    padding: 0; margin: 0; border: none; border-radius: 4px; background: none; color: inherit;
-    font: inherit; text-align: left; min-height: 0; cursor: pointer;
-  }
-  .row-btn:focus-visible, .head-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .head-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .placeholder { color: var(--muted); font-style: italic; font-weight: 400; }
   .head-btn {
     display: inline-flex; align-items: center; gap: 6px; padding: 0; border: none; background: none; min-height: 32px;

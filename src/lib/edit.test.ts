@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addItemAfter, blockOf, isEmptyItem, moveItemBy, moveSectionBy, restore, snapshotOf, UndoStack } from './edit'
+import { addItemAfter, blockOf, canMoveItem, isEmptyItem, moveItemBy, moveSectionBy, restore, snapshotOf, UndoStack } from './edit'
 import { newChecklist, type ChecklistItem, type ChecklistSection } from './model'
 
 const it_ = (text: string, indent?: 1): ChecklistItem => ({ id: text, kind: 'check', text, expected: '', ...(indent ? { indent } : {}) })
@@ -35,6 +35,17 @@ describe('moveItemBy', () => {
     expect(texts(ss)).toBe("A|Bc'")
     expect(moveItemBy(ss, 'B', 1)).toBe(false)
     expect(moveItemBy(ss, 'A', -1)).toBe(false)
+  })
+})
+
+describe('canMoveItem', () => {
+  it('is false only at the very start / end, across sections', () => {
+    const ss = [sec('1', it_('A'), it_('b', 1)), sec('2')]
+    expect(canMoveItem(ss, 'A', -1)).toBe(false)
+    expect(canMoveItem(ss, 'A', 1)).toBe(true) // into the empty section below
+    expect(canMoveItem(ss, 'b', -1)).toBe(true)
+    ss[0].items = [it_('A')]; ss[1].items = [it_('B')]
+    expect(canMoveItem(ss, 'B', 1)).toBe(false)
   })
 })
 
