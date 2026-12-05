@@ -156,12 +156,12 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Add to Home Screen (iOS only, header) | `SquarePlus` |
   | Abort note (when running) | `OctagonX` |
   | Warning note (when running) | `TriangleAlert` |
-  | Indent under the row above (toggle) | `ListIndentIncrease` |
+  | Indent under the row above / Remove indent (frameless, under the tick box) | `ListIndentIncrease` / `ListIndentDecrease` |
 
 - **Mutually exclusive choices use a dropdown**, not separate toggles. Example: an item is exactly
   one type, chosen in one dropdown grouped as *Check item* (Check, Critical) and *Note, no tick
   box* (Note, Caution, Warning, Abort); the data model enforces this too. Types name a meaning,
-  not a colour (docs/brand.md, "Item types"). Indenting is a separate toggle, since it is layout. A non-default choice
+  not a colour (docs/brand.md, "Item types"). Indenting is a separate button, since it is layout; its icon points the way it will move the row. A non-default choice
   is also shown in colour on the dropdown, so the row's type is visible at a glance.
 - **Independent on/off settings** use icon toggle buttons (`IconButton` with `pressed`): when on,
   the button gets an accent outline and tint and `aria-pressed="true"`. The tooltip names the setting.

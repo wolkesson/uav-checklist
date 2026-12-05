@@ -17,7 +17,8 @@
   }: {
     icon: Component<{ size?: number | string; 'aria-hidden'?: boolean | 'true' }>
     label: string
-    variant?: 'default' | 'primary' | 'danger'
+    /** plain: no frame, narrower; for a small tool next to a field. */
+    variant?: 'default' | 'primary' | 'danger' | 'plain'
     tipAlign?: 'center' | 'end'
     /** Set for on/off toggles: true = on. Announced to screen readers via aria-pressed. */
     pressed?: boolean
@@ -81,6 +82,8 @@
   .icon-btn.danger { background: var(--danger-solid); border-color: var(--danger-solid); color: #fff; }
   /* Toggle that is on: accent outline and tint, plus the icon in the accent colour. */
   .icon-btn.pressed { border-color: var(--accent-ink); background: var(--pressed-bg); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-ink); }
+  .icon-btn.plain { width: 32px; border-color: transparent; background: transparent; color: var(--fg); }
+  .icon-btn.plain:hover { background: var(--card); border-color: var(--border); }
   .icon-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
   /* Tooltip styles are shared in app.css (.has-tip). */

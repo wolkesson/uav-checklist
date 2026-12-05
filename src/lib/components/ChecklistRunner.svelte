@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte'
-  import { ArrowDown, ArrowLeft, ArrowUp, Check, CircleCheck, FilePlus, Info, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, Share, SquarePen, Trash2, TriangleAlert, Undo2 } from '@lucide/svelte'
+  import { ArrowDown, ArrowLeft, ArrowUp, Check, CircleCheck, FilePlus, Info, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, Share, SquarePen, Trash2, TriangleAlert, Undo2 } from '@lucide/svelte'
   import { isStep, ITEM_TYPE_GROUPS, itemType, newSection, SECTION_STYLES, setIndent, setItemType, type Checklist, type ChecklistItem, type ChecklistSection, type ItemType, type SectionStyle } from '../model'
   import { touch } from '../store.svelte'
   import { plainText } from '../markup'
@@ -328,7 +328,9 @@
               <div class="e-bar">
                 <!-- Under the tick box: indenting moves the box. -->
                 <span class="e-indent">
-                  <IconButton icon={ListIndentIncrease} label="Indent under the row above" pressed={item.indent === 1}
+                  <!-- Points the way it will move the row: in when at the left edge, out when indented. -->
+                  <IconButton icon={item.indent === 1 ? ListIndentDecrease : ListIndentIncrease} variant="plain"
+                    label={item.indent === 1 ? 'Remove indent' : 'Indent under the row above'}
                     onclick={() => { checkpoint(); setIndent(item, item.indent !== 1); touch(c) }} />
                 </span>
                 <select class="e-type" aria-label="Item type" value={itemType(item)} onchange={(e) => setType(item, e.currentTarget.value as ItemType)}>
@@ -493,8 +495,8 @@
   .e-expected { flex: none; align-self: flex-end; max-width: 50%; text-align: right; font-family: var(--font-mono); font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
   .e-expected::placeholder { font-family: var(--font-sans); font-weight: 400; text-transform: none; letter-spacing: normal; }
   .e-bar { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
-  /* The 40 px button centred under the 24 px marker slot. */
-  .e-indent { flex: none; margin-left: -8px; }
+  /* The 32 px frameless button centred under the 24 px marker slot. */
+  .e-indent { flex: none; margin-left: -4px; }
   .e-bar .sp { flex: 1; }
   .e-type { min-height: 40px; font: inherit; font-weight: 400; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px; }
   .sec-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px; margin: 20px 0 0; border-radius: 4px 4px 0 0; }

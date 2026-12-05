@@ -211,11 +211,10 @@ try {
   if ((await order()) !== 'BCA') fail(`menu reorder: expected BCA, got ${await order()}`)
   await page.keyboard.press('Escape')
 
-  // Indented rows move with the row above: indent C under B (indent toggle), then move B down past A.
+  // Indented rows move with the row above: indent C under B (indent button), then move B down past A.
   await rowBtn(1).click()
-  const indentBtn = page.getByRole('button', { name: 'Indent under the row above' })
-  await indentBtn.click()
-  if ((await indentBtn.getAttribute('aria-pressed')) !== 'true') fail('indent toggle not pressed after indenting')
+  await page.getByRole('button', { name: 'Indent under the row above' }).click()
+  if (!(await page.getByRole('button', { name: 'Remove indent' }).count())) fail('an indented row should offer Remove indent')
   await page.keyboard.press('Escape')
   await handles.nth(0).focus()
   await page.keyboard.press('Alt+ArrowDown')
@@ -436,7 +435,7 @@ try {
   if (errors.length) fail('browser errors:\n  ' + errors.join('\n  '))
   await ctx.unrouteAll({ behavior: 'ignoreErrors' })
   await browser.close()
-  if (!process.exitCode) console.log('e2e smoke test passed (bundled fonts, version label and previews list, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent toggle, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, home screen icons and iOS Add to Home Screen, CSP applied)')
+  if (!process.exitCode) console.log('e2e smoke test passed (bundled fonts, version label and previews list, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, home screen icons and iOS Add to Home Screen, CSP applied)')
 } finally {
   server.kill()
 }
