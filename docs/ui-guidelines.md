@@ -90,8 +90,11 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   (`Moon` / `Sun`) overrides it. A choice is stored only while it differs from the system, so
   switching back follows the system again (`src/lib/theme.svelte.ts`). The header is graphite in both.
 - **Item colours follow the common convention:** red = emergency (Red section), warning and abort
-  (Warning and Abort notes), yellow = caution (Caution note), green = normal / go (Green section),
-  blue = information (Blue section). The dropdown names say so ("Blue · information", …).
+  (Warning and Abort notes), yellow = caution (Caution note), green = procedure (Procedure section: steps
+  to do a task, such as bind or update firmware), blue = conditional (Conditional section: done only
+  when needed, such as the first flight of the day). The section type dropdown shows the meaning
+  ("Conditional", "Procedure", "Emergency"); its colour square shows the colour, so the name doesn't
+  repeat it.
 - **On screen, a colour is a 6 px bar on the left plus a light tint**; the expected value takes the
   colour's ink, other text keeps the normal text colour. Critical items have bold red text and a red
   tick box (no icon), also in print, PDF and Word; Abort notes an `OctagonX` stop icon and bold red text

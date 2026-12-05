@@ -72,7 +72,7 @@
   .notes .row { border-bottom: none; min-height: 0; padding-block: 4px; }
   .notes .expected { font-family: inherit; font-weight: 400; text-transform: none; letter-spacing: normal; }
   /* Colours follow the convention in docs/ui-guidelines.md: a bar on the left plus a light tint.
-     Blue = information, Green = normal / go, Emergency = red; Caution notes yellow, Warning notes red. */
+     Blue = conditional, Green = procedure, Emergency = red; Caution notes yellow, Warning notes red. */
   h2.sec-info, h2.sec-green, h2.sec-emergency { padding: 6px 10px; border-left: 6px solid var(--bar); background: var(--tint); color: var(--ink); border-radius: 0 4px 0 0; margin-bottom: 0; }
   .run.sec-info, .run.sec-green, .run.sec-emergency { border-left: 6px solid var(--bar); background: var(--tint); }
   .sec-info { --bar: var(--box-info); --tint: var(--box-info-tint); --ink: var(--box-info-ink); }

@@ -1,8 +1,8 @@
 :root {
   /* Q1 "Hi-vis" theme (docs/ui-guidelines.md, "Colour"): warm graphite and concrete with safety
      yellow. Dark uses the same yellow on a warm near-black. Item colours follow the common
-     convention: red = emergency / abort, yellow = warning / caution, green = normal / go,
-     blue = information. Each has a bar colour, a row tint and an ink (text on that tint). */
+     convention: red = emergency / abort, yellow = warning / caution, green = procedure,
+     blue = conditional. Each has a bar colour, a row tint and an ink (text on that tint). */
   --bg: #f7f6f2; --fg: #24221f; --muted: #5f5b55; --border: #d3cfc5; --card: #ffffff;
   --head: #24221f; --head-fg: #f7f6f2; --head-border: #3d3a33;
   --accent: #ffc72c; --accent-fg: #24221f; --accent-ink: #7a5a00; --focus: #24221f; --pressed-bg: #fff2c4;

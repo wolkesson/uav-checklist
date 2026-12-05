@@ -199,14 +199,14 @@ try {
   await page.getByRole('button', { name: 'Add section' }).click()
   const sec = (n) => page.locator('.section').nth(n)
 
-  // Box style dropdown (keyboard): choose Red · emergency; the section gets its colour class.
+  // Box style dropdown (keyboard): choose Emergency; the section gets its colour class.
   const styleBtn = sec(1).getByRole('button', { name: /^Box style:/ })
   await styleBtn.focus()
   await page.keyboard.press('ArrowDown') // opens the list on the current option
   await page.keyboard.press('End') // Notes
-  await page.keyboard.press('ArrowUp') // Red · emergency
+  await page.keyboard.press('ArrowUp') // Emergency
   await page.keyboard.press('Enter')
-  if ((await styleBtn.getAttribute('aria-label')) !== 'Box style: Red · emergency') fail(`box style dropdown: got ${await styleBtn.getAttribute('aria-label')}`)
+  if ((await styleBtn.getAttribute('aria-label')) !== 'Box style: Emergency') fail(`box style dropdown: got ${await styleBtn.getAttribute('aria-label')}`)
   if (!(await sec(1).evaluate((e) => e.classList.contains('style-emergency')))) fail('section did not take the emergency colour')
   // Box style dropdown (mouse): back to Normal.
   await styleBtn.click()
