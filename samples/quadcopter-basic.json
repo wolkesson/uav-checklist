@@ -1,6 +1,6 @@
 {
   "kind": "uav-checklist",
-  "schemaVersion": 6,
+  "schemaVersion": 7,
   "exportedAt": "2026-11-28T00:00:00Z",
   "checklists": [
     {
@@ -35,7 +35,7 @@
               "kind": "check",
               "text": "NOTAMs and local rules",
               "expected": "CHECKED",
-              "type": "bullet"
+              "indent": 1
             },
             {
               "id": "sample-item-03",
@@ -106,7 +106,7 @@
               "kind": "check",
               "text": "Battery temperature",
               "expected": "> 15 °C",
-              "type": "bullet"
+              "indent": 1
             },
             {
               "id": "sample-item-12",
@@ -145,7 +145,7 @@
               "kind": "check",
               "text": "Personnel and observers briefed",
               "expected": "BRIEFED",
-              "type": "bullet"
+              "indent": 1
             },
             {
               "id": "sample-item-17",
@@ -172,7 +172,7 @@
               "kind": "note",
               "text": "Wind at takeoff",
               "expected": "max 10 m/s",
-              "type": "warning"
+              "type": "caution"
             },
             {
               "id": "sample-item-21",
@@ -252,7 +252,7 @@
               "kind": "note",
               "text": "Battery at 20 %",
               "expected": "LAND",
-              "type": "warning"
+              "type": "caution"
             }
           ]
         },

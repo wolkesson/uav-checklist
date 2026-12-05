@@ -9,7 +9,7 @@ export function bands(items: ChecklistItem[], style?: SectionStyle): boolean[] {
   if (style === 'notes') return items.map(() => false) // reference text: no box, no stripes
   let n = -1
   return items.map((it) => {
-    if (it.type !== 'bullet') n++
+    if (it.indent !== 1) n++
     return n % 2 === 0
   })
 }

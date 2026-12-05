@@ -122,7 +122,7 @@ try {
 
   // Editor: an item is exactly one type, chosen in a dropdown.
   const firstType = page.getByLabel('Item type').first()
-  if ((await firstType.inputValue()) !== 'normal') fail('new item should be Normal')
+  if ((await firstType.inputValue()) !== 'check') fail('new item should be a Check item')
   await firstType.selectOption('critical')
   if ((await firstType.inputValue()) !== 'critical') fail('item type did not change to Critical')
   {
@@ -146,7 +146,7 @@ try {
     await page.locator('.card').first().getByRole('button', { name: 'Edit checklist' }).click()
     await page.locator('.item .text').first().fill('')
   }
-  await firstType.selectOption('normal')
+  await firstType.selectOption('check')
   for (const name of ['Back to checklists', 'Run checklist', 'Add item', 'Add section', 'Delete item', 'Section actions']) {
     if (!(await page.getByRole('button', { name, exact: true }).count())) fail(`editor button "${name}" missing`)
   }
@@ -178,13 +178,15 @@ try {
   await page.getByRole('button', { name: 'Move down', exact: true }).click()
   if ((await order()) !== 'BCA') fail(`menu reorder: expected BCA, got ${await order()}`)
 
-  // Bullets move with their parent: make C a bullet under B, then move B down past A.
-  await page.getByLabel('Item type').nth(1).selectOption('bullet')
+  // Indented rows move with the row above: indent C under B (indent toggle), then move B down past A.
+  const indentBtn = (n) => page.locator('.item').nth(n).getByRole('button', { name: 'Indent under the row above' })
+  await indentBtn(1).click()
+  if ((await indentBtn(1).getAttribute('aria-pressed')) !== 'true') fail('indent toggle not pressed after indenting')
   await handles.nth(0).focus()
   await page.keyboard.press('ArrowDown')
-  if ((await order()) !== 'ABC') fail(`group move: expected ABC (B kept its bullet C), got ${await order()}`)
-  if ((await page.getByLabel('Item type').nth(2).inputValue()) !== 'bullet') fail('C is no longer a bullet after the group move')
-  // Dragging A to the bottom lands after the whole B group, never between B and its bullet.
+  if ((await order()) !== 'ABC') fail(`group move: expected ABC (B kept its indented C), got ${await order()}`)
+  if ((await indentBtn(2).getAttribute('aria-pressed')) !== 'true') fail('C is no longer indented after the group move')
+  // Dragging A to the bottom lands after the whole B group, never between B and its indented row.
   const a = await handles.nth(0).boundingBox()
   const last = await handles.nth(2).boundingBox()
   await page.mouse.move(a.x + 20, a.y + 20)
@@ -236,11 +238,11 @@ try {
   await sec(0).locator('.item .handle button').nth(2).focus()
   await page.keyboard.press('ArrowDown')
   if ((await textsOf(0)) !== 'BC' || (await textsOf(1)) !== 'A_') fail(`keyboard to next section: got ${await textsOf(0)} / ${await textsOf(1)}`)
-  // Drag B with its bullet C to the end of section 2.
+  // Drag B with its indented C to the end of section 2.
   const lastRow = await sec(1).locator('.item').last().boundingBox()
   await dragTo(sec(0).locator('.item .handle button').first(), lastRow.y + lastRow.height + 2)
   if ((await textsOf(0)) !== '' || (await textsOf(1)) !== 'A_BC') fail(`drag group to other section: got ${await textsOf(0)} / ${await textsOf(1)}`)
-  if ((await sec(1).getByLabel('Item type').nth(3).inputValue()) !== 'bullet') fail('C lost its bullet type when moved between sections')
+  if (!(await sec(1).locator('.item').nth(3).evaluate((e) => e.classList.contains('indented')))) fail('C lost its indent when moved between sections')
   // Drag A into the now empty section 1.
   const empty = await sec(0).locator('.items').boundingBox()
   await dragTo(sec(1).locator('.item .handle button').first(), empty.y + empty.height / 2)
@@ -266,8 +268,8 @@ try {
   if (!(await revLine.textContent()).includes('v13')) fail(`New draft should start v13: ${await revLine.textContent()}`)
   if (await page.getByLabel('Title', { exact: true }).isDisabled()) fail('a new draft should be editable')
 
-  // Warning notes and Notes sections: shown in print, but no tick boxes when running (checked at the end).
-  await sec(0).getByLabel('Item type').first().selectOption('warning')
+  // Caution notes and Notes sections: shown in print, but no tick boxes when running (checked at the end).
+  await sec(0).getByLabel('Item type').first().selectOption('caution')
   await sec(1).getByRole('button', { name: /^Box style/ }).click()
   await page.getByRole('option', { name: 'Notes' }).click()
   if (!(await sec(1).getByRole('button', { name: 'Box style: Notes' }).count())) fail('section style did not change to Notes')
@@ -276,7 +278,7 @@ try {
   await page.locator('.sheet').first().waitFor({ timeout: 5000 }).catch(() => fail('print preview rendered no pages'))
   if (!(await page.locator('.sheet .page-header img').count())) fail('logo missing from printed header')
   if (!(await page.locator('.sheet .page-header .draft').count())) fail('DRAFT missing from the printed header of a draft')
-  if (!(await page.locator('.sheet .cl-row.warning').count())) fail('warning row not highlighted in print')
+  if (!(await page.locator('.sheet .cl-row.caution').count())) fail('caution row not highlighted in print')
   if (!(await page.locator('.sheet .box.notes').count())) fail('notes section not printed without a box')
 
   if (!(await page.getByRole('button', { name: 'Print', exact: true }).count())) fail('Print button missing')
@@ -311,11 +313,11 @@ try {
   await page.getByRole('button', { name: 'New checklist' }).waitFor({ timeout: 3000 }).catch(() => fail('Back from edit did not return to the list'))
   if (!page.url().startsWith(BASE)) fail(`Back left the app: ${page.url()}`)
 
-  // Run: the warning note (A) and the Notes section (_, B, C) have no tick boxes, so nothing is to do.
+  // Run: the caution note (A) and the Notes section (_, B, C) have no tick boxes, so nothing is to do.
   await page.locator('.card').first().getByRole('button', { name: 'Run checklist' }).click()
   const ticks = await page.locator('.run input[type=checkbox]').count()
   if (ticks !== 0) fail(`notes and Notes sections should have no tick boxes, found ${ticks}`)
-  if (!(await page.locator('.run .warning').count())) fail('warning row not shown when running')
+  if (!(await page.locator('.run .caution').count())) fail('caution row not shown when running')
   if (!(await page.locator('.progress').textContent()).startsWith('0 / 0')) fail(`progress should count steps only: ${await page.locator('.progress').textContent()}`)
   await page.getByRole('button', { name: 'Back to checklists' }).click()
 
@@ -361,7 +363,7 @@ try {
 
   if (errors.length) fail('browser errors:\n  ' + errors.join('\n  '))
   await browser.close()
-  if (!process.exitCode) console.log('e2e smoke test passed (bundled fonts, version label and previews list, list icons and menu, tap to run, delete confirmation, editor icons, revision draft/release, item type, critical in red, notes (warning) and Notes sections, reorder by drag/keyboard/menu with bullet groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, home screen icons and iOS Add to Home Screen, CSP applied)')
+  if (!process.exitCode) console.log('e2e smoke test passed (bundled fonts, version label and previews list, list icons and menu, tap to run, delete confirmation, editor icons, revision draft/release, item types, critical in red, caution notes and Notes sections, indent toggle, reorder by drag/keyboard/menu with indented groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, home screen icons and iOS Add to Home Screen, CSP applied)')
 } finally {
   server.kill()
 }

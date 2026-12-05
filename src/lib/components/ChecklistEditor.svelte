@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte'
-  import { ArrowDown, ArrowLeft, ArrowUp, CircleCheck, FilePlus, ImageUp, Lock, LockOpen, Pen, Play, Plus, Printer, Share, Trash2 } from '@lucide/svelte'
-  import { ITEM_TYPE_GROUPS, itemType, setItemType, newItem, newSection, SECTION_STYLES, type Checklist, type ChecklistItem, type ItemType, type SectionStyle } from '../model'
+  import { ArrowDown, ArrowLeft, ArrowUp, CircleCheck, FilePlus, ImageUp, ListIndentIncrease, Lock, LockOpen, Pen, Play, Plus, Printer, Share, Trash2 } from '@lucide/svelte'
+  import { ITEM_TYPE_GROUPS, itemType, setIndent, setItemType, newItem, newSection, SECTION_STYLES, type Checklist, type ChecklistItem, type ItemType, type SectionStyle } from '../model'
   import { touch } from '../store.svelte'
   import { imageFileToLogo } from '../image'
   import { plainText } from '../markup'
@@ -164,11 +164,11 @@
 
     <div class="items" data-sortable-list data-group="items" data-list-id={s.id} data-list-label={`section ${plainText(s.title)}`}>
     {#each s.items as item, ii (item.id)}
-      <div class="item type-{itemType(item)}" data-sortable-item data-bullet={item.type === 'bullet' || undefined}
+      <div class="item type-{itemType(item)}" class:indented={item.indent === 1} data-sortable-item data-bullet={item.indent === 1 || undefined}
         data-flip-key={item.id}>
         <div class="handle">
-          {#if !locked}<DragHandle id={item.id} group="items" groupBullets={item.type !== 'bullet'}
-            label={item.type !== 'bullet' && s.items[ii + 1]?.type === 'bullet' ? 'item with its bullets' : 'item'}
+          {#if !locked}<DragHandle id={item.id} group="items" groupBullets={item.indent !== 1}
+            label={item.indent !== 1 && s.items[ii + 1]?.indent === 1 ? 'item with its indented rows' : 'item'}
             onmove={moveItems} />{/if}
         </div>
         <input class="text" bind:value={item.text} disabled={locked} placeholder="Item to check" aria-label="Item to check" />
@@ -180,6 +180,8 @@
           {/each}
         </select>
         <div class="row-actions">
+          {#if !locked}<IconButton icon={ListIndentIncrease} label="Indent under the row above" pressed={item.indent === 1}
+            onclick={() => { setIndent(item, item.indent !== 1); touch(c) }} />{/if}
           {#if !locked}<IconButton icon={Trash2} label="Delete item" variant="danger" tipAlign="end" onclick={() => { s.items.splice(ii, 1); touch(c) }} />{/if}
         </div>
       </div>
@@ -295,7 +297,7 @@
   /* Item row: one line on wide screens, two lines on phones. */
   .item {
     display: grid; gap: 6px; align-items: center;
-    grid-template-columns: 40px minmax(0, 1fr) minmax(110px, 180px) 112px 40px;
+    grid-template-columns: 40px minmax(0, 1fr) minmax(110px, 180px) 112px 84px;
     grid-template-areas: 'handle text expected type actions';
     background: var(--card); border-radius: 6px;
   }
@@ -304,18 +306,18 @@
   .item .text { grid-area: text; }
   .item .expected { grid-area: expected; font-family: var(--font-mono); font-size: .95em; }
   .item .row-actions { grid-area: actions; }
-  .item.type-bullet .text { margin-left: 24px; width: calc(100% - 24px); }
+  .item.indented .text { margin-left: 24px; width: calc(100% - 24px); }
   /* The type is also visible at a glance: coloured border on the dropdown. */
-  .item.type-critical .type { border-color: var(--crit); color: var(--crit); font-weight: 600; }
+  .item.type-critical .type { border-color: var(--critical); color: var(--critical); font-weight: 600; }
   .item.type-note .type { border-style: dashed; }
+  .item.type-caution .type { border-color: var(--caution); color: var(--caution); font-weight: 600; border-style: dashed; }
   .item.type-warning .type { border-color: var(--warning); color: var(--warning); font-weight: 600; border-style: dashed; }
   .item.type-abort .type { border-color: var(--abort); color: var(--abort); font-weight: 600; border-style: dashed; }
-  .item.type-bullet .type { border-color: var(--accent-ink); color: var(--accent-ink); }
   .item + .item { padding-top: 6px; border-top: 1px dashed var(--border); }
 
   @media (max-width: 700px) {
     .item {
-      grid-template-columns: 40px minmax(0, 1fr) 112px 40px;
+      grid-template-columns: 40px minmax(0, 1fr) 112px 84px;
       grid-template-areas: 'handle text text text' '. expected type actions';
     }
   }
@@ -327,7 +329,7 @@
   }
   @media (max-width: 440px) {
     .item {
-      grid-template-columns: 40px minmax(0, 1fr) 40px;
+      grid-template-columns: 40px minmax(0, 1fr) 84px;
       grid-template-areas: 'handle text text' '. expected expected' '. type actions';
     }
   }

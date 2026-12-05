@@ -55,8 +55,8 @@ both themes. Dark mode is a **warm near-black, never blue**.
 
 | Colour | Meaning | Where in the data model |
 |---|---|---|
-| Red | Emergency / abort | Section style `emergency` ("Red · emergency"), note type `abort` |
-| Yellow | Warning / caution | Note type `warning` |
+| Red | Emergency, warning, abort | Section style `emergency` ("Red · emergency"), note types `warning` and `abort` |
+| Yellow | Caution | Note type `caution` |
 | Green | Normal / go | Section style `green` ("Green · go") |
 | Blue | Information | Section style `info` ("Blue · information") |
 
@@ -66,6 +66,25 @@ row colour, so they can't be confused with one:
 
 - **Critical**: bold red text and a red tick box, no icon (also in print, PDF and Word).
 - **Abort**: an `OctagonX` stop icon and bold red text, no tint.
+
+### Item types: meaning first, look follows
+
+An item's type says what it **means**; the app decides how it looks and behaves (tick box or not,
+colours in Run mode, print, PDF and Word). Authors don't pick colours for rows. Names follow the
+usual aviation terms, so a pilot reads the same meaning in every checklist:
+
+| Type | Kind | Tick box | Meaning | Run mode | Print / PDF / Word |
+|---|---|---|---|---|---|
+| Check | check | yes | a step | plain | plain |
+| Critical | check | yes | a step that must never be skipped | bold red, red tick box | bold red `#C00000` |
+| Note | note | no | information | plain | plain |
+| Caution | note | no | risk of damage, e.g. a limit | yellow bar and tint | yellow `#FFFF00` |
+| Warning | note | no | risk of injury or loss of the aircraft | red bar and tint, `TriangleAlert`, bold red | light red `#FFC7CE`, bold dark red `#9C0006` |
+| Abort | note | no | what to do to abort (e.g. a take-off or landing): one action or a reference to another checklist | `OctagonX`, bold red, no tint | solid `#E04403`, white text |
+
+**Indent is layout, not meaning**: any type can be indented under the row above (a bullet in
+print), toggled with the indent button. Indented rows move together with the row above them.
+Screen readers hear the type ("caution: …", "(critical)"), so colour is never the only signal.
 
 Colour is never the only signal: the dropdowns name each colour, and printouts keep the coloured
 bar or box, so a black-and-white copy still shows it.
@@ -90,7 +109,7 @@ bar or box, so a black-and-white copy still shows it.
 | `--danger` | Error text | `#c92a2a` | `#ff6b6b` |
 | `--danger-solid` | Destructive button fill (white text) | `#c92a2a` | `#c92a2a` |
 | `--done` | Done / ticked | `#237a36` | `#5ccf7a` |
-| `--crit` | Critical marker | `#c2410c` | `#ff8a4c` |
+| `--critical` | Critical item: text and tick box | `#c00000` | `#ff6b6b` |
 | `--abort` | Abort text and icon | `#c92a2a` | `#ff6b6b` |
 | `--tip-bg` | Tooltip background | `#24221f` | `#f2efe8` |
 | `--tip-fg` | Tooltip text | `#f7f6f2` | `#161513` |
@@ -103,9 +122,12 @@ bar or box, so a black-and-white copy still shows it.
 | `--box-emergency` | Red · emergency: bar | `#d32f2f` | `#ff6b6b` |
 | `--box-emergency-tint` | Red: row tint | `#fdecec` | `#3a1f1f` |
 | `--box-emergency-ink` | Red: text on tint | `#b71c1c` | `#ff9e9e` |
-| `--warning` | Yellow · warning: text | `#6f5200` | `#ffd666` |
-| `--warning-bar` | Yellow: bar | `#a87900` | `#ffc72c` |
-| `--warning-tint` | Yellow: row tint | `#fff6d1` | `#352d12` |
+| `--caution` | Yellow · caution: text | `#6f5200` | `#ffd666` |
+| `--caution-bar` | Yellow: bar | `#a87900` | `#ffc72c` |
+| `--caution-tint` | Yellow: row tint | `#fff6d1` | `#352d12` |
+| `--warning` | Red · warning: text and icon | `#a61b1b` | `#ff8a8a` |
+| `--warning-bar` | Red warning: bar | `#c92a2a` | `#ff6b6b` |
+| `--warning-tint` | Red warning: row tint | `#fde8e8` | `#3a1515` |
 | `--draft-bg` | Draft badge background | `#fff8dc` | `#2e2712` |
 | `--draft-border` | Draft border | `#a87900` | `#ffc72c` |
 | `--draft-fg` | Draft text | `#7a5a00` | `#ffd666` |
