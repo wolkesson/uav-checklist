@@ -359,9 +359,13 @@ try {
   await addDialog.waitFor({ timeout: 3000 }).catch(() => fail('Add to Home Screen steps did not open'))
   await addDialog.getByRole('button', { name: 'OK' }).click()
   if (await addDialog.isVisible()) fail('Add to Home Screen dialog did not close')
+  // Detach the CSP route first: the service worker may still be precaching, and closing
+  // under an in-flight route.fulfill throws "Fetch response has been disposed".
+  await ios.unrouteAll({ behavior: 'ignoreErrors' })
   await ios.close()
 
   if (errors.length) fail('browser errors:\n  ' + errors.join('\n  '))
+  await ctx.unrouteAll({ behavior: 'ignoreErrors' })
   await browser.close()
   if (!process.exitCode) console.log('e2e smoke test passed (bundled fonts, version label and previews list, list icons and menu, tap to run, delete confirmation, editor icons, revision draft/release, item types, critical in red, caution notes and Notes sections, indent toggle, reorder by drag/keyboard/menu with indented groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, home screen icons and iOS Add to Home Screen, CSP applied)')
 } finally {
