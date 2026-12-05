@@ -69,11 +69,12 @@ export function setIndent(i: ChecklistItem, on: boolean) {
 }
 
 /**
- * Box style used when printing (and the section colour on screen). The value 'info' is the blue
- * box (kept for old files). Colours follow the common convention (docs/ui-guidelines.md):
- * - normal: black box
- * - info: blue = information (e.g. first flight of the day)
- * - green: green = normal / go
+ * Box style used when printing (and the section colour on screen). The stored values 'info' and
+ * 'green' are kept for old files; the dropdown shows the meaning and the colour square shows the
+ * colour (docs/ui-guidelines.md):
+ * - normal: black box, done every time
+ * - info: blue = conditional, done only when needed (e.g. first flight of the day)
+ * - green: green = procedure for a task (e.g. bind, update firmware, change frequency)
  * - emergency: red = emergency
  * - notes: no box and no tick boxes, for reference text such as performance figures
  * (Yellow = warning / caution is a row type, see ChecklistItem.type.)
@@ -81,9 +82,9 @@ export function setIndent(i: ChecklistItem, on: boolean) {
 export type SectionStyle = 'normal' | 'info' | 'green' | 'emergency' | 'notes'
 export const SECTION_STYLES: { value: SectionStyle; label: string }[] = [
   { value: 'normal', label: 'Normal' },
-  { value: 'info', label: 'Blue · information' },
-  { value: 'green', label: 'Green · go' },
-  { value: 'emergency', label: 'Red · emergency' },
+  { value: 'info', label: 'Conditional' },
+  { value: 'green', label: 'Procedure' },
+  { value: 'emergency', label: 'Emergency' },
   { value: 'notes', label: 'Notes' },
 ]
 

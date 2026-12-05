@@ -256,9 +256,9 @@ try {
   await styleBtn.focus()
   await page.keyboard.press('ArrowDown') // opens the list on the current option
   await page.keyboard.press('End') // Notes
-  await page.keyboard.press('ArrowUp') // Red · emergency
+  await page.keyboard.press('ArrowUp') // Emergency
   await page.keyboard.press('Enter')
-  if ((await styleBtn.getAttribute('aria-label')) !== 'Box style: Red · emergency') fail(`box style dropdown: got ${await styleBtn.getAttribute('aria-label')}`)
+  if ((await styleBtn.getAttribute('aria-label')) !== 'Box style: Emergency') fail(`box style dropdown: got ${await styleBtn.getAttribute('aria-label')}`)
   if (!(await page.locator('.sec').nth(1).locator('ul.run').evaluate((e) => e.classList.contains('sec-emergency')))) fail('section did not take the emergency colour')
   await styleBtn.click()
   await page.getByRole('listbox', { name: 'Box style' }).getByRole('option', { name: 'Normal' }).click()

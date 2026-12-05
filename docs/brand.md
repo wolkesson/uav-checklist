@@ -55,10 +55,10 @@ both themes. Dark mode is a **warm near-black, never blue**.
 
 | Colour | Meaning | Where in the data model |
 |---|---|---|
-| Red | Emergency, warning, abort | Section style `emergency` ("Red · emergency"), note types `warning` and `abort` |
+| Red | Emergency, warning, abort | Section style `emergency` ("Emergency"), note types `warning` and `abort` |
 | Yellow | Caution | Note type `caution` |
-| Green | Normal / go | Section style `green` ("Green · go") |
-| Blue | Information | Section style `info` ("Blue · information") |
+| Green | Procedure: steps to do a task, such as bind, update firmware or change frequency | Section style `green` ("Procedure") |
+| Blue | Conditional: done only when needed, such as the first flight of the day | Section style `info` ("Conditional") |
 
 On screen, a colour is a **6 px bar on the left plus a light tint**. The expected value uses the
 colour's ink and other text keeps the normal text colour. Two signals deliberately do not use a
@@ -113,13 +113,13 @@ bar or box, so a black-and-white copy still shows it.
 | `--abort` | Abort text and icon | `#c92a2a` | `#ff6b6b` |
 | `--tip-bg` | Tooltip background | `#24221f` | `#f2efe8` |
 | `--tip-fg` | Tooltip text | `#f7f6f2` | `#161513` |
-| `--box-info` | Blue · information: bar | `#1f6feb` | `#5ea0ff` |
+| `--box-info` | Blue (Conditional): bar | `#1f6feb` | `#5ea0ff` |
 | `--box-info-tint` | Blue: row tint | `#eaf2fe` | `#18263a` |
 | `--box-info-ink` | Blue: text on tint | `#1655b8` | `#9cc3ff` |
-| `--box-green` | Green · go: bar | `#2e8b47` | `#5ccf7a` |
+| `--box-green` | Green (Procedure): bar | `#2e8b47` | `#5ccf7a` |
 | `--box-green-tint` | Green: row tint | `#e7f4eb` | `#1a2e20` |
 | `--box-green-ink` | Green: text on tint | `#1f6b35` | `#8fe0a5` |
-| `--box-emergency` | Red · emergency: bar | `#d32f2f` | `#ff6b6b` |
+| `--box-emergency` | Red (Emergency): bar | `#d32f2f` | `#ff6b6b` |
 | `--box-emergency-tint` | Red: row tint | `#fdecec` | `#3a1f1f` |
 | `--box-emergency-ink` | Red: text on tint | `#b71c1c` | `#ff9e9e` |
 | `--caution` | Yellow · caution: text | `#6f5200` | `#ffd666` |
