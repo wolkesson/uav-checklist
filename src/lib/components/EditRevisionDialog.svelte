@@ -1,5 +1,5 @@
 <script lang="ts">
-  /** Dialog to correct a draft's version number and date by hand (editor ⋯ menu). */
+  /** Dialog to correct a draft's version number and date by hand (Checklist details). */
   let {
     open = $bindable(false),
     revision,

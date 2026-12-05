@@ -28,14 +28,31 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - Use `ConfirmDialog.svelte`. Never use the browser's `alert()`, `confirm()` or `prompt()`.
 
 ## Revisions (draft and released)
-- A checklist is a **Draft** (editable, amber) or **Released** (locked, green). The status, version
-  and date sit on one line in the editor toolbar, after the icon buttons, stretched to the right
-  (on phones it wraps to its own line).
+- A checklist is a **Draft** (editable, amber) or **Released** (locked, green). Status, version
+  and date are in *Checklist details* (⋯ menu); the Run view shows the version and DRAFT under the title.
 - Draft (open padlock): a pen button *Edit version and date* next to the version, then **Release**
-  (asks for confirmation). The date follows the latest edit unless it was set by hand.
-- Released (closed padlock): every field is read-only and edit controls (drag handles, delete, add, menus) are
-  hidden. One button, **New draft**, starts the next version.
+  (also in the ⋯ menu; asks for confirmation, then leaves edit mode). The date follows the latest edit
+  unless it was set by hand.
+- Released (closed padlock): nothing can be changed. **Edit** asks *"Edit v5?"* and starts the next
+  draft (v6) on confirmation; the ticks of the current run stay.
 - Drafts can be run and printed; printouts, PDF and Word show **DRAFT** next to the date.
+
+## Editing (in the Run view)
+- **A checklist is edited where it is run**: Edit (in the Run toolbar) switches the same view to edit
+  mode, Done switches back. The layout stays the Run layout, so what you edit is what you will run.
+- Edit mode is always visible: an amber bar (*Editing v6*) replaces the toolbar, with **Undo**, the
+  ⋯ menu and **Done**. Ticks stay visible but cannot change while editing.
+- **Tap a row to edit it in place**: its text and expected value become fields where they are, with
+  a slim tool line below (type, indent, move up / down, delete). On phones the value moves to its own
+  line. Only one row (or heading) is edited at a time, framed in the accent colour.
+- Keyboard: **Enter** adds a row below and moves there, **Tab** goes to the value, **Escape** closes
+  (from any control in the row), Arrow Up / Down at the start / end of the text go to the row above / below.
+  A row left empty is removed.
+- **Tap a section heading** to edit its title, box style, position and delete it.
+- Title, aircraft, description, effectivity, logo and revision are in **Checklist details** (⋯ menu,
+  or tap the title in edit mode). A new checklist opens with this dialog.
+- Every change can be undone (Undo, this session). Deleting an item therefore needs no question;
+  deleting a section with items still asks.
 
 ## Checklist list
 - The page starts with the title **Checklists** on the left and **Import** (`Upload`) and
@@ -46,21 +63,20 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 
 ## Menus and dropdowns
 - **Actions on an object that are used less often go in a "⋯" menu** (`MenuButton.svelte`, icon
-  `Ellipsis`), e.g. a section's *Move up*, *Move down* and *Delete section*. Destructive menu items
+  `Ellipsis`), e.g. a checklist's *Checklist details*, *Print*, *Export* and *Release*. Destructive menu items
   have a solid red background and still ask for confirmation when data would be lost.
 - **A choice that has a colour** (e.g. a section's box style) uses a dropdown button with a colour
   square and the name (`SwatchSelect.svelte`): same height as other buttons, with a ▾ arrow.
 - Both work with the keyboard: Arrow keys move, Enter chooses, Escape closes and returns focus.
-- **Sections in the editor show their box colour**: Blue and Green sections a coloured border and
-  header strip, Red (emergency) sections red, Normal sections neutral, Notes sections (printed without a
-  box) a dashed outline, matching the printout.
+- **Sections show their box colour while editing too** (the Run look): Blue, Green and Red sections a
+  coloured bar and tint, Normal sections neutral, Notes sections without a box, matching the printout.
 - **Only check items get tick boxes when running.** Notes (Note, Caution, Warning, Abort) and
   every row in a Notes section are information to read, not steps to do: no tick box, not counted in
-  progress. In the editor, note types have a dashed border on the type dropdown.
+  progress.
 
 ## Reordering
 - Items are reordered with a **drag handle** (`DragHandle.svelte`), not up/down arrow buttons.
-  Sections are reordered from their "⋯" menu (Move up / Move down).
+  The row or section heading being edited also has Move up / Move down buttons; sections are moved only with these.
   The handle is shown as a plain grip icon without a button frame (it is a grip, not a button),
   but keeps a 40 px touch area and a visible focus ring for keyboard users.
 - Dragging must never be the only way (WCAG 2.2, 2.5.7). Every handle also supports:
@@ -113,7 +129,11 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   |---|---|
   | Back | `ArrowLeft` |
   | Run | `Play` |
-  | Edit | `SquarePen` |
+  | Edit (checklist, row and heading hints) | `SquarePen` |
+  | Done (leave edit mode) | `Check` (with text) |
+  | Undo | `Undo2` |
+  | Checklist details | `Info` |
+  | Release / New draft | `CircleCheck` / `FilePlus` |
   | Print / print page | `Printer` |
   | Export file | `Share` |
   | Delete | `Trash2` |
@@ -125,7 +145,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Export Word | `FileText` (with text) |
   | Reset a run | `RotateCcw` |
   | More actions (menu) | `Ellipsis` |
-  | Move up / down (in menus) | `ArrowUp` / `ArrowDown` |
+  | Move up / down | `ArrowUp` / `ArrowDown` |
   | Draft / Released | `LockOpen` / `Lock` |
   | Edit version and date | `Pen` |
   | Warning in dialogs | `TriangleAlert` |

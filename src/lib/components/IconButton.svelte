@@ -12,6 +12,7 @@
     variant = 'default',
     tipAlign = 'center',
     pressed = undefined,
+    disabled = false,
     onclick,
   }: {
     icon: Component<{ size?: number | string; 'aria-hidden'?: boolean | 'true' }>
@@ -20,6 +21,7 @@
     tipAlign?: 'center' | 'end'
     /** Set for on/off toggles: true = on. Announced to screen readers via aria-pressed. */
     pressed?: boolean
+    disabled?: boolean
     onclick?: () => void
   } = $props()
 
@@ -55,6 +57,7 @@
   class:tip-touch={tipOnTouch}
   class:pressed
   aria-pressed={pressed}
+  {disabled}
   aria-label={label}
   data-tip={label}
   onclick={click}
