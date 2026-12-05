@@ -28,14 +28,33 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - Use `ConfirmDialog.svelte`. Never use the browser's `alert()`, `confirm()` or `prompt()`.
 
 ## Revisions (draft and released)
-- A checklist is a **Draft** (editable, amber) or **Released** (locked, green). The status, version
-  and date sit on one line in the editor toolbar, after the icon buttons, stretched to the right
-  (on phones it wraps to its own line).
+- A checklist is a **Draft** (editable, amber) or **Released** (locked, green). Status, version
+  and date are in *Checklist details* (⋯ menu); the Run view shows the version and DRAFT under the title.
 - Draft (open padlock): a pen button *Edit version and date* next to the version, then **Release**
-  (asks for confirmation). The date follows the latest edit unless it was set by hand.
-- Released (closed padlock): every field is read-only and edit controls (drag handles, delete, add, menus) are
-  hidden. One button, **New draft**, starts the next version.
+  (also in the ⋯ menu; asks for confirmation, then leaves edit mode). The date follows the latest edit
+  unless it was set by hand.
+- Released (closed padlock): nothing can be changed. **Edit** asks *"Edit v5?"* and starts the next
+  draft (v6) on confirmation; the ticks of the current run stay.
 - Drafts can be run and printed; printouts, PDF and Word show **DRAFT** next to the date.
+
+## Editing (in the Run view)
+- **A checklist is edited where it is run**: Edit (in the Run toolbar) switches the same view to edit
+  mode, Done switches back. The layout stays the Run layout, so what you edit is what you will run.
+- Edit mode is always visible: an amber bar (*Editing v6*) replaces the toolbar, with **Undo**, the
+  ⋯ menu and **Done**. Ticks stay visible but cannot change while editing.
+- **Tap a row to edit it in place**: its text and expected value become fields in faint boxes where they are,
+  with a slim tool line below (indent under the tick box, then type, Move up / down; delete and Done for the row at the right). Move up / down are arrow buttons where there is room (640 px and wider) and a ⋯ menu on phones. The value field shows what was typed; Run and print show it in capitals. Text and
+  value stay on one line at every width, the value sized to itself as in Run, so the text wraps nearly
+  where it does when running. Only one row (or heading) is edited at a time, framed in the accent colour.
+- Keyboard: **Enter** adds a row below and moves there, **Tab** goes to the value, **Escape** closes
+  (from any control in the row), Arrow Up / Down at the start / end of the text go to the row above / below,
+  **Alt + Arrow Up / Down** moves the row.
+  A row left empty is removed.
+- **Tap a section heading** to edit its title and box style; its ⋯ menu moves it, the red button deletes it.
+- Title, aircraft, description, effectivity, logo and revision are in **Checklist details** (⋯ menu,
+  or tap the title in edit mode). A new checklist opens with this dialog.
+- Every change can be undone (Undo, this session). Deleting an item or a section still always asks
+  (`ConfirmDialog`), since a delete button is easy to hit by mistake.
 
 ## Checklist list
 - The page starts with the title **Checklists** on the left and **Import** (`Upload`) and
@@ -46,26 +65,27 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 
 ## Menus and dropdowns
 - **Actions on an object that are used less often go in a "⋯" menu** (`MenuButton.svelte`, icon
-  `Ellipsis`), e.g. a section's *Move up*, *Move down* and *Delete section*. Destructive menu items
+  `Ellipsis`), e.g. a checklist's *Checklist details*, *Print*, *Export* and *Release*. Destructive menu items
   have a solid red background and still ask for confirmation when data would be lost.
 - **A choice that has a colour** (e.g. a section's box style) uses a dropdown button with a colour
   square and the name (`SwatchSelect.svelte`): same height as other buttons, with a ▾ arrow.
 - Both work with the keyboard: Arrow keys move, Enter chooses, Escape closes and returns focus.
-- **Sections in the editor show their box colour**: Blue and Green sections a coloured border and
-  header strip, Red (emergency) sections red, Normal sections neutral, Notes sections (printed without a
-  box) a dashed outline, matching the printout.
+- **Sections show their box colour while editing too** (the Run look): Blue, Green and Red sections a
+  coloured bar and tint, Normal sections neutral, Notes sections without a box, matching the printout.
 - **Only check items get tick boxes when running.** Notes (Note, Caution, Warning, Abort) and
   every row in a Notes section are information to read, not steps to do: no tick box, not counted in
-  progress. In the editor, note types have a dashed border on the type dropdown.
+  progress.
 
 ## Reordering
-- Items are reordered with a **drag handle** (`DragHandle.svelte`), not up/down arrow buttons.
-  Sections are reordered from their "⋯" menu (Move up / Move down).
-  The handle is shown as a plain grip icon without a button frame (it is a grip, not a button),
-  but keeps a 40 px touch area and a visible focus ring for keyboard users.
-- Dragging must never be the only way (WCAG 2.2, 2.5.7). Every handle also supports:
-  - **keyboard:** focus the handle and press Arrow Up / Arrow Down; the new position is announced;
-  - **single tap or click** without dragging: a small menu with "Move up" / "Move down".
+- **The row is its own handle** (`SortableRow.svelte`), no grip icons and no arrow buttons, so rows keep
+  their full width on phones:
+  - **mouse or pen:** press on a row and drag (a click without moving edits the row);
+  - **touch:** press and **hold** about 0.4 s until the row lifts (short vibration where supported),
+    then drag; a quick swipe scrolls the page as usual, a tap edits the row.
+- Dragging must never be the only way (WCAG 2.2, 2.5.7):
+  - **keyboard:** Alt + Arrow Up / Down on a row (or in the row being edited); the new position is announced;
+  - **single tap:** the row being edited has a "⋯" menu (*Item actions*) with Move up / Move down.
+- Sections move with *Move section up / down* in the "⋯" menu of the heading being edited.
 - While dragging, the row lifts (shadow) and follows the pointer, and the other rows slide apart
   to open a gap where it will land. In another section, that section grows and the sections below
   move down. On drop the row glides into place. The page scrolls near the top or bottom edge.
@@ -113,11 +133,15 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   |---|---|
   | Back | `ArrowLeft` |
   | Run | `Play` |
-  | Edit | `SquarePen` |
+  | Edit (checklist, row and heading hints) | `SquarePen` |
+  | Done (leave edit mode) | `Check` (with text) |
+  | Done with this item / section (close the row editor) | `Check` (icon only, primary) |
+  | Undo | `Undo2` |
+  | Checklist details | `Info` |
+  | Release / New draft | `CircleCheck` / `FilePlus` |
   | Print / print page | `Printer` |
   | Export file | `Share` |
   | Delete | `Trash2` |
-  | Reorder (drag handle) | `GripVertical` |
   | Add item / section, new checklist | `Plus` (with text) |
   | Import file | `Upload` (with text) |
   | Upload / change logo | `ImageUp` (with text, in the logo upload area) |
@@ -125,7 +149,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Export Word | `FileText` (with text) |
   | Reset a run | `RotateCcw` |
   | More actions (menu) | `Ellipsis` |
-  | Move up / down (in menus) | `ArrowUp` / `ArrowDown` |
+  | Move up / down | `ArrowUp` / `ArrowDown` |
   | Draft / Released | `LockOpen` / `Lock` |
   | Edit version and date | `Pen` |
   | Warning in dialogs | `TriangleAlert` |
@@ -133,12 +157,12 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Add to Home Screen (iOS only, header) | `SquarePlus` |
   | Abort note (when running) | `OctagonX` |
   | Warning note (when running) | `TriangleAlert` |
-  | Indent under the row above (toggle) | `ListIndentIncrease` |
+  | Indent under the row above / Remove indent (frameless, under the tick box) | `ListIndentIncrease` / `ListIndentDecrease` |
 
 - **Mutually exclusive choices use a dropdown**, not separate toggles. Example: an item is exactly
   one type, chosen in one dropdown grouped as *Check item* (Check, Critical) and *Note, no tick
   box* (Note, Caution, Warning, Abort); the data model enforces this too. Types name a meaning,
-  not a colour (docs/brand.md, "Item types"). Indenting is a separate toggle, since it is layout. A non-default choice
+  not a colour (docs/brand.md, "Item types"). Indenting is a separate button, since it is layout; its icon points the way it will move the row. A non-default choice
   is also shown in colour on the dropdown, so the row's type is visible at a glance.
 - **Independent on/off settings** use icon toggle buttons (`IconButton` with `pressed`): when on,
   the button gets an accent outline and tint and `aria-pressed="true"`. The tooltip names the setting.

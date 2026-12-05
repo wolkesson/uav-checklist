@@ -1,10 +1,37 @@
 <script lang="ts">
-  import { isStep, type Checklist } from '../model'
+  import { tick, untrack } from 'svelte'
+  import { ArrowDown, ArrowLeft, ArrowUp, Check, CircleCheck, FilePlus, Info, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, Share, SquarePen, Trash2, TriangleAlert, Undo2 } from '@lucide/svelte'
+  import { isStep, ITEM_TYPE_GROUPS, itemType, newSection, SECTION_STYLES, setIndent, setItemType, type Checklist, type ChecklistItem, type ChecklistSection, type ItemType, type SectionStyle } from '../model'
+  import { touch } from '../store.svelte'
+  import { plainText } from '../markup'
+  import { download, safeFilename } from '../io'
+  import { isDraft, release, setRevision, startNewDraft } from '../revision'
+  import { moveBlock } from '../reorder'
+  import { addItemAfter, canMoveItem, isEmptyItem, moveItemBy, moveSectionBy, restore, snapshotOf, UndoStack } from '../edit'
   import Markup from './Markup.svelte'
   import IconButton from './IconButton.svelte'
-  import { ArrowLeft, OctagonX, RotateCcw, TriangleAlert } from '@lucide/svelte'
+  import MenuButton, { type MenuItem } from './MenuButton.svelte'
+  import ConfirmDialog from './ConfirmDialog.svelte'
+  import EditRevisionDialog from './EditRevisionDialog.svelte'
+  import ChecklistDetailsDialog from './ChecklistDetailsDialog.svelte'
+  import SortableRow, { type MoveFrom, type MoveTo } from './SortableRow.svelte'
+  import SwatchSelect from './SwatchSelect.svelte'
 
-  let { checklist: c, onDone }: { checklist: Checklist; onDone: () => void } = $props()
+  /**
+   * Run view, and the place where a checklist is edited (docs/ui-guidelines.md, "Editing").
+   * Edit mode keeps the Run layout: tap a row to edit it in place; drag a row (touch: hold) to move it.
+   * Ticks stay while editing but cannot change.
+   */
+  let { checklist: c, editing, onDone, onEditing, onPrint, openDetails = false }: {
+    checklist: Checklist
+    editing: boolean
+    onDone: () => void
+    /** Switches between Run and edit mode (the view and the address follow). */
+    onEditing: (on: boolean) => void
+    onPrint: () => void
+    /** Open the details dialog right away (a new checklist). */
+    openDetails?: boolean
+  } = $props()
 
   // Run state is deliberately not persisted yet: a run starts clean every time.
   let done = $state<Record<string, boolean>>({})
@@ -12,60 +39,425 @@
   const all = $derived(c.sections.flatMap((s) => s.items.filter((i) => isStep(s, i))))
   const count = $derived(all.filter((i) => done[i.id]).length)
   const criticalOpen = $derived(all.filter((i) => i.type === 'critical' && !done[i.id]).length)
+
+  // ---- dialogs -----------------------------------------------------------------------------------
+  let detailsOpen = $state(false)
+  // A new checklist opens with its details (title, aircraft).
+  $effect(() => { if (openDetails) untrack(() => (detailsOpen = true)) })
+  let startDraftOpen = $state(false)
+  let releaseOpen = $state(false)
+  let editRevisionOpen = $state(false)
+  let sectionToDelete = $state<ChecklistSection | null>(null)
+  let itemToDelete = $state<ChecklistItem | null>(null)
+  let deleteItemOpen = $state(false)
+  let deleteSectionOpen = $state(false)
+
+  // Released checklists are locked: Edit first starts a new draft (next version), after asking.
+  function startEditing() {
+    if (isDraft(c)) onEditing(true)
+    else startDraftOpen = true
+  }
+  // Opened in edit mode (list, address) while released: back to Run, and ask.
+  $effect(() => {
+    if (editing && !isDraft(c)) {
+      onEditing(false)
+      startDraftOpen = true
+    }
+  })
+  function newDraft() {
+    startNewDraft(c)
+    touch(c)
+  }
+
+  const menuItems = $derived<MenuItem[]>([
+    { label: 'Checklist details', icon: Info, onselect: () => (detailsOpen = true) },
+    { label: 'Print or export PDF / Word', icon: Printer, onselect: onPrint },
+    { label: 'Export checklist file', icon: Share, onselect: () => download([$state.snapshot(c) as Checklist], safeFilename(c.title)) },
+    isDraft(c)
+      ? { label: `Release v${c.revision}`, icon: CircleCheck, onselect: () => (releaseOpen = true) }
+      : { label: `New draft (v${c.revision + 1})`, icon: FilePlus, onselect: () => (startDraftOpen = true) },
+  ])
+
+  // ---- undo --------------------------------------------------------------------------------------
+  const undo = new UndoStack()
+  let undoSize = $state(0)
+  /** Call before every change, so it can be undone. */
+  function checkpoint() {
+    undo.push(snapshotOf(c))
+    undoSize = undo.size
+  }
+  function undoLast() {
+    const s = undo.pop(snapshotOf(c))
+    undoSize = undo.size
+    if (!s) return
+    active = null
+    restore(c, s)
+    touch(c)
+  }
+
+  // ---- the row or heading being edited ------------------------------------------------------------
+  type Active = { kind: 'item' | 'section'; id: string }
+  let active = $state<Active | null>(null)
+  const findItem = (id: string) => {
+    for (const s of c.sections) { const i = s.items.findIndex((x) => x.id === id); if (i >= 0) return { s, i, item: s.items[i] } }
+    return null
+  }
+
+  /** Makes another row (or nothing) the one being edited. An empty row that is left is removed. */
+  async function activate(next: Active | null, focus: 'text' | 'row' | 'none' = 'text') {
+    const prev = active
+    let focusId = prev?.id
+    if (prev?.kind === 'item' && prev.id !== next?.id) {
+      const f = findItem(prev.id)
+      if (f && isEmptyItem(f.item)) {
+        // Focus then goes to the row above (or below) the removed one.
+        focusId = (f.s.items[f.i - 1] ?? f.s.items[f.i + 1])?.id
+        f.s.items.splice(f.i, 1)
+        touch(c)
+      }
+    }
+    active = next
+    await tick()
+    if (focus === 'text' && next) {
+      const el = document.querySelector<HTMLInputElement | HTMLTextAreaElement>('.active-editor .e-text')
+      el?.focus()
+      el?.setSelectionRange(el.value.length, el.value.length)
+    } else if (focus === 'row' && focusId) {
+      document.querySelector<HTMLElement>(`[data-edit-id="${CSS.escape(focusId)}"]`)?.focus()
+    }
+  }
+
+  $effect(() => { if (!editing) active = null })
+  function finishEditing() {
+    activate(null, 'none')
+    onEditing(false)
+  }
+
+  function addItem(s: ChecklistSection, after = -1) {
+    checkpoint()
+    const item = addItemAfter(s, after)
+    touch(c)
+    activate({ kind: 'item', id: item.id })
+  }
+  function addSection() {
+    checkpoint()
+    const s = newSection()
+    c.sections.push(s)
+    touch(c)
+    activate({ kind: 'section', id: s.id })
+  }
+  function deleteItem(id: string) {
+    const f = findItem(id)
+    if (!f) return
+    checkpoint()
+    f.s.items.splice(f.i, 1)
+    touch(c)
+    active = null
+  }
+  // The delete buttons always ask (docs/ui-guidelines.md); Undo can still bring it back.
+  function askDeleteItem(item: ChecklistItem) { itemToDelete = item; deleteItemOpen = true }
+  function deleteSection(s: ChecklistSection) { sectionToDelete = s; deleteSectionOpen = true }
+  function removeSection(s: ChecklistSection) {
+    checkpoint()
+    c.sections.splice(c.sections.indexOf(s), 1)
+    touch(c)
+    active = null
+  }
+  /** Move up / down of the row or heading being edited (its ⋯ menu, or Alt + Arrow keys). */
+  async function move(kind: 'item' | 'section', id: string, d: -1 | 1, refocus: 'tools' | 'text' = 'tools') {
+    checkpoint()
+    if (kind === 'item' ? moveItemBy(c.sections, id, d) : moveSectionBy(c.sections, id, d)) touch(c)
+    await tick()
+    // The row's DOM moved, which drops focus: put it back where it was. Wide screens show arrow
+    // buttons (the one pressed, or the other one once it is disabled), narrow ones the ⋯ menu.
+    const ed = document.querySelector('.active-editor')
+    if (!ed) return
+    const shown = (el: HTMLElement | null | undefined) => (el && el.offsetParent !== null && !(el as HTMLButtonElement).disabled ? el : null)
+    const arrows = [...ed.querySelectorAll<HTMLElement>('.e-move button')]
+    const target = refocus === 'text' ? ed.querySelector<HTMLElement>('.e-text')
+      : shown(arrows[d < 0 ? 0 : 1]) ?? shown(arrows[d < 0 ? 1 : 0]) ?? ed.querySelector<HTMLElement>('[data-menu-id]')
+    target?.focus()
+  }
+  /** Drag handle: moves items (an item with its indented rows, or one row) within or between sections. */
+  function moveItems(from: MoveFrom, to: MoveTo) {
+    const src = c.sections.find((x) => x.id === from.list)
+    const dst = c.sections.find((x) => x.id === to.list)
+    checkpoint()
+    if (src && dst && moveBlock(src.items, [from.start, from.end], dst.items, to.at)) touch(c)
+  }
+  function setType(item: ChecklistItem, t: ItemType) {
+    checkpoint()
+    setItemType(item, t)
+    touch(c)
+  }
+
+  /** Keys in the row being edited: Enter adds a row below, Escape closes, arrows at the ends change row. */
+  function rowKey(e: KeyboardEvent, s: ChecklistSection, item: ChecklistItem) {
+    const el = e.currentTarget as HTMLInputElement | HTMLTextAreaElement
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault()
+      addItem(s, s.items.indexOf(item))
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      activate(null, 'row')
+    } else if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      e.preventDefault()
+      move('item', item.id, e.key === 'ArrowUp' ? -1 : 1, 'text')
+    } else if (el.classList.contains('e-text') && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      const atStart = el.selectionStart === 0 && el.selectionEnd === 0
+      const atEnd = el.selectionStart === el.value.length
+      const flat = c.sections.flatMap((x) => x.items)
+      const i = flat.indexOf(item)
+      const to = e.key === 'ArrowUp' ? (atStart ? flat[i - 1] : undefined) : (atEnd ? flat[i + 1] : undefined)
+      if (to) { e.preventDefault(); activate({ kind: 'item', id: to.id }) }
+    }
+  }
+  /** Escape anywhere in the row or heading being edited (e.g. on its buttons) closes it. */
+  function editorKey(e: KeyboardEvent) {
+    if (e.key === 'Escape' && !e.defaultPrevented) { e.preventDefault(); activate(null, 'row') }
+  }
+  function headKey(e: KeyboardEvent) {
+    if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); activate(null, 'row') }
+  }
+
+  /** The item text box grows with its text; line breaks are not part of an item. */
+  function autosize(el: HTMLTextAreaElement) {
+    const fit = () => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px` }
+    fit()
+    el.addEventListener('input', fit)
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    return { destroy() { el.removeEventListener('input', fit); ro.disconnect() } }
+  }
+  function textInput(item: ChecklistItem) {
+    if (item.text.includes('\n')) item.text = item.text.replace(/\s*\n\s*/g, ' ')
+    touch(c)
+  }
+
+  // Box style options with the colour of the printed box.
+  const STYLE_COLOR: Record<SectionStyle, string | undefined> = {
+    normal: undefined, info: 'var(--box-info)', green: 'var(--box-green)', emergency: 'var(--box-emergency)', notes: undefined,
+  }
+  const styleOptions = SECTION_STYLES.map((st) => ({ ...st, color: STYLE_COLOR[st.value], dashed: st.value === 'notes' }))
 </script>
 
-<div class="toolbar">
-  <IconButton icon={ArrowLeft} label="Back to checklists" onclick={onDone} />
-  <IconButton icon={RotateCcw} label="Reset: untick all items" onclick={() => (done = {})} />
-  <span class="progress">{count} / {all.length}{criticalOpen ? ` · ${criticalOpen} critical open` : ''}</span>
-</div>
+{#snippet mark(s: ChecklistSection, item: ChecklistItem, real: boolean)}
+  <span class="mark">
+    {#if isStep(s, item)}
+      {#if real}<input type="checkbox" bind:checked={done[item.id]} />{:else}<span class="tickbox" class:on={done[item.id]}></span>{/if}
+    {:else if item.type === 'abort'}<OctagonX size={18} aria-hidden="true" />
+    {:else if item.type === 'warning'}<TriangleAlert size={18} aria-hidden="true" />{/if}
+  </span>
+{/snippet}
 
-<h1><Markup text={c.title} /></h1>
-<p class="muted">{c.aircraft ? `${c.aircraft} · ` : ''}v{c.revision}{#if c.status !== 'released'} · <span class="draft-tag">DRAFT</span>{/if}</p>
+{#snippet content(item: ChecklistItem)}
+  <span class="text">{#if item.type === 'caution' || item.type === 'warning' || item.type === 'abort'}<span class="visually-hidden">{item.type}: </span>{/if}{#if editing && !item.text.trim()}<span class="placeholder">Empty item</span>{:else}<Markup text={item.text} />{/if}{#if item.type === 'critical'}<span class="visually-hidden"> (critical)</span>{/if}</span>
+  {#if item.expected?.trim()}
+    <span class="dots"></span>
+    <span class="expected"><Markup text={item.expected} /></span>
+  {/if}
+{/snippet}
 
-{#each c.sections as s (s.id)}
-  <h2 class="sec-{s.style ?? 'normal'}"><Markup text={s.title} /></h2>
-  <ul class="run sec-{s.style ?? 'normal'}" class:notes={s.style === 'notes'}>
-    {#each s.items as item (item.id)}
-      <li class:done={done[item.id]} class:critical={item.type === 'critical'} class:bullet={item.indent === 1}
-        class:abort={item.type === 'abort'} class:caution={item.type === 'caution'} class:warning={item.type === 'warning'}>
-        {#snippet content()}
-          <span class="text">{#if item.type === 'caution' || item.type === 'warning' || item.type === 'abort'}<span class="visually-hidden">{item.type}: </span>{/if}<Markup text={item.text} />{#if item.type === 'critical'}<span class="visually-hidden"> (critical)</span>{/if}</span>
-          {#if item.expected?.trim()}
-            <span class="dots"></span>
-            <span class="expected"><Markup text={item.expected} /></span>
+{#if editing}
+  <div class="toolbar editbar" role="toolbar" aria-label="Editing">
+    <span class="edit-state"><SquarePen size={18} aria-hidden="true" /><span>Editing v{c.revision}</span></span>
+    <IconButton icon={Undo2} label="Undo" disabled={!undoSize} onclick={undoLast} />
+    <MenuButton label="Checklist actions" items={menuItems} />
+    <button type="button" class="done-btn" onclick={finishEditing}><Check size={18} aria-hidden="true" />Done</button>
+  </div>
+{:else}
+  <div class="toolbar">
+    <IconButton icon={ArrowLeft} label="Back to checklists" onclick={onDone} />
+    <IconButton icon={RotateCcw} label="Reset: untick all items" onclick={() => (done = {})} />
+    <button type="button" class="edit-btn" onclick={startEditing}><SquarePen size={18} aria-hidden="true" />Edit</button>
+    <MenuButton label="Checklist actions" items={menuItems} />
+    <span class="progress">{count} / {all.length}{criticalOpen ? ` · ${criticalOpen} critical open` : ''}</span>
+  </div>
+{/if}
+
+{#if editing}
+  <button type="button" class="details-btn" onclick={() => (detailsOpen = true)} aria-label="Checklist details">
+    <h1><Markup text={c.title} /><SquarePen size={16} aria-hidden="true" /></h1>
+    <p class="muted">{c.aircraft ? `${c.aircraft} · ` : ''}v{c.revision} · <span class="draft-tag">DRAFT</span></p>
+  </button>
+{:else}
+  <h1><Markup text={c.title} /></h1>
+  <p class="muted">{c.aircraft ? `${c.aircraft} · ` : ''}v{c.revision}{#if c.status !== 'released'} · <span class="draft-tag">DRAFT</span>{/if}</p>
+{/if}
+
+<div class="sections" class:editing>
+{#each c.sections as s, si (s.id)}
+  <section class="sec" data-flip-key={s.id} aria-label={editing ? `Section ${plainText(s.title)}` : undefined}>
+    {#if editing && active?.kind === 'section' && active.id === s.id}
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape from any control inside closes the editor) -->
+      <div class="sec-edit active-editor sec-{s.style ?? 'normal'}" role="group" aria-label="Edit section" onfocusin={checkpoint} onkeydown={editorKey}>
+        <input class="e-text sec-title" bind:value={s.title} aria-label="Section title" oninput={() => touch(c)} onkeydown={headKey} />
+        <div class="e-bar">
+          <SwatchSelect label="Box style" value={s.style ?? 'normal'} options={styleOptions}
+            onchange={(v) => { checkpoint(); s.style = v; touch(c) }} />
+        </div>
+        <div class="sec-tools">
+          <MenuButton label="Section actions" id="section-tools" items={[
+            { label: 'Move section up', icon: ArrowUp, disabled: si === 0, onselect: () => move('section', s.id, -1) },
+            { label: 'Move section down', icon: ArrowDown, disabled: si === c.sections.length - 1, onselect: () => move('section', s.id, 1) },
+          ]} />
+          <IconButton icon={Trash2} label="Delete section" variant="danger" onclick={() => deleteSection(s)} />
+          <IconButton icon={Check} label="Done with this section" variant="primary" tipAlign="end" onclick={() => activate(null, 'row')} />
+        </div>
+      </div>
+    {:else if editing}
+      <h2 class="sec-{s.style ?? 'normal'}">
+        <button type="button" class="head-btn" data-edit-id={s.id} onclick={() => activate({ kind: 'section', id: s.id })}>
+          <Markup text={s.title} /><SquarePen size={14} aria-hidden="true" /><span class="visually-hidden"> (edit section)</span>
+        </button>
+      </h2>
+    {:else}
+      <h2 class="sec-{s.style ?? 'normal'}"><Markup text={s.title} /></h2>
+    {/if}
+
+    <ul class="run sec-{s.style ?? 'normal'}" class:notes={s.style === 'notes'}
+      data-sortable-list={editing || undefined} data-group="items" data-list-id={s.id} data-list-label={`section ${plainText(s.title)}`}>
+      {#each s.items as item, ii (item.id)}
+        <li class:done={done[item.id]} class:critical={item.type === 'critical'} class:bullet={item.indent === 1}
+          class:abort={item.type === 'abort'} class:caution={item.type === 'caution'} class:warning={item.type === 'warning'}
+          data-sortable-item={editing || undefined} data-bullet={item.indent === 1 || undefined} data-flip-key={item.id}>
+          {#if editing && active?.kind === 'item' && active.id === item.id}
+            <!-- The row being edited: text and value become fields where they are; tools below. -->
+            <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape from any control inside closes the editor) -->
+            <div class="row active-editor" class:info-row={!isStep(s, item)} role="group" aria-label="Edit item" onfocusin={checkpoint} onkeydown={editorKey}>
+              {@render mark(s, item, false)}
+              <textarea class="e-text" rows="1" use:autosize bind:value={item.text} placeholder="New item" aria-label="Item text"
+                oninput={() => textInput(item)} onkeydown={(e) => rowKey(e, s, item)}></textarea>
+              <span class="dots"></span>
+              <!-- Sized to the value, as in Run, so the text wraps where it does when running. -->
+              <input class="e-expected" bind:value={item.expected} placeholder="Expected" aria-label="Expected value"
+                style:width="{Math.max(item.expected?.length ?? 0, 8) * 1.04 + 0.5}ch"
+                oninput={() => touch(c)} onkeydown={(e) => rowKey(e, s, item)} />
+              <div class="e-bar">
+                <!-- Under the tick box: indenting moves the box. -->
+                <span class="e-indent">
+                  <!-- Points the way it will move the row: in when at the left edge, out when indented. -->
+                  <IconButton icon={item.indent === 1 ? ListIndentDecrease : ListIndentIncrease} variant="plain"
+                    label={item.indent === 1 ? 'Remove indent' : 'Indent under the row above'}
+                    onclick={() => { checkpoint(); setIndent(item, item.indent !== 1); touch(c) }} />
+                </span>
+                <select class="e-type" aria-label="Item type" value={itemType(item)} onchange={(e) => setType(item, e.currentTarget.value as ItemType)}>
+                  {#each ITEM_TYPE_GROUPS as g (g.label)}
+                    <optgroup label={g.label}>{#each g.types as t (t.value)}<option value={t.value}>{t.label}</option>{/each}</optgroup>
+                  {/each}
+                </select>
+                <!-- Moving without dragging (WCAG 2.5.7); dragging the row is the usual way.
+                     Arrow buttons where there is room, a ⋯ menu on phones. -->
+                <span class="e-move">
+                  <IconButton icon={ArrowUp} label="Move up" disabled={!canMoveItem(c.sections, item.id, -1)} onclick={() => move('item', item.id, -1)} />
+                  <IconButton icon={ArrowDown} label="Move down" disabled={!canMoveItem(c.sections, item.id, 1)} onclick={() => move('item', item.id, 1)} />
+                </span>
+                <span class="e-move-menu">
+                  <MenuButton label="Item actions" id="item-tools" items={[
+                    { label: 'Move up', icon: ArrowUp, disabled: !canMoveItem(c.sections, item.id, -1), onselect: () => move('item', item.id, -1) },
+                    { label: 'Move down', icon: ArrowDown, disabled: !canMoveItem(c.sections, item.id, 1), onselect: () => move('item', item.id, 1) },
+                  ]} />
+                </span>
+                <span class="sp"></span>
+                <IconButton icon={Trash2} label="Delete item" variant="danger" onclick={() => askDeleteItem(item)} />
+                <IconButton icon={Check} label="Done with this item" variant="primary" tipAlign="end" onclick={() => activate(null, 'row')} />
+              </div>
+            </div>
+          {:else if editing}
+            <div class="row" class:info-row={!isStep(s, item)}>
+              <!-- The row is its own handle: tap to edit, drag (touch: hold, then drag) to move. -->
+              <SortableRow id={item.id} group="items" groupBullets={item.indent !== 1}
+                label={item.indent !== 1 && s.items[ii + 1]?.indent === 1 ? 'item with its indented rows' : 'item'}
+                onmove={moveItems} ontap={() => activate({ kind: 'item', id: item.id })}>
+                {@render mark(s, item, false)}
+                {@render content(item)}
+              </SortableRow>
+            </div>
+          {:else if isStep(s, item)}
+            <label class="row">
+              {@render mark(s, item, true)}
+              {@render content(item)}
+            </label>
+          {:else}
+            <div class="row info-row">
+              {@render mark(s, item, false)}
+              {@render content(item)}
+            </div>
           {/if}
-        {/snippet}
-        <!-- Every row has the same marker slot (tick box, icon or empty), so all text starts at the same x. -->
-        {#if isStep(s, item)}
-          <label class="row">
-            <span class="mark"><input type="checkbox" bind:checked={done[item.id]} /></span>
-            {@render content()}
-          </label>
-        {:else}
-          <div class="row info-row">
-            <span class="mark">
-              {#if item.type === 'abort'}<OctagonX size={18} aria-hidden="true" />{/if}
-              {#if item.type === 'warning'}<TriangleAlert size={18} aria-hidden="true" />{/if}
-            </span>
-            {@render content()}
-          </div>
-        {/if}
-      </li>
-    {/each}
-  </ul>
+        </li>
+      {/each}
+    </ul>
+    {#if editing}<button type="button" class="add-btn" onclick={() => addItem(s)}><Plus size={18} aria-hidden="true" />Add item</button>{/if}
+  </section>
 {/each}
+</div>
+{#if editing}<button type="button" class="add-btn" onclick={addSection}><Plus size={18} aria-hidden="true" />Add section</button>{/if}
 
-{#if all.length && count === all.length}<p class="complete" role="status">Checklist complete.</p>{/if}
+{#if !editing && all.length && count === all.length}<p class="complete" role="status">Checklist complete.</p>{/if}
+
+<ChecklistDetailsDialog bind:open={detailsOpen} checklist={c} onbeforeedit={checkpoint}
+  onEditRevision={() => (editRevisionOpen = true)} onRelease={() => (releaseOpen = true)} onNewDraft={() => (startDraftOpen = true)} />
+
+<ConfirmDialog
+  bind:open={startDraftOpen}
+  tone="primary"
+  title={`Edit v${c.revision}?`}
+  message={`v${c.revision} is released and locked. Editing starts draft v${c.revision + 1}; it prints as DRAFT until you release it. Your ticks stay.`}
+  confirmLabel={`Start draft v${c.revision + 1}`}
+  onconfirm={() => { newDraft(); detailsOpen = false; onEditing(true) }}
+/>
+
+<ConfirmDialog
+  bind:open={releaseOpen}
+  tone="primary"
+  title={`Release v${c.revision}?`}
+  message={`A released checklist can't be edited. To change it later, Edit starts a new draft (v${c.revision + 1}).`}
+  confirmLabel={`Release v${c.revision}`}
+  onconfirm={() => { release(c); touch(c); if (editing) finishEditing() }}
+/>
+
+<EditRevisionDialog bind:open={editRevisionOpen} revision={c.revision} date={c.revisionDate ?? ''}
+  onsave={(r, d) => { checkpoint(); setRevision(c, r, d); touch(c) }} />
+
+<ConfirmDialog
+  bind:open={deleteItemOpen}
+  title="Delete item?"
+  message={itemToDelete?.text.trim()
+    ? `“${plainText(itemToDelete.text)}” is removed from the checklist. Undo brings it back.`
+    : 'This empty item is removed from the checklist.'}
+  confirmLabel="Delete item"
+  onconfirm={() => { if (itemToDelete) deleteItem(itemToDelete.id); itemToDelete = null }}
+/>
+
+<ConfirmDialog
+  bind:open={deleteSectionOpen}
+  title={`Delete section “${plainText(sectionToDelete?.title ?? '')}”?`}
+  message={sectionToDelete?.items.length
+    ? `This section and its ${sectionToDelete.items.length} items are removed from the checklist. Undo brings them back.`
+    : 'This empty section is removed from the checklist.'}
+  confirmLabel="Delete section"
+  onconfirm={() => { if (sectionToDelete) removeSection(sectionToDelete); sectionToDelete = null }}
+/>
 
 <style>
   .draft-tag { color: var(--draft-fg); font-weight: 700; }
+  .edit-btn, .done-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; font-weight: 600; }
+  /* Edit mode: an amber bar replaces the toolbar, so the mode is always visible. */
+  .editbar { background: var(--draft-bg); border: 1px solid var(--draft-border); border-radius: 8px; padding: 4px 4px 4px 12px; flex-wrap: nowrap; }
+  .edit-state { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 8px; color: var(--draft-fg); font-weight: 700; white-space: nowrap; overflow: hidden; }
+  .edit-state span { overflow: hidden; text-overflow: ellipsis; }
+  .done-btn { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+  .details-btn { display: block; width: 100%; text-align: left; background: none; border: none; padding: 0; border-radius: 6px; min-height: 0; }
+  .details-btn h1 { display: flex; align-items: center; gap: 8px; }
+  .details-btn h1 :global(svg) { color: var(--muted); flex: none; }
+  .details-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
   /* Row layout, the same for every row: [10 px][24 px marker slot][10 px gap][text]. The coloured
      bar of a caution/warning row is drawn inside the 10 px edge, so it never moves the text. */
-  .run li .row { display: flex; align-items: center; gap: 10px; padding: 10px 4px 10px 10px; min-height: 44px; border-bottom: 1px solid var(--border); }
+  .run li .row { display: flex; align-items: center; gap: 10px; padding: 10px 4px 10px 10px; min-height: 44px; border-bottom: 1px solid var(--border); margin: 0; flex-wrap: nowrap; }
   .mark { flex: none; width: 24px; display: grid; place-items: center; }
   .text { min-width: 0; }
-  /* Size to the value and sit at the right edge (overrides the editor's fixed 140px .row .expected). */
+  /* Size to the value and sit at the right edge (overrides the editor-era .row .expected in app.css). */
   .run li .row .expected { flex: 0 1 auto; max-width: 50%; text-align: right; }
   /* Indented: the content moves one marker slot to the right; background and bar stay at the edge. */
   .run li.bullet .row { padding-left: 44px; }
@@ -83,11 +475,72 @@
   .caution .expected { color: var(--caution); }
   /* Warning: red tint and bar plus a triangle icon, bold red text. */
   .warning .info-row { background: var(--warning-tint); box-shadow: inset 6px 0 0 var(--warning-bar); }
-  .warning .mark, .warning .text, .warning .expected { color: var(--warning); font-weight: 700; }
+  .warning .mark, .warning .text, .warning .expected, .warning .e-text, .warning .e-expected { color: var(--warning); font-weight: 700; }
   /* Abort: stop icon and bold red text, no tint, so it never looks like a red (emergency) section. */
   .abort .mark { color: var(--abort); }
-  .abort .expected, .abort .text { color: var(--abort); font-weight: 700; }
+  .abort .expected, .abort .text, .abort .e-text, .abort .e-expected { color: var(--abort); font-weight: 700; }
   /* Critical: red bold text and a red tick box (same as in print). */
-  .critical .text, .critical .expected { color: var(--critical); font-weight: 700; }
-  .critical input[type=checkbox] { --tick: var(--critical); border-color: var(--critical); }
+  .critical .text, .critical .expected, .critical .e-text, .critical .e-expected { color: var(--critical); font-weight: 700; }
+  .critical input[type=checkbox], .critical .tickbox { --tick: var(--critical); border-color: var(--critical); }
+
+  /* ---- edit mode ---------------------------------------------------------------------------- */
+  /* Tick boxes while editing: same look as in Run, but not tickable. */
+  .tickbox { --tick: var(--done); display: block; box-sizing: border-box; width: 20px; height: 20px; margin: 0 2px; border: 2px solid var(--muted); border-radius: 4px; background: var(--bg); opacity: .5; }
+  .tickbox.on {
+    border-color: var(--tick);
+    background: var(--tick) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 14px no-repeat;
+  }
+  :global(:root[data-theme="dark"]) .tickbox.on {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23161513' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+  }
+  .editing li.done .text { text-decoration: none; }
+  .editing ul.run { min-height: 12px; } /* an empty section still takes dropped rows */
+  .head-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .placeholder { color: var(--muted); font-style: italic; font-weight: 400; }
+  .head-btn {
+    display: inline-flex; align-items: center; gap: 6px; padding: 0; border: none; background: none; min-height: 32px;
+    font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; text-align: left;
+  }
+  .head-btn :global(svg) { color: var(--muted); flex: none; }
+  .add-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin: 6px 0 0; border: none; background: none; color: var(--accent-ink); font-weight: 600; padding: 6px 10px; }
+  .add-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .sections.editing + .add-btn { margin-top: 16px; }
+
+  /* The row or heading being edited: yellow frame; fields where the text was; tools below. */
+  .active-editor { background: var(--pressed-bg) !important; box-shadow: inset 0 0 0 3px var(--accent) !important; }
+  .caution .active-editor { box-shadow: inset 0 0 0 3px var(--accent), inset 9px 0 0 var(--caution-bar) !important; }
+  .warning .active-editor { box-shadow: inset 0 0 0 3px var(--accent), inset 9px 0 0 var(--warning-bar) !important; }
+  .run li .row.active-editor { flex-wrap: wrap; align-items: flex-start; padding-right: 12px; }
+  .active-editor .mark { min-height: 26px; }
+  /* A faint box around each field. The negative margin cancels border and padding, so the text sits
+     where it does in Run and wraps the same. */
+  .e-text, .e-expected {
+    min-width: 0; border: 1px solid var(--border); border-radius: 4px; margin: -4px -6px;
+    background: var(--bg); padding: 3px 5px; font: inherit; color: inherit; min-height: 0;
+  }
+  .e-text:focus-visible, .e-expected:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; border-color: transparent; }
+  /* One line, as in Run: [mark][text][dots, their 12 px minimum][value sized to itself, at most half]. */
+  textarea.e-text { flex: 1 1 0; resize: none; overflow: hidden; line-height: 1.35; display: block; }
+  .active-editor .dots { flex: 0 0 12px; align-self: flex-start; height: 1.35em; }
+  /* As typed (Run and print show it in capitals); top-aligned with the text box, same line height. */
+  .e-expected { flex: none; max-width: 50%; text-align: right; line-height: 1.35; font-family: var(--font-mono); font-weight: 700; letter-spacing: .02em; }
+  .e-expected::placeholder { font-family: var(--font-sans); font-weight: 400; text-transform: none; letter-spacing: normal; }
+  .e-bar { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+  /* The 32 px frameless button centred under the 24 px marker slot. */
+  .e-indent { flex: none; margin-left: -4px; }
+  .e-bar .sp { flex: 1; }
+  .e-move, .e-move-menu { display: flex; gap: 6px; }
+  .e-move { display: none; }
+  @media (min-width: 640px) { .e-move { display: flex; } .e-move-menu { display: none; } }
+  .e-type { min-height: 40px; font: inherit; font-weight: 400; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px; }
+  .sec-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px; margin: 20px 0 0; border-radius: 4px 4px 0 0; }
+  .sec-tools { display: flex; gap: 6px; flex: none; }
+  .sec-edit .sec-title { flex: 1 1 100%; margin: 0; order: 0; font-size: 1.1rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+  /* Title on its own line; box style and the tools share the line below (the style name may shorten). */
+  .sec-edit .e-bar { order: 1; flex: 1 1 0; min-width: 0; padding-left: 0; margin-top: 0; }
+  .sec-edit .sec-tools { order: 2; }
+  .sec-edit .e-bar :global(.swatch-select) { min-width: 0; max-width: 100%; }
+  .sec-edit .e-bar :global(.trigger) { max-width: 100%; }
+  .sec-edit .e-bar :global(.trigger .name) { overflow: hidden; text-overflow: ellipsis; }
+  @media print { .editbar, .add-btn { display: none; } }
 </style>
