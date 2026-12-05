@@ -98,135 +98,103 @@ try {
   await dialog.getByRole('button', { name: 'Delete checklist' }).click()
   if ((await page.locator('.card').count()) !== before - 1) fail('confirming delete did not remove the checklist')
 
+  // New checklist: opens in edit mode with its details (title, logo, revision) in a dialog.
   await page.getByRole('button', { name: 'New checklist' }).click()
-  await page.getByLabel('Title', { exact: true }).fill('Smoke test')
-  if (!(await page.getByRole('button', { name: 'Logo Click to upload' }).count())) fail('logo upload area missing')
-  await page.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG })
-  await page.locator('.logo-pick img').waitFor({ timeout: 5000 }).catch(() => fail('logo upload did not show the logo'))
-  if (!(await page.getByRole('button', { name: 'Logo Click to change' }).count())) fail('logo area does not offer to change the logo')
+  const details = page.getByRole('dialog', { name: 'Checklist details' })
+  await details.waitFor({ timeout: 3000 }).catch(() => fail('a new checklist should open its details'))
+  await details.getByLabel('Title', { exact: true }).fill('Smoke test')
+  const logoBtn = (action) => details.getByRole('button', { name: `Logo (printed header) ${action}` })
+  if (!(await logoBtn('Click to upload').count())) fail('logo upload area missing')
+  await details.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG })
+  await details.locator('.logo-pick img').waitFor({ timeout: 5000 }).catch(() => fail('logo upload did not show the logo'))
+  if (!(await logoBtn('Click to change').count())) fail('logo area does not offer to change the logo')
   // Remove logo sits inside the preview area and appears on hover.
-  const remove = page.locator('.logo-drop').getByRole('button', { name: 'Remove logo' })
+  const remove = details.locator('.logo-drop').getByRole('button', { name: 'Remove logo' })
   if (!(await remove.count())) fail('Remove logo is not inside the logo area')
-  await page.locator('.logo-drop').hover()
+  await details.locator('.logo-drop').hover()
   await remove.click({ timeout: 3000 }).catch(() => fail('Remove logo not clickable on hover'))
-  await page.getByRole('button', { name: 'Logo Click to upload' }).waitFor({ timeout: 3000 }).catch(() => fail('removing the logo did not empty the area'))
+  await logoBtn('Click to upload').waitFor({ timeout: 3000 }).catch(() => fail('removing the logo did not empty the area'))
   // Re-upload as SVG: kept as SVG (not turned into PNG), cleaned, and given a size from its viewBox.
   // Print preview, PDF and Word below then all use the SVG logo.
-  await page.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: SVG })
-  await page.locator('.logo-pick img').waitFor({ timeout: 5000 }).catch(() => fail('uploading an SVG logo failed'))
+  await details.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: SVG })
+  await details.locator('.logo-pick img').waitFor({ timeout: 5000 }).catch(() => fail('uploading an SVG logo failed'))
   await page.waitForFunction(() => document.querySelector('.logo-pick img')?.getAttribute('src')?.startsWith('data:image/svg+xml'), null, { timeout: 5000 })
     .catch(() => fail('SVG logo was not kept as SVG'))
-  const svgText = await page.locator('.logo-pick img').evaluate((img) => atob(img.getAttribute('src').split(',')[1]))
+  const svgText = await details.locator('.logo-pick img').evaluate((img) => atob(img.getAttribute('src').split(',')[1]))
   if (/<script|onload/i.test(svgText)) fail('SVG logo still contains a script or event handler')
   if (!/width="\d+"/.test(svgText) || !/height="240"/.test(svgText)) fail(`SVG logo did not get a size from its viewBox: ${svgText.slice(0, 120)}`)
+  // Revision: a new checklist is a draft; version/date can be corrected (the date is then pinned).
+  const revLine = details.getByRole('group', { name: 'Revision' })
+  if (!(await revLine.textContent()).includes('Draft')) fail('a new checklist should be a draft')
+  await revLine.getByRole('button', { name: 'Edit version and date' }).click()
+  const revDialog = page.getByRole('dialog', { name: 'Edit version and date' })
+  await revDialog.getByRole('spinbutton', { name: 'Version' }).fill('12')
+  await revDialog.getByLabel('Date', { exact: true }).fill('2026-11-20')
+  await revDialog.getByRole('button', { name: 'Save' }).click()
+  await details.getByLabel('Title', { exact: true }).fill('Smoke test edited')
+  if (!(await revLine.textContent()).includes('v12 · 2026-11-20')) fail(`edited version/date not kept: ${await revLine.textContent()}`)
+  await details.getByRole('button', { name: 'Close' }).click()
 
-  // Editor: an item is exactly one type, chosen in a dropdown.
-  const firstType = page.getByLabel('Item type').first()
-  if ((await firstType.inputValue()) !== 'check') fail('new item should be a Check item')
-  await firstType.selectOption('critical')
-  if ((await firstType.inputValue()) !== 'critical') fail('item type did not change to Critical')
+  // Edit mode keeps the Run layout: an amber bar with Undo, the ⋯ menu and Done; tap a row to edit it.
+  for (const name of ['Undo', 'Checklist actions', 'Done', 'Add item', 'Add section']) {
+    if (!(await page.getByRole('button', { name, exact: true }).count())) fail(`edit mode button "${name}" missing`)
+  }
+  if (!(await page.locator('.editbar').textContent()).includes('Editing v12')) fail('edit bar should say Editing v12')
+  const rowBtn = (n, sec = 0) => page.locator('.sec').nth(sec).locator('.row-grab').nth(n)
+  const itemText = page.getByLabel('Item text')
+  const itemType = page.getByLabel('Item type')
+  await rowBtn(0).click()
+  if (!(await itemText.evaluate((e) => e === document.activeElement))) fail('tapping a row should put the cursor in its text')
+  if ((await itemType.inputValue()) !== 'check') fail('new item should be a Check item')
+  await itemType.selectOption('critical')
+  await itemText.fill('Critical step')
   {
-    // Critical: red bold text and a red tick box in Run mode, red bold in print.
-    await page.locator('.item .text').first().fill('Critical step')
-    await page.getByRole('button', { name: 'Run checklist', exact: true }).click()
+    // Critical: red bold text and a red tick box in Run mode, red bold in print. Ticks stay through edit mode.
+    await page.getByRole('button', { name: 'Done', exact: true }).click()
     const li = page.locator('.run li.critical').first()
     const look = await li.evaluate((e) => {
       const t = getComputedStyle(e.querySelector('.text')); const b = getComputedStyle(e.querySelector('input'))
       return { color: t.color, weight: t.fontWeight, box: b.borderTopColor, icon: !!e.querySelector('svg') }
     })
     if (look.color !== look.box || Number(look.weight) < 700 || look.icon) fail(`critical item in Run mode should be bold red with a red tick box and no icon: ${JSON.stringify(look)}`)
-    await page.getByRole('button', { name: 'Back to checklists' }).click()
-    await page.locator('.card').first().getByRole('button', { name: 'Edit checklist' }).click()
-    await page.getByRole('button', { name: 'Print or export PDF / Word' }).click()
+    await li.locator('input').check()
+    await page.getByRole('button', { name: 'Edit', exact: true }).click()
+    if ((await page.locator('.run .tickbox.on').count()) !== 1) fail('the tick should show (not tickable) in edit mode')
+    await page.getByRole('button', { name: 'Done', exact: true }).click()
+    if (!(await li.locator('input').isChecked())) fail('the tick was lost after editing')
+    await page.getByRole('button', { name: 'Checklist actions' }).click()
+    await page.getByRole('menuitem', { name: 'Print or export PDF / Word' }).click()
     const row = page.locator('.sheet .cl-row.critical').first()
     await row.waitFor({ timeout: 5000 }).catch(() => fail('critical row missing in print'))
     const p = await row.evaluate((e) => ({ color: getComputedStyle(e).color, weight: getComputedStyle(e).fontWeight }))
     if (p.color !== 'rgb(192, 0, 0)' || Number(p.weight) < 700) fail(`critical item in print should be bold red: ${JSON.stringify(p)}`)
     await page.goBack() // back to the list (as tested at the end)
     await page.locator('.card').first().getByRole('button', { name: 'Edit checklist' }).click()
-    await page.locator('.item .text').first().fill('')
-  }
-  await firstType.selectOption('check')
-  for (const name of ['Back to checklists', 'Run checklist', 'Add item', 'Add section', 'Delete item', 'Section actions']) {
-    if (!(await page.getByRole('button', { name, exact: true }).count())) fail(`editor button "${name}" missing`)
   }
 
-  // Reordering items: drag, keyboard and the tap menu (no arrows any more).
-  const texts = page.locator('.item .text')
-  await texts.first().fill('A')
-  await page.getByRole('button', { name: 'Add item' }).click()
-  await texts.nth(1).fill('B')
-  await page.getByRole('button', { name: 'Add item' }).click()
-  await texts.nth(2).fill('C')
-  const order = async () => (await texts.evaluateAll((els) => els.map((e) => e.value))).join('')
-  if (await page.getByRole('button', { name: /^Move item (up|down)$/ }).count()) fail('item arrow buttons should be gone')
-  const handles = page.locator('.item .handle button')
-
-  await handles.nth(0).focus()
-  await page.keyboard.press('ArrowDown')
-  if ((await order()) !== 'BAC') fail(`keyboard reorder: expected BAC, got ${await order()}`)
-
-  const from = await handles.nth(2).boundingBox() // drag C to the top
-  const to = await handles.nth(0).boundingBox()
-  await page.mouse.move(from.x + 20, from.y + 20)
-  await page.mouse.down()
-  for (let i = 1; i <= 10; i++) await page.mouse.move(from.x + 20, from.y + 20 + ((to.y - 15 - from.y) * i) / 10)
-  await page.mouse.up()
-  if ((await order()) !== 'CBA') fail(`drag reorder: expected CBA, got ${await order()}`)
-
-  await handles.nth(0).click() // tap without dragging opens the move menu
-  await page.getByRole('button', { name: 'Move down', exact: true }).click()
-  if ((await order()) !== 'BCA') fail(`menu reorder: expected BCA, got ${await order()}`)
-
-  // Indented rows move with the row above: indent C under B (indent toggle), then move B down past A.
-  const indentBtn = (n) => page.locator('.item').nth(n).getByRole('button', { name: 'Indent under the row above' })
-  await indentBtn(1).click()
-  if ((await indentBtn(1).getAttribute('aria-pressed')) !== 'true') fail('indent toggle not pressed after indenting')
-  await handles.nth(0).focus()
-  await page.keyboard.press('ArrowDown')
-  if ((await order()) !== 'ABC') fail(`group move: expected ABC (B kept its indented C), got ${await order()}`)
-  if ((await indentBtn(2).getAttribute('aria-pressed')) !== 'true') fail('C is no longer indented after the group move')
-  // Dragging A to the bottom lands after the whole B group, never between B and its indented row.
-  const a = await handles.nth(0).boundingBox()
-  const last = await handles.nth(2).boundingBox()
-  await page.mouse.move(a.x + 20, a.y + 20)
-  await page.mouse.down()
-  for (let i = 1; i <= 10; i++) await page.mouse.move(a.x + 20, a.y + 20 + ((last.y + 40 - a.y) * i) / 10)
-  await page.mouse.up()
-  if ((await order()) !== 'BCA') fail(`drag past a group: expected BCA, got ${await order()}`)
-
-  // Moving items between sections: keyboard at the edge of a section, and dragging.
-  await page.getByRole('button', { name: 'Add section' }).click()
-  const sec = (n) => page.locator('.section').nth(n)
-
-  // Box style dropdown (keyboard): choose Red · emergency; the section gets its colour class.
-  const styleBtn = sec(1).getByRole('button', { name: /^Box style:/ })
-  await styleBtn.focus()
-  await page.keyboard.press('ArrowDown') // opens the list on the current option
-  await page.keyboard.press('End') // Notes
-  await page.keyboard.press('ArrowUp') // Red · emergency
+  // Typing rows: Enter adds a row below; an empty row is removed when it is left; Escape closes.
+  await rowBtn(0).click()
+  await itemType.selectOption('check')
+  await itemText.fill('A')
   await page.keyboard.press('Enter')
-  if ((await styleBtn.getAttribute('aria-label')) !== 'Box style: Red · emergency') fail(`box style dropdown: got ${await styleBtn.getAttribute('aria-label')}`)
-  if (!(await sec(1).evaluate((e) => e.classList.contains('style-emergency')))) fail('section did not take the emergency colour')
-  // Box style dropdown (mouse): back to Normal.
-  await styleBtn.click()
-  await page.getByRole('listbox', { name: 'Box style' }).getByRole('option', { name: 'Normal' }).click()
-  if ((await styleBtn.getAttribute('aria-label')) !== 'Box style: Normal') fail('box style dropdown did not change back to Normal')
+  await itemText.fill('B')
+  await page.keyboard.press('Enter')
+  await itemText.fill('C')
+  await page.keyboard.press('Enter')
+  await page.keyboard.press('Escape')
+  const rowsOf = (n) => page.locator('.sec').nth(n).locator('li[data-sortable-item]')
+  const textsOf = async (n) => (await rowsOf(n).evaluateAll((els) => els.map((e) =>
+    e.querySelector('textarea')?.value ?? (e.querySelector('.placeholder') ? '_' : e.querySelector('.text').textContent.trim())))).join('')
+  const order = () => textsOf(0)
+  if ((await order()) !== 'ABC') fail(`Enter should add rows: expected ABC, got ${await order()}`)
+  if (!(await rowBtn(2).evaluate((e) => e === document.activeElement))) fail('Escape should return focus to the row')
 
-  // Section menu: no drag handle or delete button on sections; Move up/down via the menu.
-  if (await sec(0).locator('.section-head .handle').count()) fail('sections should not have a drag handle')
-  const titleOf = async (n) => sec(n).getByLabel('Section title').inputValue()
-  await sec(0).getByLabel('Section title').fill('First')
-  await sec(1).getByLabel('Section title').fill('Second')
-  await sec(0).getByRole('button', { name: 'Section actions' }).click()
-  if (!(await page.getByRole('menuitem', { name: 'Move up' }).isDisabled())) fail('Move up should be disabled for the first section')
-  await page.getByRole('menuitem', { name: 'Move down' }).click()
-  if ((await titleOf(0)) !== 'Second' || (await titleOf(1)) !== 'First') fail('section menu Move down did not move the section')
-  // Keyboard: the menu button keeps focus after the move; Arrow Down opens the menu.
-  await page.keyboard.press('ArrowDown')
-  await page.keyboard.press('Enter') // first enabled item: Move up
-  if ((await titleOf(0)) !== 'First') fail('section menu by keyboard did not move the section up')
-  const textsOf = async (n) => (await sec(n).locator('.item .text').evaluateAll((els) => els.map((e) => e.value || '_'))).join('')
+  // Reordering rows: the row is its own handle. Drag it (mouse), Alt + Arrow keys, or the ⋯ menu of the row being edited.
+  if (await page.locator('.handle').count()) fail('rows should have no separate drag handles')
+  const handles = page.locator('.sec').nth(0).locator('li [data-handle-id]')
+  await handles.nth(0).focus()
+  await page.keyboard.press('Alt+ArrowDown')
+  if ((await order()) !== 'BAC') fail(`keyboard reorder: expected BAC, got ${await order()}`)
   const dragTo = async (handle, y) => {
     const h = await handle.boundingBox()
     await page.mouse.move(h.x + 20, h.y + 20)
@@ -234,47 +202,112 @@ try {
     for (let i = 1; i <= 12; i++) await page.mouse.move(h.x + 20, h.y + 20 + ((y - h.y - 20) * i) / 12)
     await page.mouse.up()
   }
-  // A is the last item of section 1: Arrow Down moves it to the top of section 2.
-  await sec(0).locator('.item .handle button').nth(2).focus()
-  await page.keyboard.press('ArrowDown')
+  await dragTo(handles.nth(2), (await handles.nth(0).boundingBox()).y - 15) // drag C to the top
+  if ((await order()) !== 'CBA') fail(`drag reorder: expected CBA, got ${await order()}`)
+  await handles.nth(0).click() // a click without dragging edits the row
+  if (await page.getByRole('button', { name: /^Move (up|down)$/ }).count()) fail('the row being edited should have no arrow buttons')
+  await page.getByRole('button', { name: 'Item actions' }).click()
+  await page.getByRole('menuitem', { name: 'Move down' }).click()
+  if ((await order()) !== 'BCA') fail(`menu reorder: expected BCA, got ${await order()}`)
+  await page.keyboard.press('Escape')
+
+  // Indented rows move with the row above: indent C under B (indent button), then move B down past A.
+  await rowBtn(1).click()
+  await page.getByRole('button', { name: 'Indent under the row above' }).click()
+  if (!(await page.getByRole('button', { name: 'Remove indent' }).count())) fail('an indented row should offer Remove indent')
+  await page.getByRole('button', { name: 'Done with this item' }).click()
+  if (await page.locator('.active-editor').count()) fail('Done with this item should close the row editor')
+  await handles.nth(0).focus()
+  await page.keyboard.press('Alt+ArrowDown')
+  if ((await order()) !== 'ABC') fail(`group move: expected ABC (B kept its indented C), got ${await order()}`)
+  if (!(await rowsOf(0).nth(2).evaluate((e) => e.classList.contains('bullet')))) fail('C is no longer indented after the group move')
+  // Dragging A to the bottom lands after the whole B group, never between B and its indented row.
+  const lastBox = await handles.nth(2).boundingBox()
+  await dragTo(handles.nth(0), lastBox.y + 40)
+  if ((await order()) !== 'BCA') fail(`drag past a group: expected BCA, got ${await order()}`)
+  // The row being edited: Move up in its ⋯ menu; a top-level row jumps over a whole group.
+  await rowBtn(2).click()
+  await page.getByRole('button', { name: 'Item actions' }).click()
+  await page.getByRole('menuitem', { name: 'Move up' }).click()
+  if ((await order()) !== 'ABC') fail(`Move up in the row: expected ABC, got ${await order()}`)
+  // Undo puts it back; deleting needs no question, Undo brings the row back.
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  if ((await order()) !== 'BCA') fail(`Undo: expected BCA, got ${await order()}`)
+  await rowBtn(2).click()
+  await page.getByRole('button', { name: 'Delete item', exact: true }).click()
+  if ((await order()) !== 'BC') fail(`Delete item: expected BC, got ${await order()}`)
+  await page.getByRole('button', { name: 'Undo', exact: true }).click()
+  if ((await order()) !== 'BCA') fail(`Undo after delete: expected BCA, got ${await order()}`)
+
+  // Sections: Add section opens its heading for editing; box style, title and Move up / down.
+  await page.getByRole('button', { name: 'Add section' }).click()
+  const secEdit = page.locator('.sec-edit')
+  const styleBtn = secEdit.getByRole('button', { name: /^Box style:/ })
+  await styleBtn.focus()
+  await page.keyboard.press('ArrowDown') // opens the list on the current option
+  await page.keyboard.press('End') // Notes
+  await page.keyboard.press('ArrowUp') // Red · emergency
+  await page.keyboard.press('Enter')
+  if ((await styleBtn.getAttribute('aria-label')) !== 'Box style: Red · emergency') fail(`box style dropdown: got ${await styleBtn.getAttribute('aria-label')}`)
+  if (!(await page.locator('.sec').nth(1).locator('ul.run').evaluate((e) => e.classList.contains('sec-emergency')))) fail('section did not take the emergency colour')
+  await styleBtn.click()
+  await page.getByRole('listbox', { name: 'Box style' }).getByRole('option', { name: 'Normal' }).click()
+  if ((await styleBtn.getAttribute('aria-label')) !== 'Box style: Normal') fail('box style dropdown did not change back to Normal')
+  await page.getByLabel('Section title').fill('Second')
+  await page.locator('.head-btn').first().click()
+  await page.getByLabel('Section title').fill('First')
+  const titles = () => page.locator('.sec').evaluateAll((els) => els.map((e) => e.querySelector('.sec-title')?.value ?? e.querySelector('.head-btn').textContent.replace('(edit section)', '').trim()).join('|'))
+  const sectionMenu = page.getByRole('button', { name: 'Section actions' })
+  await sectionMenu.click()
+  if (!(await page.getByRole('menuitem', { name: 'Move section up' }).isDisabled())) fail('Move section up should be disabled for the first section')
+  await page.getByRole('menuitem', { name: 'Move section down' }).click()
+  if ((await titles()) !== 'Second|First') fail(`Move section down: got ${await titles()}`)
+  if (!(await sectionMenu.evaluate((e) => e === document.activeElement))) fail('focus should return to the section menu after a move')
+  await page.keyboard.press('ArrowUp') // opens the menu on its last item
+  await page.keyboard.press('Enter') // Move section up
+  if ((await titles()) !== 'First|Second') fail(`Move section up: got ${await titles()}`)
+  await page.getByLabel('Section title').press('Escape')
+
+  // Moving rows between sections: keyboard at the edge of a section, and dragging.
+  // A is the last row of section 1: Arrow Down moves it to the top of section 2 (which has an empty row).
+  await page.locator('.sec').nth(0).locator('li [data-handle-id]').nth(2).focus()
+  await page.keyboard.press('Alt+ArrowDown')
   if ((await textsOf(0)) !== 'BC' || (await textsOf(1)) !== 'A_') fail(`keyboard to next section: got ${await textsOf(0)} / ${await textsOf(1)}`)
   // Drag B with its indented C to the end of section 2.
-  const lastRow = await sec(1).locator('.item').last().boundingBox()
-  await dragTo(sec(0).locator('.item .handle button').first(), lastRow.y + lastRow.height + 2)
+  const lastRow = await rowsOf(1).last().boundingBox()
+  await dragTo(page.locator('.sec').nth(0).locator('li [data-handle-id]').first(), lastRow.y + lastRow.height + 2)
   if ((await textsOf(0)) !== '' || (await textsOf(1)) !== 'A_BC') fail(`drag group to other section: got ${await textsOf(0)} / ${await textsOf(1)}`)
-  if (!(await sec(1).locator('.item').nth(3).evaluate((e) => e.classList.contains('indented')))) fail('C lost its indent when moved between sections')
+  if (!(await rowsOf(1).nth(3).evaluate((e) => e.classList.contains('bullet')))) fail('C lost its indent when moved between sections')
   // Drag A into the now empty section 1.
-  const empty = await sec(0).locator('.items').boundingBox()
-  await dragTo(sec(1).locator('.item .handle button').first(), empty.y + empty.height / 2)
+  const empty = await page.locator('.sec').nth(0).locator('ul.run').boundingBox()
+  await dragTo(page.locator('.sec').nth(1).locator('li [data-handle-id]').first(), empty.y + empty.height / 2)
   if ((await textsOf(0)) !== 'A' || (await textsOf(1)) !== '_BC') fail(`drag into empty section: got ${await textsOf(0)} / ${await textsOf(1)}`)
 
-  // Revision: a new checklist is a draft; version/date can be corrected (and the date is then pinned);
-  // Release asks first and locks everything; New draft unlocks with the next version.
-  const revLine = page.getByRole('group', { name: 'Revision' })
-  if (!(await revLine.textContent()).includes('Draft')) fail('a new checklist should be a draft')
-  await revLine.getByRole('button', { name: 'Edit version and date' }).click()
-  const revDialog = page.getByRole('dialog', { name: 'Edit version and date' })
-  await revDialog.getByRole('spinbutton', { name: 'Version' }).fill('12')
-  await revDialog.getByLabel('Date', { exact: true }).fill('2026-11-20')
-  await revDialog.getByRole('button', { name: 'Save' }).click()
-  await page.getByLabel('Title', { exact: true }).fill('Smoke test edited')
-  if (!(await revLine.textContent()).includes('v12 · 2026-11-20')) fail(`edited version/date not kept: ${await revLine.textContent()}`)
-  await revLine.getByRole('button', { name: 'Release' }).click()
+  // Release (⋯ menu) asks first, locks the list and leaves edit mode; Edit then asks to start the next draft.
+  await page.getByRole('button', { name: 'Checklist actions' }).click()
+  await page.getByRole('menuitem', { name: 'Release v12' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Release v12' }).click()
+  if (!(await page.getByRole('button', { name: 'Edit', exact: true }).count())) fail('Release should end edit mode')
+  await page.getByRole('button', { name: 'Checklist actions' }).click()
+  await page.getByRole('menuitem', { name: 'Checklist details' }).click()
   if (!(await revLine.textContent()).includes('Released')) fail('Release did not release the checklist')
-  if (!(await page.getByLabel('Title', { exact: true }).isDisabled())) fail('a released checklist should be read-only')
-  if (await page.getByRole('button', { name: 'Add item' }).count()) fail('a released checklist should hide Add item')
-  await revLine.getByRole('button', { name: 'New draft' }).click()
-  if (!(await revLine.textContent()).includes('v13')) fail(`New draft should start v13: ${await revLine.textContent()}`)
-  if (await page.getByLabel('Title', { exact: true }).isDisabled()) fail('a new draft should be editable')
+  if (!(await details.getByLabel('Title', { exact: true }).isDisabled())) fail('a released checklist should be read-only')
+  await details.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Start draft v13' }).click()
+    .catch(() => fail('Edit on a released checklist should offer to start draft v13'))
+  if (!(await page.locator('.editbar').textContent()).includes('Editing v13')) fail('Start draft did not open edit mode on v13')
 
   // Caution notes and Notes sections: shown in print, but no tick boxes when running (checked at the end).
-  await sec(0).getByLabel('Item type').first().selectOption('caution')
-  await sec(1).getByRole('button', { name: /^Box style/ }).click()
+  await rowBtn(0).click()
+  await itemType.selectOption('caution')
+  await page.locator('.head-btn').nth(1).click()
+  await secEdit.getByRole('button', { name: /^Box style/ }).click()
   await page.getByRole('option', { name: 'Notes' }).click()
-  if (!(await sec(1).getByRole('button', { name: 'Box style: Notes' }).count())) fail('section style did not change to Notes')
+  if (!(await secEdit.getByRole('button', { name: 'Box style: Notes' }).count())) fail('section style did not change to Notes')
 
-  await page.getByRole('button', { name: 'Print or export PDF / Word' }).click()
+  await page.getByRole('button', { name: 'Checklist actions' }).click()
+  await page.getByRole('menuitem', { name: 'Print or export PDF / Word' }).click()
   await page.locator('.sheet').first().waitFor({ timeout: 5000 }).catch(() => fail('print preview rendered no pages'))
   if (!(await page.locator('.sheet .page-header img').count())) fail('logo missing from printed header')
   if (!(await page.locator('.sheet .page-header .draft').count())) fail('DRAFT missing from the printed header of a draft')
@@ -305,7 +338,7 @@ try {
     if (!/media\/[^"]*\.svg/.test(docx) || !/media\/[^"]*\.png/.test(docx)) fail('Word file is missing the SVG logo or its PNG fallback')
   }
 
-  // Browser Back returns to the list from print (opened via the editor) and from edit.
+  // Browser Back returns to the list from print (opened from edit mode) and from edit mode.
   await page.goBack()
   await page.getByRole('button', { name: 'New checklist' }).waitFor({ timeout: 3000 }).catch(() => fail('Back from print did not return to the list'))
   await page.locator('.card').first().getByRole('button', { name: 'Edit checklist' }).click()
@@ -359,6 +392,42 @@ try {
   await addDialog.waitFor({ timeout: 3000 }).catch(() => fail('Add to Home Screen steps did not open'))
   await addDialog.getByRole('button', { name: 'OK' }).click()
   if (await addDialog.isVisible()) fail('Add to Home Screen dialog did not close')
+
+  // Touch (phone): tap edits a row, a quick swipe scrolls and moves nothing, hold then drag moves it.
+  {
+    const run = await phone.locator('.card-main').first()
+    await run.click()
+    await phone.getByRole('button', { name: 'Edit', exact: true }).click()
+    await phone.getByRole('dialog').getByRole('button', { name: /^Start draft/ }).click()
+    const rows = phone.locator('.sec').first().locator('li[data-sortable-item]')
+    const names = () => rows.evaluateAll((els) => els.map((e) => e.querySelector('.text')?.textContent.trim().slice(0, 8)).join('|'))
+    const before = await names()
+    const cdp = await ios.newCDPSession(phone)
+    const touchAt = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
+    const box = await rows.last().locator('.row-grab').boundingBox()
+    const x = box.x + 40; const y = box.y + box.height / 2
+    // Quick swipe: no hold, so nothing is lifted.
+    await touchAt('touchStart', x, y)
+    for (let i = 1; i <= 5; i++) await touchAt('touchMove', x, y - i * 20)
+    await touchAt('touchEnd')
+    if ((await names()) !== before) fail(`a quick swipe moved a row: ${await names()}`)
+    // Hold, then drag the last row of the section to the top (the swipe scrolled: measure again).
+    await phone.waitForTimeout(800) // let the swipe's scroll finish
+    await phone.evaluate(() => scrollTo(0, 0))
+    const top = await rows.first().boundingBox()
+    const held = await rows.last().locator('.row-grab').boundingBox()
+    const y2 = held.y + held.height / 2
+    await touchAt('touchStart', x, y2)
+    await phone.waitForTimeout(550)
+    if (!(await rows.last().evaluate((e) => e.classList.contains('dragging')))) fail('holding a row did not lift it for dragging')
+    for (let i = 1; i <= 10; i++) await touchAt('touchMove', x, y2 + ((top.y - 10 - y2) * i) / 10)
+    await touchAt('touchEnd')
+    const after = await names()
+    if (after === before || after.split('|')[0] !== before.split('|').at(-1)) fail(`hold and drag did not move the row to the top: ${after}`)
+    if (await phone.locator('.active-editor').count()) fail('a drag should not also open the row for editing')
+    await rows.nth(1).locator('.row-grab').tap()
+    await phone.locator('.active-editor').waitFor({ timeout: 3000 }).catch(() => fail('tapping a row on a phone did not edit it'))
+  }
   // Detach the CSP route first: the service worker may still be precaching, and closing
   // under an in-flight route.fulfill throws "Fetch response has been disposed".
   await ios.unrouteAll({ behavior: 'ignoreErrors' })
@@ -367,7 +436,7 @@ try {
   if (errors.length) fail('browser errors:\n  ' + errors.join('\n  '))
   await ctx.unrouteAll({ behavior: 'ignoreErrors' })
   await browser.close()
-  if (!process.exitCode) console.log('e2e smoke test passed (bundled fonts, version label and previews list, list icons and menu, tap to run, delete confirmation, editor icons, revision draft/release, item types, critical in red, caution notes and Notes sections, indent toggle, reorder by drag/keyboard/menu with indented groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, home screen icons and iOS Add to Home Screen, CSP applied)')
+  if (!process.exitCode) console.log('e2e smoke test passed (bundled fonts, version label and previews list, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, home screen icons and iOS Add to Home Screen, CSP applied)')
 } finally {
   server.kill()
 }

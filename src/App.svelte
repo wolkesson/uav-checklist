@@ -2,7 +2,6 @@
   import VersionTag from './lib/components/VersionTag.svelte'
   import { app, addChecklist } from './lib/store.svelte'
   import ChecklistList from './lib/components/ChecklistList.svelte'
-  import ChecklistEditor from './lib/components/ChecklistEditor.svelte'
   import ChecklistRunner from './lib/components/ChecklistRunner.svelte'
   import PrintView from './lib/print/PrintView.svelte'
   import { formatHash, parseHash, type View } from './lib/route'
@@ -26,13 +25,16 @@
     history.pushState({ fromList: true }, '', url(start))
   }
   let view = $state<View>(start)
-  window.addEventListener('popstate', () => (view = parseHash(location.hash)))
+  // A checklist just created with New checklist: its details open first.
+  let freshId = $state<string | null>(null)
+  window.addEventListener('popstate', () => { view = parseHash(location.hash); if (view.name === 'list') freshId = null })
 
   const current = $derived.by(() => {
     const v = view
     return v.name === 'list' ? undefined : app.checklists.find((c) => c.id === v.id)
   })
   function go(v: View) {
+    if (v.name === 'list') freshId = null
     if (v.name === 'list') {
       if (view.name !== 'list' && history.state?.fromList) history.back()
       else history.replaceState(null, '', url(v))
@@ -57,15 +59,17 @@
 </header>
 
 <main>
-  {#if view.name === 'edit' && current}
-    <ChecklistEditor checklist={current} onDone={() => go({ name: 'list' })} onRun={() => go({ name: 'run', id: current.id })} onPrint={() => go({ name: 'print', id: current.id })} />
-  {:else if view.name === 'print' && current}
+  {#if view.name === 'print' && current}
     <PrintView checklist={current} onDone={() => go({ name: 'list' })} />
-  {:else if view.name === 'run' && current}
-    <ChecklistRunner checklist={current} onDone={() => go({ name: 'list' })} />
+  {:else if (view.name === 'run' || view.name === 'edit') && current}
+    <!-- One view for Run and Edit, so ticks stay when switching (the address follows the mode). -->
+    <ChecklistRunner checklist={current} editing={view.name === 'edit'} openDetails={current.id === freshId}
+      onDone={() => go({ name: 'list' })}
+      onEditing={(on) => go({ name: on ? 'edit' : 'run', id: current.id })}
+      onPrint={() => go({ name: 'print', id: current.id })} />
   {:else}
     <ChecklistList
-      onNew={() => go({ name: 'edit', id: addChecklist().id })}
+      onNew={() => { freshId = addChecklist().id; go({ name: 'edit', id: freshId }) }}
       onEdit={(id) => go({ name: 'edit', id })}
       onRun={(id) => go({ name: 'run', id })}
       onPrint={(id) => go({ name: 'print', id })}

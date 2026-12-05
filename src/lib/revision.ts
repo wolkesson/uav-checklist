@@ -3,7 +3,7 @@
  *  - New draft: next revision number, status draft, date today.
  *  - While a draft is edited, its date follows the edits (today).
  *  - Release: status released, date fixed to the release day.
- * Version and date can also be corrected by hand on a draft (editor ⋯ menu); a date set by
+ * Version and date can also be corrected by hand on a draft (Checklist details); a date set by
  * hand is pinned: it no longer follows edits and is kept on release.
  */
 import type { Checklist } from './model'

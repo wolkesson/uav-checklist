@@ -104,7 +104,7 @@ input[type=checkbox] { width: auto; accent-color: var(--done); }
 .complete { color: var(--done); font-weight: 700; font-size: 1.2rem; margin-top: 16px; }
 @media print { header, .toolbar { display: none; } }
 
-/* Tooltip for icon-only controls (IconButton, DragHandle): shown on hover (mouse only),
+/* Tooltip for icon-only controls (IconButton, MenuButton): shown on hover (mouse only),
    keyboard focus, and .tip-touch (long-press). Text comes from data-tip.
    Hidden tooltips use display:none so they never widen the page (no sideways scroll). */
 .has-tip { position: relative; }
@@ -125,7 +125,7 @@ input[type=checkbox] { width: auto; accent-color: var(--done); }
 @keyframes tip-in { from { opacity: 0; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .has-tip::after { animation: none; } }
 
-/* Dragging (DragHandle): the dragged rows float above the page and follow the pointer;
+/* Dragging (SortableRow): the dragged rows float above the page and follow the pointer;
    the other rows make room. */
 [data-sortable-item].dragging {
   z-index: 40; box-shadow: 0 10px 28px rgba(0, 0, 0, .28); background: var(--card);

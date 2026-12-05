@@ -149,7 +149,7 @@ so they work offline and airgapped. There is no CDN (ADR 0001).
 
 - **Inter** (`--font-sans`): all UI text. Variable weight, upright and italic (for `*italic*`).
 - **JetBrains Mono** (`--font-mono`): values to read exactly, such as expected responses when
-  running and in the editor, the revision line, the progress counter and the version label.
+  running and editing, the revision line, the progress counter and the version label.
   Notes sections keep Inter, because they hold reference text, not responses.
 - Only the Latin and Latin Extended files are cached for offline use (Swedish and other European
   languages). Other scripts load when online, otherwise system fonts are used.
