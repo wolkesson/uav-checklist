@@ -320,19 +320,22 @@
               {@render mark(s, item, false)}
               <textarea class="e-text" rows="1" use:autosize bind:value={item.text} placeholder="New item" aria-label="Item text"
                 oninput={() => textInput(item)} onkeydown={(e) => rowKey(e, s, item)}></textarea>
-              <span class="e-exp">
-                <span class="dots"></span>
-                <input class="e-expected" bind:value={item.expected} placeholder="Expected (optional)" aria-label="Expected value"
-                  oninput={() => touch(c)} onkeydown={(e) => rowKey(e, s, item)} />
-              </span>
+              <span class="dots"></span>
+              <!-- Sized to the value, as in Run, so the text wraps where it does when running. -->
+              <input class="e-expected" bind:value={item.expected} placeholder="Expected" aria-label="Expected value"
+                style:width="{Math.max(item.expected?.length ?? 0, 8) * 1.04 + 0.5}ch"
+                oninput={() => touch(c)} onkeydown={(e) => rowKey(e, s, item)} />
               <div class="e-bar">
+                <!-- Under the tick box: indenting moves the box. -->
+                <span class="e-indent">
+                  <IconButton icon={ListIndentIncrease} label="Indent under the row above" pressed={item.indent === 1}
+                    onclick={() => { checkpoint(); setIndent(item, item.indent !== 1); touch(c) }} />
+                </span>
                 <select class="e-type" aria-label="Item type" value={itemType(item)} onchange={(e) => setType(item, e.currentTarget.value as ItemType)}>
                   {#each ITEM_TYPE_GROUPS as g (g.label)}
                     <optgroup label={g.label}>{#each g.types as t (t.value)}<option value={t.value}>{t.label}</option>{/each}</optgroup>
                   {/each}
                 </select>
-                <IconButton icon={ListIndentIncrease} label="Indent under the row above" pressed={item.indent === 1}
-                  onclick={() => { checkpoint(); setIndent(item, item.indent !== 1); touch(c) }} />
                 <!-- Moving without dragging (WCAG 2.5.7); dragging the row is the usual way. -->
                 <MenuButton label="Item actions" id="item-tools" items={[
                   { label: 'Move up', icon: ArrowUp, disabled: !canMoveItem(c.sections, item.id, -1), onselect: () => move('item', item.id, -1) },
@@ -484,16 +487,16 @@
     background: transparent; padding: 2px 0; font: inherit; color: inherit; min-height: 0;
   }
   .e-text:focus-visible, .e-expected:focus-visible { outline: none; border-bottom-color: var(--fg); border-bottom-width: 3px; }
-  textarea.e-text { flex: 1 1 200px; resize: none; overflow: hidden; line-height: 1.35; display: block; }
-  .e-exp { display: flex; align-items: flex-end; gap: 8px; flex: 0 1 34%; min-width: 150px; }
-  .e-exp .dots { flex: 1; }
-  .e-expected { flex: 0 1 18ch; text-align: right; font-family: var(--font-mono); font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
+  /* One line, as in Run: [mark][text][dots, their 12 px minimum][value sized to itself, at most half]. */
+  textarea.e-text { flex: 1 1 0; resize: none; overflow: hidden; line-height: 1.35; display: block; }
+  .active-editor .dots { flex: 0 0 12px; align-self: flex-end; }
+  .e-expected { flex: none; align-self: flex-end; max-width: 50%; text-align: right; font-family: var(--font-mono); font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
   .e-expected::placeholder { font-family: var(--font-sans); font-weight: 400; text-transform: none; letter-spacing: normal; }
-  .e-bar { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding-left: 34px; margin-top: 4px; }
+  .e-bar { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+  /* The 40 px button centred under the 24 px marker slot. */
+  .e-indent { flex: none; margin-left: -8px; }
   .e-bar .sp { flex: 1; }
   .e-type { min-height: 40px; font: inherit; font-weight: 400; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px; }
-  /* Phones: the value gets its own line under the text, right-aligned after the dots. */
-  @media (max-width: 600px) { .e-exp { flex-basis: 100%; padding-left: 34px; margin-top: 4px; } }
   .sec-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px; margin: 20px 0 0; border-radius: 4px 4px 0 0; }
   .sec-tools { display: flex; gap: 6px; flex: none; }
   .sec-edit .sec-title { flex: 1 1 100%; order: 0; font-size: 1.1rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
