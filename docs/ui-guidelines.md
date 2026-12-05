@@ -43,7 +43,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - Edit mode is always visible: an amber bar (*Editing v6*) replaces the toolbar, with **Undo**, the
   ⋯ menu and **Done**. Ticks stay visible but cannot change while editing.
 - **Tap a row to edit it in place**: its text and expected value become fields in faint boxes where they are,
-  with a slim tool line below (indent under the tick box, then type, ⋯ with Move up / down, delete; Done for the row at the right). Text and
+  with a slim tool line below (indent under the tick box, then type, Move up / down; delete and Done for the row at the right). Move up / down are arrow buttons where there is room (640 px and wider) and a ⋯ menu on phones. The value field shows what was typed; Run and print show it in capitals. Text and
   value stay on one line at every width, the value sized to itself as in Run, so the text wraps nearly
   where it does when running. Only one row (or heading) is edited at a time, framed in the accent colour.
 - Keyboard: **Enter** adds a row below and moves there, **Tab** goes to the value, **Escape** closes
@@ -53,8 +53,8 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - **Tap a section heading** to edit its title and box style; its ⋯ menu moves it, the red button deletes it.
 - Title, aircraft, description, effectivity, logo and revision are in **Checklist details** (⋯ menu,
   or tap the title in edit mode). A new checklist opens with this dialog.
-- Every change can be undone (Undo, this session). Deleting an item therefore needs no question;
-  deleting a section with items still asks.
+- Every change can be undone (Undo, this session). Deleting an item or a section still always asks
+  (`ConfirmDialog`), since a delete button is easy to hit by mistake.
 
 ## Checklist list
 - The page starts with the title **Checklists** on the left and **Import** (`Upload`) and

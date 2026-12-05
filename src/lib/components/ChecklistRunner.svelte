@@ -48,6 +48,8 @@
   let releaseOpen = $state(false)
   let editRevisionOpen = $state(false)
   let sectionToDelete = $state<ChecklistSection | null>(null)
+  let itemToDelete = $state<ChecklistItem | null>(null)
+  let deleteItemOpen = $state(false)
   let deleteSectionOpen = $state(false)
 
   // Released checklists are locked: Edit first starts a new draft (next version), after asking.
@@ -152,11 +154,9 @@
     touch(c)
     active = null
   }
-  // Deleting a section that still has items loses data, so it needs confirmation (docs/ui-guidelines.md).
-  function deleteSection(s: ChecklistSection) {
-    if (s.items.some((i) => i.text.trim())) { sectionToDelete = s; deleteSectionOpen = true }
-    else removeSection(s)
-  }
+  // The delete buttons always ask (docs/ui-guidelines.md); Undo can still bring it back.
+  function askDeleteItem(item: ChecklistItem) { itemToDelete = item; deleteItemOpen = true }
+  function deleteSection(s: ChecklistSection) { sectionToDelete = s; deleteSectionOpen = true }
   function removeSection(s: ChecklistSection) {
     checkpoint()
     c.sections.splice(c.sections.indexOf(s), 1)
@@ -164,12 +164,19 @@
     active = null
   }
   /** Move up / down of the row or heading being edited (its ⋯ menu, or Alt + Arrow keys). */
-  async function move(kind: 'item' | 'section', id: string, d: -1 | 1, refocus: 'menu' | 'text' = 'menu') {
+  async function move(kind: 'item' | 'section', id: string, d: -1 | 1, refocus: 'tools' | 'text' = 'tools') {
     checkpoint()
     if (kind === 'item' ? moveItemBy(c.sections, id, d) : moveSectionBy(c.sections, id, d)) touch(c)
     await tick()
-    // The row's DOM moved, which drops focus: put it back where it was.
-    document.querySelector<HTMLElement>(refocus === 'menu' ? '.active-editor [data-menu-id]' : '.active-editor .e-text')?.focus()
+    // The row's DOM moved, which drops focus: put it back where it was. Wide screens show arrow
+    // buttons (the one pressed, or the other one once it is disabled), narrow ones the ⋯ menu.
+    const ed = document.querySelector('.active-editor')
+    if (!ed) return
+    const shown = (el: HTMLElement | null | undefined) => (el && el.offsetParent !== null && !(el as HTMLButtonElement).disabled ? el : null)
+    const arrows = [...ed.querySelectorAll<HTMLElement>('.e-move button')]
+    const target = refocus === 'text' ? ed.querySelector<HTMLElement>('.e-text')
+      : shown(arrows[d < 0 ? 0 : 1]) ?? shown(arrows[d < 0 ? 1 : 0]) ?? ed.querySelector<HTMLElement>('[data-menu-id]')
+    target?.focus()
   }
   /** Drag handle: moves items (an item with its indented rows, or one row) within or between sections. */
   function moveItems(from: MoveFrom, to: MoveTo) {
@@ -339,13 +346,20 @@
                     <optgroup label={g.label}>{#each g.types as t (t.value)}<option value={t.value}>{t.label}</option>{/each}</optgroup>
                   {/each}
                 </select>
-                <!-- Moving without dragging (WCAG 2.5.7); dragging the row is the usual way. -->
-                <MenuButton label="Item actions" id="item-tools" items={[
-                  { label: 'Move up', icon: ArrowUp, disabled: !canMoveItem(c.sections, item.id, -1), onselect: () => move('item', item.id, -1) },
-                  { label: 'Move down', icon: ArrowDown, disabled: !canMoveItem(c.sections, item.id, 1), onselect: () => move('item', item.id, 1) },
-                ]} />
-                <IconButton icon={Trash2} label="Delete item" variant="danger" onclick={() => deleteItem(item.id)} />
+                <!-- Moving without dragging (WCAG 2.5.7); dragging the row is the usual way.
+                     Arrow buttons where there is room, a ⋯ menu on phones. -->
+                <span class="e-move">
+                  <IconButton icon={ArrowUp} label="Move up" disabled={!canMoveItem(c.sections, item.id, -1)} onclick={() => move('item', item.id, -1)} />
+                  <IconButton icon={ArrowDown} label="Move down" disabled={!canMoveItem(c.sections, item.id, 1)} onclick={() => move('item', item.id, 1)} />
+                </span>
+                <span class="e-move-menu">
+                  <MenuButton label="Item actions" id="item-tools" items={[
+                    { label: 'Move up', icon: ArrowUp, disabled: !canMoveItem(c.sections, item.id, -1), onselect: () => move('item', item.id, -1) },
+                    { label: 'Move down', icon: ArrowDown, disabled: !canMoveItem(c.sections, item.id, 1), onselect: () => move('item', item.id, 1) },
+                  ]} />
+                </span>
                 <span class="sp"></span>
+                <IconButton icon={Trash2} label="Delete item" variant="danger" onclick={() => askDeleteItem(item)} />
                 <IconButton icon={Check} label="Done with this item" variant="primary" tipAlign="end" onclick={() => activate(null, 'row')} />
               </div>
             </div>
@@ -406,9 +420,21 @@
   onsave={(r, d) => { checkpoint(); setRevision(c, r, d); touch(c) }} />
 
 <ConfirmDialog
+  bind:open={deleteItemOpen}
+  title="Delete item?"
+  message={itemToDelete?.text.trim()
+    ? `“${plainText(itemToDelete.text)}” is removed from the checklist. Undo brings it back.`
+    : 'This empty item is removed from the checklist.'}
+  confirmLabel="Delete item"
+  onconfirm={() => { if (itemToDelete) deleteItem(itemToDelete.id); itemToDelete = null }}
+/>
+
+<ConfirmDialog
   bind:open={deleteSectionOpen}
   title={`Delete section “${plainText(sectionToDelete?.title ?? '')}”?`}
-  message={`This section and its ${sectionToDelete?.items.length ?? 0} items are removed from the checklist.`}
+  message={sectionToDelete?.items.length
+    ? `This section and its ${sectionToDelete.items.length} items are removed from the checklist. Undo brings them back.`
+    : 'This empty section is removed from the checklist.'}
   confirmLabel="Delete section"
   onconfirm={() => { if (sectionToDelete) removeSection(sectionToDelete); sectionToDelete = null }}
 />
@@ -495,13 +521,17 @@
   .e-text:focus-visible, .e-expected:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; border-color: transparent; }
   /* One line, as in Run: [mark][text][dots, their 12 px minimum][value sized to itself, at most half]. */
   textarea.e-text { flex: 1 1 0; resize: none; overflow: hidden; line-height: 1.35; display: block; }
-  .active-editor .dots { flex: 0 0 12px; align-self: flex-end; }
-  .e-expected { flex: none; align-self: flex-end; max-width: 50%; text-align: right; font-family: var(--font-mono); font-weight: 700; text-transform: uppercase; letter-spacing: .02em; }
+  .active-editor .dots { flex: 0 0 12px; align-self: flex-start; height: 1.35em; }
+  /* As typed (Run and print show it in capitals); top-aligned with the text box, same line height. */
+  .e-expected { flex: none; max-width: 50%; text-align: right; line-height: 1.35; font-family: var(--font-mono); font-weight: 700; letter-spacing: .02em; }
   .e-expected::placeholder { font-family: var(--font-sans); font-weight: 400; text-transform: none; letter-spacing: normal; }
   .e-bar { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
   /* The 32 px frameless button centred under the 24 px marker slot. */
   .e-indent { flex: none; margin-left: -4px; }
   .e-bar .sp { flex: 1; }
+  .e-move, .e-move-menu { display: flex; gap: 6px; }
+  .e-move { display: none; }
+  @media (min-width: 640px) { .e-move { display: flex; } .e-move-menu { display: none; } }
   .e-type { min-height: 40px; font: inherit; font-weight: 400; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px; }
   .sec-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px; margin: 20px 0 0; border-radius: 4px 4px 0 0; }
   .sec-tools { display: flex; gap: 6px; flex: none; }

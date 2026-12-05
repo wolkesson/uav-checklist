@@ -205,10 +205,11 @@ try {
   await dragTo(handles.nth(2), (await handles.nth(0).boundingBox()).y - 15) // drag C to the top
   if ((await order()) !== 'CBA') fail(`drag reorder: expected CBA, got ${await order()}`)
   await handles.nth(0).click() // a click without dragging edits the row
-  if (await page.getByRole('button', { name: /^Move (up|down)$/ }).count()) fail('the row being edited should have no arrow buttons')
-  await page.getByRole('button', { name: 'Item actions' }).click()
-  await page.getByRole('menuitem', { name: 'Move down' }).click()
-  if ((await order()) !== 'BCA') fail(`menu reorder: expected BCA, got ${await order()}`)
+  // Wide screens: arrow buttons in the row being edited; focus stays on the arrow.
+  if (await page.getByRole('button', { name: 'Item actions' }).isVisible()) fail('wide screens should show arrows, not the ⋯ menu')
+  await page.getByRole('button', { name: 'Move down', exact: true }).click()
+  if ((await order()) !== 'BCA') fail(`arrow reorder: expected BCA, got ${await order()}`)
+  if (!(await page.getByRole('button', { name: 'Move down', exact: true }).evaluate((e) => e === document.activeElement))) fail('focus should stay on Move down after a move')
   await page.keyboard.press('Escape')
 
   // Indented rows move with the row above: indent C under B (indent button), then move B down past A.
@@ -225,16 +226,25 @@ try {
   const lastBox = await handles.nth(2).boundingBox()
   await dragTo(handles.nth(0), lastBox.y + 40)
   if ((await order()) !== 'BCA') fail(`drag past a group: expected BCA, got ${await order()}`)
-  // The row being edited: Move up in its ⋯ menu; a top-level row jumps over a whole group.
+  // Narrow screens: Move up in the row's ⋯ menu; a top-level row jumps over a whole group.
+  const wide = page.viewportSize()
+  await page.setViewportSize({ width: 390, height: wide.height })
   await rowBtn(2).click()
+  if (await page.getByRole('button', { name: 'Move up', exact: true }).isVisible()) fail('narrow screens should show the ⋯ menu, not arrows')
   await page.getByRole('button', { name: 'Item actions' }).click()
   await page.getByRole('menuitem', { name: 'Move up' }).click()
   if ((await order()) !== 'ABC') fail(`Move up in the row: expected ABC, got ${await order()}`)
-  // Undo puts it back; deleting needs no question, Undo brings the row back.
+  await page.setViewportSize(wide)
+  // Undo puts it back. Delete always asks; Undo brings the row back.
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
   if ((await order()) !== 'BCA') fail(`Undo: expected BCA, got ${await order()}`)
   await rowBtn(2).click()
   await page.getByRole('button', { name: 'Delete item', exact: true }).click()
+  const delDlg = page.getByRole('dialog', { name: 'Delete item?' })
+  await delDlg.getByRole('button', { name: 'Cancel' }).click()
+  if ((await order()) !== 'BCA') fail(`Cancel delete: expected BCA, got ${await order()}`)
+  await page.getByRole('button', { name: 'Delete item', exact: true }).click()
+  await delDlg.getByRole('button', { name: 'Delete item' }).click()
   if ((await order()) !== 'BC') fail(`Delete item: expected BC, got ${await order()}`)
   await page.getByRole('button', { name: 'Undo', exact: true }).click()
   if ((await order()) !== 'BCA') fail(`Undo after delete: expected BCA, got ${await order()}`)
