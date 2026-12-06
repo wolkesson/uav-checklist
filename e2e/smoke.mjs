@@ -252,6 +252,11 @@ try {
   // Sections: Add section opens its heading for editing; box style, title and Move up / down.
   await page.getByRole('button', { name: 'Add section' }).click()
   const secEdit = page.locator('.sec-edit')
+  {
+    const t = page.getByLabel('Section title')
+    if ((await t.inputValue()) !== '' || (await t.getAttribute('placeholder')) !== 'New section') fail('a new section should start with an empty title and a New section placeholder')
+    if (!(await t.evaluate((e) => e === document.activeElement))) fail('Add section should put the cursor in the title')
+  }
   const styleBtn = secEdit.getByRole('button', { name: /^Box style:/ })
   await styleBtn.focus()
   await page.keyboard.press('ArrowDown') // opens the list on the current option

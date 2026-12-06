@@ -156,7 +156,7 @@ export const newId = (): string =>
 
 export const newItem = (text = ''): ChecklistItem => ({ id: newId(), kind: 'check', text, expected: '' })
 
-export const newSection = (title = 'New section'): ChecklistSection => ({ id: newId(), title, items: [newItem()] })
+export const newSection = (title = ''): ChecklistSection => ({ id: newId(), title, items: [newItem()] })
 
 export const newChecklist = (title = 'New checklist'): Checklist => ({
   id: newId(),
