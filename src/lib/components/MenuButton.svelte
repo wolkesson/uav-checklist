@@ -23,12 +23,15 @@
     label,
     items,
     id = undefined,
+    plain = false,
   }: {
     /** Accessible name and tooltip, e.g. "Section actions". */
     label: string
     items: MenuItem[]
     /** Optional id so focus can be returned to this button after the object moves. */
     id?: string
+    /** No frame, like IconButton's plain variant; for a tool in an edit row. */
+    plain?: boolean
   } = $props()
 
   const uid = $props.id()
@@ -78,7 +81,7 @@
 <div class="menu-button" bind:this={wrapper}>
   <button
     type="button"
-    class="trigger has-tip tip-end"
+    class="trigger has-tip tip-end" class:plain
     bind:this={button}
     data-menu-id={id}
     aria-label={label}
@@ -106,6 +109,8 @@
 <style>
   .menu-button { position: relative; }
   .trigger { width: 40px; height: 40px; min-height: 40px; padding: 0; display: inline-grid; place-items: center; }
+  .trigger.plain { border-color: transparent; background: transparent; }
+  .trigger.plain:hover, .trigger.plain[aria-expanded="true"] { background: var(--card); border-color: var(--border); }
   .trigger:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .menu {
     position: absolute; top: calc(100% + 4px); right: 0; z-index: 25; min-width: 190px;

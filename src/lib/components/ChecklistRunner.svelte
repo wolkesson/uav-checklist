@@ -297,7 +297,7 @@
             onchange={(v) => { checkpoint(); s.style = v; touch(c) }} />
         </div>
         <div class="sec-tools">
-          <MenuButton label="Section actions" id="section-tools" items={[
+          <MenuButton label="Section actions" id="section-tools" plain items={[
             { label: 'Move section up', icon: ArrowUp, disabled: si === 0, onselect: () => move('section', s.id, -1) },
             { label: 'Move section down', icon: ArrowDown, disabled: si === c.sections.length - 1, onselect: () => move('section', s.id, 1) },
           ]} />
@@ -349,11 +349,11 @@
                 <!-- Moving without dragging (WCAG 2.5.7); dragging the row is the usual way.
                      Arrow buttons where there is room, a ⋯ menu on phones. -->
                 <span class="e-move">
-                  <IconButton icon={ArrowUp} label="Move up" disabled={!canMoveItem(c.sections, item.id, -1)} onclick={() => move('item', item.id, -1)} />
-                  <IconButton icon={ArrowDown} label="Move down" disabled={!canMoveItem(c.sections, item.id, 1)} onclick={() => move('item', item.id, 1)} />
+                  <IconButton icon={ArrowUp} variant="plain" label="Move up" disabled={!canMoveItem(c.sections, item.id, -1)} onclick={() => move('item', item.id, -1)} />
+                  <IconButton icon={ArrowDown} variant="plain" label="Move down" disabled={!canMoveItem(c.sections, item.id, 1)} onclick={() => move('item', item.id, 1)} />
                 </span>
                 <span class="e-move-menu">
-                  <MenuButton label="Item actions" id="item-tools" items={[
+                  <MenuButton label="Item actions" id="item-tools" plain items={[
                     { label: 'Move up', icon: ArrowUp, disabled: !canMoveItem(c.sections, item.id, -1), onselect: () => move('item', item.id, -1) },
                     { label: 'Move down', icon: ArrowDown, disabled: !canMoveItem(c.sections, item.id, 1), onselect: () => move('item', item.id, 1) },
                   ]} />
@@ -506,19 +506,21 @@
   .add-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .sections.editing + .add-btn { margin-top: 16px; }
 
-  /* The row or heading being edited: yellow frame; fields where the text was; tools below. */
-  .active-editor { background: var(--pressed-bg) !important; box-shadow: inset 0 0 0 3px var(--accent) !important; }
-  .caution .active-editor { box-shadow: inset 0 0 0 3px var(--accent), inset 9px 0 0 var(--caution-bar) !important; }
-  .warning .active-editor { box-shadow: inset 0 0 0 3px var(--accent), inset 9px 0 0 var(--warning-bar) !important; }
+  /* The row or heading being edited: yellow frame on --edit-bg (pale yellow in light, neutral
+     graphite in dark); fields where the text was; tools below. */
+  .active-editor { background: var(--edit-bg) !important; box-shadow: inset 0 0 0 2px var(--accent) !important; }
+  .caution .active-editor { box-shadow: inset 0 0 0 2px var(--accent), inset 8px 0 0 var(--caution-bar) !important; }
+  .warning .active-editor { box-shadow: inset 0 0 0 2px var(--accent), inset 8px 0 0 var(--warning-bar) !important; }
   .run li .row.active-editor { flex-wrap: wrap; align-items: flex-start; padding-right: 12px; }
   .active-editor .mark { min-height: 26px; }
-  /* A faint box around each field. The negative margin cancels border and padding, so the text sits
-     where it does in Run and wraps the same. */
+  /* No box round the fields, just a line under each (muted, so it meets 3:1). The negative margin
+     cancels padding and line, so the text sits where it does in Run and wraps the same. */
   .e-text, .e-expected {
-    min-width: 0; border: 1px solid var(--border); border-radius: 4px; margin: -4px -6px;
-    background: var(--bg); padding: 3px 5px; font: inherit; color: inherit; min-height: 0;
+    min-width: 0; border: none; border-bottom: 1px solid var(--muted); border-radius: 0; margin: -3px -5px -4px;
+    background: transparent; padding: 3px 5px; font: inherit; color: inherit; min-height: 0;
   }
-  .e-text:focus-visible, .e-expected:focus-visible { outline: 2px solid var(--focus); outline-offset: 0; border-color: transparent; }
+  .e-text::placeholder, .e-expected::placeholder { color: var(--muted); opacity: 1; }
+  .e-text:focus-visible, .e-expected:focus-visible { outline: none; border-bottom: 2px solid var(--focus); margin-bottom: -5px; }
   /* One line, as in Run: [mark][text][dots, their 12 px minimum][value sized to itself, at most half]. */
   textarea.e-text { flex: 1 1 0; resize: none; overflow: hidden; line-height: 1.35; display: block; }
   .active-editor .dots { flex: 0 0 12px; align-self: flex-start; height: 1.35em; }
@@ -532,7 +534,10 @@
   .e-move, .e-move-menu { display: flex; gap: 6px; }
   .e-move { display: none; }
   @media (min-width: 640px) { .e-move { display: flex; } .e-move-menu { display: none; } }
-  .e-type { min-height: 40px; font: inherit; font-weight: 400; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px; }
+  /* Frameless like the other row tools: the chevron and a line under it say it's a choice. */
+  .e-type { min-height: 40px; font: inherit; font-weight: 400; color: var(--fg); background: transparent; border: none; border-bottom: 1px solid var(--muted); border-radius: 0; padding: 6px 2px; }
+  .e-type option, .e-type optgroup { background: var(--bg); color: var(--fg); }
+  .e-type:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .sec-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px; margin: 20px 0 0; border-radius: 4px 4px 0 0; }
   .sec-tools { display: flex; gap: 6px; flex: none; }
   .sec-edit .sec-title { flex: 1 1 100%; margin: 0; order: 0; font-size: 1.1rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
@@ -541,7 +546,7 @@
   .sec-edit .e-bar { order: 1; flex: 1 1 0; min-width: 0; padding-left: 0; margin-top: 0; }
   .sec-edit .sec-tools { order: 2; }
   .sec-edit .e-bar :global(.swatch-select) { min-width: 0; max-width: 100%; }
-  .sec-edit .e-bar :global(.trigger) { max-width: 100%; }
+  .sec-edit .e-bar :global(.trigger) { max-width: 100%; background: transparent; border: none; border-bottom: 1px solid var(--muted); border-radius: 0; padding-inline: 2px; }
   .sec-edit .e-bar :global(.trigger .name) { overflow: hidden; text-overflow: ellipsis; }
   @media print { .editbar, .add-btn { display: none; } }
 </style>

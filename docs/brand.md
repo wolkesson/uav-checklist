@@ -106,6 +106,7 @@ bar or box, so a black-and-white copy still shows it.
 | `--accent-ink` | Accent as text, icon or border on the background | `#7a5a00` | `#ffc72c` |
 | `--focus` | Focus ring | `#24221f` | `#ffc72c` |
 | `--pressed-bg` | Toggle "on" tint | `#fff2c4` | `#3a3015` |
+| `--edit-bg` | Row or heading being edited | `#fff2c4` | `#262420` |
 | `--danger` | Error text | `#c92a2a` | `#ff6b6b` |
 | `--danger-solid` | Destructive button fill (white text) | `#c92a2a` | `#c92a2a` |
 | `--done` | Done / ticked | `#237a36` | `#5ccf7a` |
