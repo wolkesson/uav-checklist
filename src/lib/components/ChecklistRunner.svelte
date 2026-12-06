@@ -287,11 +287,11 @@
 
 <div class="sections" class:editing>
 {#each c.sections as s, si (s.id)}
-  <section class="sec" data-flip-key={s.id} aria-label={editing ? `Section ${plainText(s.title)}` : undefined}>
+  <section class="sec" data-flip-key={s.id} aria-label={editing ? `Section ${plainText(s.title) || "(no title)"}` : undefined}>
     {#if editing && active?.kind === 'section' && active.id === s.id}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape from any control inside closes the editor) -->
       <div class="sec-edit active-editor sec-{s.style ?? 'normal'}" role="group" aria-label="Edit section" onfocusin={checkpoint} onkeydown={editorKey}>
-        <input class="e-text sec-title" bind:value={s.title} aria-label="Section title" oninput={() => touch(c)} onkeydown={headKey} />
+        <input class="e-text sec-title" bind:value={s.title} placeholder="New section" aria-label="Section title" oninput={() => touch(c)} onkeydown={headKey} />
         <div class="e-bar">
           <SwatchSelect label="Box style" value={s.style ?? 'normal'} options={styleOptions}
             onchange={(v) => { checkpoint(); s.style = v; touch(c) }} />
@@ -308,7 +308,7 @@
     {:else if editing}
       <h2 class="sec-{s.style ?? 'normal'}">
         <button type="button" class="head-btn" data-edit-id={s.id} onclick={() => activate({ kind: 'section', id: s.id })}>
-          <Markup text={s.title} /><SquarePen size={14} aria-hidden="true" /><span class="visually-hidden"> (edit section)</span>
+          {#if s.title.trim()}<Markup text={s.title} />{:else}<span class="placeholder">Empty section</span>{/if}<SquarePen size={14} aria-hidden="true" /><span class="visually-hidden"> (edit section)</span>
         </button>
       </h2>
     {:else}
@@ -536,6 +536,7 @@
   .sec-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px; margin: 20px 0 0; border-radius: 4px 4px 0 0; }
   .sec-tools { display: flex; gap: 6px; flex: none; }
   .sec-edit .sec-title { flex: 1 1 100%; margin: 0; order: 0; font-size: 1.1rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+  .sec-edit .sec-title::placeholder { font-weight: 400; font-style: italic; text-transform: none; letter-spacing: normal; }
   /* Title on its own line; box style and the tools share the line below (the style name may shorten). */
   .sec-edit .e-bar { order: 1; flex: 1 1 0; min-width: 0; padding-left: 0; margin-top: 0; }
   .sec-edit .sec-tools { order: 2; }
