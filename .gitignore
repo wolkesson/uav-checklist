@@ -35,3 +35,6 @@ private/
 *.png
 *.jpg
 *.jpeg
+
+# Local state from `npx wrangler dev`
+.wrangler/
