@@ -30,6 +30,8 @@
 - `.gitignore` blocks `private/`, `*.docx`, `*.pdf` and image files; do not weaken it.
 - Before every commit, check the staged diff for customer names, logos (`data:image`)
   and checklist content that came from a user's files.
+- README screenshots live in `docs/screenshots/` as WebP (not blocked by `.gitignore`). Take them
+  from the bundled sample checklist only, never from a user's checklist or with a customer logo.
 
 ## User interface
 - Follow `docs/brand.md` (icon, Q1 colours, light/dark themes, item colour convention, rejected options)
