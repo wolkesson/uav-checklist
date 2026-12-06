@@ -45,7 +45,7 @@ Date: 2026-11-26 · Status: Accepted
 
 # ADR 0003: Hidden previews list contacts GitHub
 
-Date: 2026-11-27 · Status: Accepted
+Date: 2026-11-27 · Status: Superseded by ADR 0005 (the app no longer contacts GitHub itself)
 
 **Decision:** Tapping the version label (bottom right) 10 times opens a list of available
 versions: production and the Cloudflare preview of every open pull request. The list is fetched
@@ -93,3 +93,27 @@ the four colours avoids a data migration.
 - Every new colour pair must pass WCAG AA in both themes.
 - Screen and print colours can differ; aligning them is an open decision.
 - Changing the icon means updating `public/favicon.svg` (also the PWA icon and header logo).
+
+---
+
+# ADR 0005: Previews list through a small Worker
+
+Date: 2026-12-06 · Status: Accepted
+
+**Context:** Some networks block github.com, so the previews list (ADR 0003) failed there, while
+the app itself (on workers.dev) loaded fine. Cloudflare's own API can't be used from the browser:
+it needs an account token, which a public page would expose.
+
+**Decision:** The hosted app asks its own site for `api/previews`. A Cloudflare Worker
+(`worker/index.ts`) answers only `/api/*` (`run_worker_first` in `wrangler.jsonc`); it asks
+GitHub for the open pull requests and passes on number, title, branch and link. Every other path
+is served as static files, as before. The answer is kept for 2 minutes per Worker instance. An
+optional `GITHUB_TOKEN` secret (read-only) raises GitHub's rate limit. The CSP's `connect-src` is
+now `'self'` only.
+
+**Why:** Works wherever the app itself loads, and the app no longer contacts any other host.
+
+**Consequences:** The first server code, a narrow exception to ADR 0001's "no backend": it holds
+no data and the app works without it. The offline package and local servers have no Worker; the
+list then shows a message, as offline. Plain `vite dev` / `vite preview` don't run the Worker
+either (`npx wrangler dev` does, after a build).

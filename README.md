@@ -44,12 +44,14 @@ npm run build      # static build in dist/
 
 ## Deploy to Cloudflare (Workers static assets)
 
-`wrangler.jsonc` tells Cloudflare to serve the static build in `dist/`; there is no server code.
+`wrangler.jsonc` tells Cloudflare to serve the static build in `dist/`. The only server code is a
+small Worker (`worker/index.ts`) that answers `/api/previews` for the hidden previews list (ADR 0005).
 In the dashboard, Workers & Pages → Create → Import a repository → pick this repo:
 
 - Build command: `npm run build` · Deploy command: `npx wrangler deploy` · Preview command: `npx wrangler preview`
 - Environment variable: `NODE_VERSION=24`
 - The Worker name must match `name` in `wrangler.jsonc` (`uav-checklist`)
+- Optional: a secret `GITHUB_TOKEN` (read-only, this repo) if the previews list hits GitHub's rate limit
 
 Every push to `main` deploys; other branches and pull requests get preview URLs.
 
