@@ -27,9 +27,14 @@
 ## Private material: never commit
 - Customer checklists, Word/PDF documents and company logos must never be
   committed or pushed. Keep them in `private/` (git-ignored) or outside the repo.
-- `.gitignore` blocks `private/`, `*.docx`, `*.pdf` and image files; do not weaken it.
+- `.gitignore` blocks `private/`, `*.docx` and `*.pdf`; do not weaken it. Image files are not
+  blocked, so they need care instead:
+- **Ask the owner before committing any image file** (PNG, JPG, GIF, WebP, SVG, …), naming each
+  file and what it shows. Wait for a yes; don't commit images on your own initiative.
 - Before every commit, check the staged diff for customer names, logos (`data:image`)
   and checklist content that came from a user's files.
+- README screenshots live in `docs/screenshots/`. Take them from the bundled sample checklist only,
+  never from a user's checklist or with a customer logo.
 
 ## User interface
 - Follow `docs/brand.md` (icon, Q1 colours, light/dark themes, item colour convention, rejected options)
