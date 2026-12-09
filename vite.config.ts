@@ -67,5 +67,5 @@ export default defineConfig(({ mode }) => mode === 'single' ? {
       workbox: { globPatterns: ['**/*.{js,css,html,svg,json}', '*.png', '**/*-latin-*.woff2', '**/*-latin-ext-*.woff2'] },
     }),
   ],
-  test: { include: ['src/**/*.test.ts'] },
+  test: { include: ['src/**/*.test.ts', 'worker/**/*.test.ts'] },
 })

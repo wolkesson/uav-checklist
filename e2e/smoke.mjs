@@ -35,8 +35,8 @@ try {
   const page = await ctx.newPage()
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
-  // The previews test simulates GitHub being unreachable; that failed request is expected.
-  page.on('console', (m) => m.type() === 'error' && !m.location()?.url?.includes('api.github.com') && errors.push(m.text()))
+  // The previews test simulates the server being unreachable; that failed request is expected.
+  page.on('console', (m) => m.type() === 'error' && !m.location()?.url?.includes('/api/previews') && errors.push(m.text()))
 
   await page.goto(BASE)
 
@@ -53,11 +53,14 @@ try {
   const tag = page.locator('.version-tag')
   if (!(await tag.isVisible()) || !(await tag.textContent()).startsWith(`v${version}`)) fail(`version label missing or wrong: ${await tag.textContent()}`)
 
-  // Tapping the version 10 times lists the previews (GitHub answer simulated; the production CSP must allow it).
+  // Tapping the version 10 times lists the previews. The app asks its own site (the Worker's
+  // /api/previews, simulated here); the production CSP allows nothing else.
   let githubAnswer = 'ok'
-  await ctx.route('https://api.github.com/**', (route) => githubAnswer === 'ok'
+  const outside = []
+  page.on('request', (r) => { if (!r.url().startsWith(BASE) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) outside.push(r.url()) })
+  await ctx.route(`${BASE}api/previews`, (route) => githubAnswer === 'ok'
     ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
-        { number: 99, title: 'Test PR', html_url: 'https://github.com/x/pull/99', head: { ref: 'feat/test-thing' } }]) })
+        { number: 99, title: 'Test PR', branch: 'feat/test-thing', prUrl: 'https://github.com/x/pull/99' }]) })
     : route.abort())
   for (let i = 0; i < 10; i++) await tag.click()
   const previews = page.getByRole('dialog', { name: 'Available versions' })
@@ -68,6 +71,7 @@ try {
   for (let i = 0; i < 10; i++) await tag.click()
   await previews.getByRole('alert').waitFor({ timeout: 5000 }).catch(() => fail('no message when GitHub cannot be reached'))
   await page.keyboard.press('Escape')
+  if (outside.length) fail(`the previews list contacted another host: ${outside.join(', ')}`)
 
   // Checklist list: Run and Edit buttons, the rest in a ⋯ menu; tapping the checklist runs it;
   // delete (from the menu) asks for confirmation.

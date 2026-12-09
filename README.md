@@ -103,17 +103,22 @@ src/lib/print/          print layout engine, print preview, Word export
 samples/                example checklist files
 scripts/                offline packaging + local server
 single-file.ts          extras for the single HTML file build (fonts, icon, CSP)
+worker/                 Cloudflare Worker: /api/previews only (ADR 0005)
 docs/                   architecture decisions, brand, UI guidelines, screenshots
 ```
 
 ### Deploy to Cloudflare (Workers static assets)
 
-`wrangler.jsonc` tells Cloudflare to serve the static build in `dist/`; there is no server code.
+`wrangler.jsonc` tells Cloudflare to serve the static build in `dist/`. The only server code is a
+small Worker (`worker/index.ts`) that answers `/api/previews` for the hidden previews list (ADR 0005).
 In the dashboard, **Workers & Pages → Create → Import a repository** and pick this repo:
 
 - Build command: `npm run build` · Deploy command: `npx wrangler deploy` · Preview command: `npx wrangler preview`
 - Environment variable: `NODE_VERSION=24`
 - The Worker name must match `name` in `wrangler.jsonc` (`uav-checklist`)
+- Secret `GITHUB_TOKEN` (Settings → Variables and Secrets): a fine-grained token with read-only access
+  to public repositories. Without it the previews list usually hits GitHub's rate limit, since
+  Workers share their outgoing addresses.
 
 Every push to `main` deploys; other branches and pull requests get preview URLs.
 
@@ -124,8 +129,8 @@ npm run package:offline   # creates release/uav-checklist-offline-<version>.zip 
                           # release/uav-checklist-<version>.html locally
 ```
 
-To release, create a release on GitHub (**Releases → Draft a new release**, new tag such as `v0.16.0` on `main`,
-**Publish**) or push a tag such as `v0.16.0`. GitHub Actions then builds the offline zip and the single HTML
+To release, create a release on GitHub (**Releases → Draft a new release**, new tag such as `v0.17.0` on `main`,
+**Publish**) or push a tag such as `v0.17.0`. GitHub Actions then builds the offline zip and the single HTML
 file and attaches them to the release. The tag must match `version` in `package.json`, otherwise the build stops.
 
 ## Licence

@@ -33,3 +33,6 @@ release/
 private/
 *.docx
 *.pdf
+
+# Local state from `npx wrangler dev`
+.wrangler/
