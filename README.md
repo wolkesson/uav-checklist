@@ -97,17 +97,22 @@ src/lib/components/     list, runner (also the editor), dialogs
 src/lib/print/          print layout engine, print preview, Word export
 samples/                example checklist files
 scripts/                offline packaging + local server
+worker/                 Cloudflare Worker: /api/previews only (ADR 0005)
 docs/                   architecture decisions, brand, UI guidelines, screenshots
 ```
 
 ### Deploy to Cloudflare (Workers static assets)
 
-`wrangler.jsonc` tells Cloudflare to serve the static build in `dist/`; there is no server code.
+`wrangler.jsonc` tells Cloudflare to serve the static build in `dist/`. The only server code is a
+small Worker (`worker/index.ts`) that answers `/api/previews` for the hidden previews list (ADR 0005).
 In the dashboard, **Workers & Pages → Create → Import a repository** and pick this repo:
 
 - Build command: `npm run build` · Deploy command: `npx wrangler deploy` · Preview command: `npx wrangler preview`
 - Environment variable: `NODE_VERSION=24`
 - The Worker name must match `name` in `wrangler.jsonc` (`uav-checklist`)
+- Secret `GITHUB_TOKEN` (Settings → Variables and Secrets): a fine-grained token with read-only access
+  to public repositories. Without it the previews list usually hits GitHub's rate limit, since
+  Workers share their outgoing addresses.
 
 Every push to `main` deploys; other branches and pull requests get preview URLs.
 
