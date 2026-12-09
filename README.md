@@ -1,73 +1,92 @@
 # UAV Checklist
 
-Write and run checklists for UAV flights. Runs in the browser, works offline,
-and can be deployed in an airgapped environment.
+Write, run and print checklists for UAV flights. Built for the field: big tap targets, readable in
+sunlight, light and dark themes, and it works with no network at all. The same build runs on the web,
+installed as an app on a phone or tablet, or from a zip file on an airgapped computer.
 
-> The bundled sample checklist is an example only. Always follow your aircraft
-> manufacturer's procedures and your local regulations.
+**Try it:** https://uav-checklist.henrik-wolkesson.workers.dev
 
-## Features (v0.2)
+<p align="center">
+  <img src="docs/screenshots/run.webp" width="260" alt="Running a checklist on a phone: ticked rows are struck through, critical items are red, and a blue section groups conditional steps">
+  <img src="docs/screenshots/edit.webp" width="260" alt="Editing a row in place: the text and expected value become fields, with type, delete and done buttons below">
+  <img src="docs/screenshots/run-dark.webp" width="260" alt="The same checklist in the dark theme">
+</p>
 
-- Create and edit checklists in the Run view: tap a row to edit it in place, Enter for the next row, undo; sections (flight phases), items, expected response, item types, revision number
-- Run mode: tick items off, progress and open-critical count, reset; printable
-- Import / export checklists as JSON files
-- Print layout matching a Word checklist: header with logo (SVG kept sharp, or PNG / JPG / GIF), title and revision; footer with
-  effectivity and page number; black / blue / green / red section boxes and notes without a box; striped rows; indented rows; check items (normal, critical in red) and notes without tick boxes (note, yellow caution, red warning, abort)
-- Paper size A5 (default), A4 or Letter; one or two (default) columns
-- Print, Save as PDF (through the browser's print dialog) and export to Word (.docx)
-- Inline formatting in any text: `*italic*`, `**bold**`, `^superscript^`
-- Saved automatically in the browser; installable as a PWA and works offline
+> [!IMPORTANT]
+> The bundled sample checklist is an example only. Always follow your aircraft manufacturer's
+> procedures and your local regulations.
+
+## What it does
+
+### Run a checklist
+- Tap a row to tick it. Progress and the number of open **critical** items are always visible at the top.
+- Each row shows what to check and the expected response (`CHECKED`, `> 90 %`, `SET` …), joined by a dotted leader.
+- Rows can be indented under the row above, for sub-steps.
+- Item types: **Check** and **Critical** (red) have tick boxes; **Note**, **Caution** (yellow), **Warning** (red)
+  and **Abort** are notes without a tick box.
+- Sections are flight phases. A section can be **Normal**, **Conditional** (blue), **Procedure** (green),
+  **Emergency** (red) or **Notes** (no box).
+- Reset clears all ticks for the next flight.
+
+### Edit where you run
+- Tap **Edit** and the list stays in the same layout; only the row you are changing turns into fields.
+  What you edit is what you will run.
+- **Enter** adds the next row, **Escape** closes, **Undo** reverts any change in the session.
+- Reorder by dragging the row (on a phone: hold, then drag), with the arrow buttons, or with Alt + Arrow keys.
+  Indented rows move with their parent.
+- Title, aircraft, description, footer text and the company logo live in **Checklist details**.
+- Revisions: a checklist is a **Draft** until you **Release** it. A released list is locked; editing it starts
+  the next draft (v4, v5 …), and drafts print with *DRAFT* in the header.
+- Inline formatting in any text: `*italic*`, `**bold**`, `^superscript^`.
+
+### Print and export
+
+<img src="docs/screenshots/print.webp" width="520" align="right" alt="Print preview of an A5 page in two columns, with coloured section boxes for procedures and emergencies">
+
+- A printed layout that matches a classic Word checklist: header with your logo, title, date and revision;
+  boxed sections in black, blue, green or red; striped rows; footer with effectivity and page number.
+- Paper size A5 (default), A4 or Letter, in one or two columns.
+- **Print**, **Export PDF** (a real PDF file) and **Export Word** (.docx with the same geometry, for further editing).
+- The logo can be SVG (stays sharp) or PNG / JPG / GIF.
+
+<br clear="right">
+
+### Your data stays with you
+- No account, no server and no tracking. Checklists are saved automatically in the browser on your device.
+- Import and export checklists as JSON files to share them or move them between devices.
+- The app makes no requests to the internet. The only exception is a hidden developer list of preview builds,
+  which asks GitHub for open pull requests when you open it.
+
+### Works offline, also airgapped
+- Install it to the home screen (Android, iOS, desktop Chrome / Edge); after the first visit it works with no network.
+- For computers that never go online, every release has an offline zip:
+  [Releases](https://github.com/wolkesson/uav-checklist/releases). Unzip it and run `node serve.mjs`
+  (or `python3 -m http.server 8080 --directory app`), then open http://127.0.0.1:8080/.
+  `README.txt` in the zip has the details, and it works on Windows too.
 
 ## Development
 
-### In the browser (GitHub Codespaces)
+Svelte 5 + TypeScript + Vite, a static client-only app. Architecture decisions are in [`docs/adr/`](docs/adr/),
+the look and feel in [`docs/brand.md`](docs/brand.md) and [`docs/ui-guidelines.md`](docs/ui-guidelines.md).
 
-On GitHub: **Code → Codespaces → Create codespace on main**. Dependencies install automatically;
-then run `npm run dev` in the terminal and the app opens in a preview tab.
+### Get started
 
-### On your own machine
-
-Needs Node.js 24 (see `.node-version`) and Git. Clone, open the folder in VS Code and accept the recommended extensions.
-Press **F5** to start the dev server and open the app in Chrome with debugging, or use
-**Terminal → Run Task** for `check`, `test` and `package offline zip`.
-
-### Commands
+- **In the browser:** on GitHub choose **Code → Codespaces → Create codespace on main**. Dependencies install
+  automatically; run `npm run dev` and the app opens in a preview tab.
+- **On your own machine:** needs Node.js 24 (see `.node-version`) and Git. Clone, open the folder in VS Code and
+  accept the recommended extensions. **F5** starts the dev server and opens the app in Chrome with debugging;
+  **Terminal → Run Task** has `check`, `test` and `package offline zip`.
 
 ```bash
 npm install
 npm run dev        # http://localhost:5173
 npm run check      # type-check
 npm test           # unit tests
-npm run e2e        # build + browser smoke test with production security headers
+npm run e2e        # build + browser smoke test with the production security headers
 npm run build      # static build in dist/
 ```
 
-## Deploy to Cloudflare (Workers static assets)
-
-`wrangler.jsonc` tells Cloudflare to serve the static build in `dist/`. The only server code is a
-small Worker (`worker/index.ts`) that answers `/api/previews` for the hidden previews list (ADR 0005).
-In the dashboard, Workers & Pages → Create → Import a repository → pick this repo:
-
-- Build command: `npm run build` · Deploy command: `npx wrangler deploy` · Preview command: `npx wrangler preview`
-- Environment variable: `NODE_VERSION=24`
-- The Worker name must match `name` in `wrangler.jsonc` (`uav-checklist`)
-- Optional: a secret `GITHUB_TOKEN` (read-only, this repo) if the previews list hits GitHub's rate limit
-
-Every push to `main` deploys; other branches and pull requests get preview URLs.
-
-## Airgapped / offline package
-
-```bash
-npm run package:offline   # creates release/uav-checklist-offline-<version>.zip
-```
-
-To release, either create a release on GitHub (Releases → *Draft a new release* → new tag such as
-`v0.6.0` on `main` → *Publish*), or push a tag such as `v0.6.0`. GitHub Actions then builds the zip and
-attaches it to the release. The tag must match `version` in `package.json`, otherwise the build stops.
-On the target machine, unzip and run `node serve.mjs` (or `python3 -m http.server 8080 --directory app`),
-then open http://127.0.0.1:8080/. See `README.txt` inside the zip.
-
-## Project layout
+### Project layout
 
 ```
 src/lib/model.ts        data model, schema version, migrations
@@ -78,9 +97,34 @@ src/lib/components/     list, runner (also the editor), dialogs
 src/lib/print/          print layout engine, print preview, Word export
 samples/                example checklist files
 scripts/                offline packaging + local server
-docs/adr/               architecture decisions
-docs/brand.md           brand: icon, colours, themes
+worker/                 Cloudflare Worker: /api/previews only (ADR 0005)
+docs/                   architecture decisions, brand, UI guidelines, screenshots
 ```
+
+### Deploy to Cloudflare (Workers static assets)
+
+`wrangler.jsonc` tells Cloudflare to serve the static build in `dist/`. The only server code is a
+small Worker (`worker/index.ts`) that answers `/api/previews` for the hidden previews list (ADR 0005).
+In the dashboard, **Workers & Pages → Create → Import a repository** and pick this repo:
+
+- Build command: `npm run build` · Deploy command: `npx wrangler deploy` · Preview command: `npx wrangler preview`
+- Environment variable: `NODE_VERSION=24`
+- The Worker name must match `name` in `wrangler.jsonc` (`uav-checklist`)
+- Secret `GITHUB_TOKEN` (Settings → Variables and Secrets): a fine-grained token with read-only access
+  to public repositories. Without it the previews list usually hits GitHub's rate limit, since
+  Workers share their outgoing addresses.
+
+Every push to `main` deploys; other branches and pull requests get preview URLs.
+
+### Releases
+
+```bash
+npm run package:offline   # creates release/uav-checklist-offline-<version>.zip locally
+```
+
+To release, create a release on GitHub (**Releases → Draft a new release**, new tag such as `v0.15.2` on `main`,
+**Publish**) or push a tag such as `v0.15.2`. GitHub Actions then builds the offline zip and attaches it to the
+release. The tag must match `version` in `package.json`, otherwise the build stops.
 
 ## Licence
 

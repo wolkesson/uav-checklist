@@ -28,13 +28,10 @@ dist-ssr
 release/
 
 # Never commit customer documents, logos or exported checklists.
+# Images are allowed (screenshots, docs), but ask the owner before committing one (CLAUDE.md).
 private/
 *.docx
 *.pdf
-*.gif
-*.png
-*.jpg
-*.jpeg
 
 # Local state from `npx wrangler dev`
 .wrangler/
