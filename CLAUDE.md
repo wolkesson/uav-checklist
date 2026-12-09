@@ -53,3 +53,5 @@
 - Print layout in `src/lib/print/`; Word export (`docx.ts`) must follow the same
   geometry (`geometry.ts`) as the HTML print layout.
 - The offline server (`scripts/serve.mjs`) must work on Windows; CI tests it there.
+- The single HTML file (`npm run build:single`, `single-file.ts`, ADR 0002) must open from `file://`
+  with nothing else: no requests, everything inline. `e2e/single.mjs` tests it (part of `npm run e2e`).

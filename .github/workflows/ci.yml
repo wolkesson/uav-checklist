@@ -19,6 +19,9 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Browser smoke test with production security headers
         run: node e2e/smoke.mjs
+      - run: npm run build:single
+      - name: Single HTML file opened from disk (file://)
+        run: node e2e/single.mjs
 
   offline-server:
     # The airgapped package must work on Windows as well as Linux/macOS.
