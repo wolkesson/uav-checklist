@@ -1,5 +1,5 @@
 name: Release offline package
-# Builds the offline zip and attaches it to the GitHub release for the tag.
+# Builds the offline zip and the single HTML file and attaches them to the GitHub release for the tag.
 # Works both ways: pushing a vX.Y.Z tag, or creating/publishing the release on github.com
 # (which creates the tag). If both events fire, the runs queue and give the same result.
 on:
@@ -31,12 +31,12 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run package:offline
-      - name: Attach the zip to the release (create the release if it doesn't exist)
+      - name: Attach the zip and the HTML file to the release (create the release if it doesn't exist)
         run: |
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            gh release upload "$GITHUB_REF_NAME" release/*.zip --clobber
+            gh release upload "$GITHUB_REF_NAME" release/*.zip release/*.html --clobber
           else
-            gh release create "$GITHUB_REF_NAME" release/*.zip --generate-notes
+            gh release create "$GITHUB_REF_NAME" release/*.zip release/*.html --generate-notes
           fi
         env:
           GH_TOKEN: ${{ github.token }}

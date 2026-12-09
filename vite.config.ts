@@ -1,9 +1,11 @@
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { defineConfig } from 'vitest/config'
 import { VitePWA } from 'vite-plugin-pwa'
+import { viteSingleFile } from 'vite-plugin-singlefile'
 import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import { appIcons } from './app-icons.ts'
+import { singleFile } from './single-file.ts'
 
 /**
  * Build info shown faded in the corner of the app. Cloudflare's build system sets
@@ -16,15 +18,25 @@ const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.ur
 const branch = process.env.WORKERS_CI_BRANCH || git('branch --show-current')
 const commit = (process.env.WORKERS_CI_COMMIT_SHA || git('rev-parse HEAD')).slice(0, 7)
 
+const define = {
+  __APP_VERSION__: JSON.stringify(version),
+  __APP_BRANCH__: JSON.stringify(branch),
+  __APP_COMMIT__: JSON.stringify(commit),
+}
+
 // base: './' keeps every asset path relative, so the same build works on
 // Cloudflare Pages, in a sub-folder, or from a local server in an airgapped network.
-export default defineConfig({
+export default defineConfig(({ mode }) => mode === 'single' ? {
+  // `npm run build:single`: one HTML file with everything inlined, opened straight from disk
+  // (file://) on a machine with no Node or Python. No service worker or app install there.
   base: './',
-  define: {
-    __APP_VERSION__: JSON.stringify(version),
-    __APP_BRANCH__: JSON.stringify(branch),
-    __APP_COMMIT__: JSON.stringify(commit),
-  },
+  define,
+  publicDir: false,
+  build: { outDir: 'dist-single', assetsInlineLimit: () => true },
+  plugins: [svelte(), singleFile(version), viteSingleFile({ removeViteModuleLoader: true })],
+} : {
+  base: './',
+  define,
   // Never inline fonts as data: URLs: the CSP (public/_headers) only allows fonts from 'self'.
   build: { assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined) },
   server: { host: process.env.CODESPACES || process.env.REMOTE_CONTAINERS ? true : 'localhost' },

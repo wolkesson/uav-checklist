@@ -2,7 +2,7 @@
 
 Write, run and print checklists for UAV flights. Built for the field: big tap targets, readable in
 sunlight, light and dark themes, and it works with no network at all. The same build runs on the web,
-installed as an app on a phone or tablet, or from a zip file on an airgapped computer.
+installed as an app on a phone or tablet, or as a single HTML file on an airgapped computer.
 
 **Try it:** https://uav-checklist.henrik-wolkesson.workers.dev
 
@@ -59,10 +59,13 @@ installed as an app on a phone or tablet, or from a zip file on an airgapped com
 
 ### Works offline, also airgapped
 - Install it to the home screen (Android, iOS, desktop Chrome / Edge); after the first visit it works with no network.
-- For computers that never go online, every release has an offline zip:
-  [Releases](https://github.com/wolkesson/uav-checklist/releases). Unzip it and run `node serve.mjs`
-  (or `python3 -m http.server 8080 --directory app`), then open http://127.0.0.1:8080/.
-  `README.txt` in the zip has the details, and it works on Windows too.
+- For computers that never go online, every [release](https://github.com/wolkesson/uav-checklist/releases) has
+  **`uav-checklist-<version>.html`**: the whole app in one file. Copy it over and double-click it; it opens in
+  Chrome, Edge or Firefox with nothing else installed (no Node, Python or server). Keep the file in one place,
+  since the browser keeps saved checklists per file location.
+- The release also has an offline zip with the same HTML file plus the app as separate files and a tiny
+  local server (`node serve.mjs`, or `python3 -m http.server 8080 --directory app`), which lets you install
+  it as an app. `README.txt` in the zip has the details; both work on Windows too.
 
 ## Development
 
@@ -82,8 +85,10 @@ npm install
 npm run dev        # http://localhost:5173
 npm run check      # type-check
 npm test           # unit tests
-npm run e2e        # build + browser smoke test with the production security headers
+npm run e2e        # build + browser smoke test with the production security headers,
+                   # then the single HTML file opened from disk
 npm run build      # static build in dist/
+npm run build:single  # the whole app in one file: dist-single/uav-checklist.html
 ```
 
 ### Project layout
@@ -97,6 +102,7 @@ src/lib/components/     list, runner (also the editor), dialogs
 src/lib/print/          print layout engine, print preview, Word export
 samples/                example checklist files
 scripts/                offline packaging + local server
+single-file.ts          extras for the single HTML file build (fonts, icon, CSP)
 worker/                 Cloudflare Worker: /api/previews only (ADR 0005)
 docs/                   architecture decisions, brand, UI guidelines, screenshots
 ```
@@ -119,12 +125,13 @@ Every push to `main` deploys; other branches and pull requests get preview URLs.
 ### Releases
 
 ```bash
-npm run package:offline   # creates release/uav-checklist-offline-<version>.zip locally
+npm run package:offline   # creates release/uav-checklist-offline-<version>.zip and
+                          # release/uav-checklist-<version>.html locally
 ```
 
-To release, create a release on GitHub (**Releases → Draft a new release**, new tag such as `v0.15.2` on `main`,
-**Publish**) or push a tag such as `v0.15.2`. GitHub Actions then builds the offline zip and attaches it to the
-release. The tag must match `version` in `package.json`, otherwise the build stops.
+To release, create a release on GitHub (**Releases → Draft a new release**, new tag such as `v0.17.0` on `main`,
+**Publish**) or push a tag such as `v0.17.0`. GitHub Actions then builds the offline zip and the single HTML
+file and attaches them to the release. The tag must match `version` in `package.json`, otherwise the build stops.
 
 ## Licence
 

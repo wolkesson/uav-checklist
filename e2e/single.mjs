@@ -1,0 +1,87 @@
+#!/usr/bin/env node
+// Browser test of the single-file build (npm run build:single), opened straight from disk (file://)
+// as on an airgapped machine with no Node or Python. Usage: npm run e2e (builds first).
+import { chromium } from 'playwright'
+import { readFileSync } from 'node:fs'
+import { pathToFileURL } from 'node:url'
+import { resolve } from 'node:path'
+
+const FILE = pathToFileURL(resolve('dist-single/uav-checklist.html')).href
+const fail = (msg) => { console.error('FAIL:', msg); process.exitCode = 1 }
+
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+try {
+  const ctx = await browser.newContext({ acceptDownloads: true, reducedMotion: 'reduce' })
+  const page = await ctx.newPage()
+  const errors = []
+  const requests = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+  // Everything is inline: the page must never ask for anything but itself (data: and blob: URLs aside).
+  page.on('request', (r) => { if (!/^(data|blob):/.test(r.url()) && r.url() !== FILE && !r.url().startsWith(`${FILE}#`)) requests.push(r.url()) })
+  // CSP violations (the policy is a meta tag in the file).
+  await page.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => console.error(`CSP: ${e.violatedDirective} ${e.blockedURI}`)))
+
+  await page.goto(FILE)
+  const csp = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content')
+  if (!csp?.includes("connect-src 'none'")) fail(`CSP meta tag missing or allows network access: ${csp}`)
+  if (await page.evaluate(() => 'serviceWorker' in navigator && navigator.serviceWorker.controller)) fail('no service worker expected')
+
+  const fontsOk = await page.evaluate(async () => {
+    await document.fonts.ready
+    await Promise.all([document.fonts.load('16px "Inter Variable"'), document.fonts.load('16px "JetBrains Mono Variable"')])
+    return document.fonts.check('16px "Inter Variable"') && document.fonts.check('16px "JetBrains Mono Variable"')
+  })
+  if (!fontsOk) fail('inlined fonts (Inter, JetBrains Mono) did not load')
+
+  const version = JSON.parse(readFileSync('package.json', 'utf8')).version
+  if (!(await page.locator('.version-tag').textContent()).startsWith(`v${version}`)) fail('version label missing or wrong')
+
+  // The sample checklist runs; ticking works.
+  await page.locator('.card-main').first().click()
+  await page.locator('.progress').waitFor({ timeout: 3000 }).catch(() => fail('tapping a checklist did not run it'))
+  await page.locator('.run input[type=checkbox]').first().check()
+
+  // Export the checklist file (JSON), then print: PDF and Word export (code that is loaded on demand elsewhere).
+  await page.getByRole('button', { name: 'Checklist actions' }).click()
+  const [json] = await Promise.all([
+    page.waitForEvent('download', { timeout: 10000 }),
+    page.getByRole('menuitem', { name: 'Export checklist file' }).click(),
+  ]).catch(() => [null])
+  if (!json || !json.suggestedFilename().endsWith('.json')) fail('Export checklist file did not download a .json')
+  await page.getByRole('button', { name: 'Checklist actions' }).click()
+  await page.getByRole('menuitem', { name: 'Print or export PDF / Word' }).click()
+  await page.locator('.sheet').first().waitFor({ timeout: 5000 }).catch(() => fail('print preview rendered no pages'))
+  const [pdf] = await Promise.all([
+    page.waitForEvent('download', { timeout: 15000 }),
+    page.getByRole('button', { name: 'Export PDF' }).click(),
+  ]).catch(() => [null])
+  if (!pdf || !pdf.suggestedFilename().endsWith('.pdf')) fail('Export PDF did not download a .pdf')
+  else if (readFileSync(await pdf.path()).subarray(0, 5).toString() !== '%PDF-') fail('Export PDF file is not a PDF')
+  const [docx] = await Promise.all([
+    page.waitForEvent('download', { timeout: 15000 }),
+    page.getByRole('button', { name: 'Export Word' }).click(),
+  ]).catch(() => [null])
+  if (!docx || !docx.suggestedFilename().endsWith('.docx')) fail('Export Word did not download a .docx')
+
+  // Browser Back returns to the list (routing uses the # part of the address, which works for files).
+  await page.goBack()
+  await page.getByRole('button', { name: 'New checklist' }).waitFor({ timeout: 3000 }).catch(() => fail('Back did not return to the list'))
+
+  // A new checklist is saved in the browser and is still there after reopening the file.
+  await page.getByRole('button', { name: 'New checklist' }).click()
+  const details = page.getByRole('dialog', { name: 'Checklist details' })
+  await details.getByLabel('Title', { exact: true }).fill('Saved from file')
+  await details.getByRole('button', { name: 'Close' }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.goto(FILE)
+  await page.getByText('Saved from file').first().waitFor({ timeout: 3000 }).catch(() => fail('a new checklist was not kept after reopening the file'))
+
+  if (requests.length) fail(`the single file made requests: ${requests.join(', ')}`)
+  if (errors.length) fail(`page errors: ${errors.join(' | ')}`)
+} catch (e) {
+  fail(e.message)
+} finally {
+  await browser.close()
+}
+if (!process.exitCode) console.log('single-file test passed (opened from file://, CSP meta tag, no requests, inlined fonts, run, JSON / PDF / Word export, Back, saved after reopening)')

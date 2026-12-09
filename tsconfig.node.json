@@ -19,5 +19,5 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["vite.config.ts", "app-icons.ts", "worker/**/*.ts"]
+  "include": ["vite.config.ts", "app-icons.ts", "single-file.ts", "worker/**/*.ts"]
 }
