@@ -50,10 +50,14 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   being edited has a thin yellow frame on `--edit-bg`: pale yellow in light, neutral graphite in dark. Move up / down are arrow buttons where there is room (640 px and wider) and a ⋯ menu on phones. The value field shows what was typed; Run and print show it in capitals. Text and
   value stay on one line at every width, the value sized to itself as in Run, so the text wraps nearly
   where it does when running. Only one row (or heading) is edited at a time, framed in the accent colour.
-- **Formatting buttons** sit under the text of the row being edited (Bold, Italic, Underline, Superscript, GUI button,
-  Menu path; plain icon buttons whose tooltip names the shortcut). They act on the field the cursor was last in
-  (text or value), wrap the selection or insert the marks at the cursor, remove them when pressed again, and never
-  take the cursor out of the field. Shortcuts: Ctrl / ⌘ + B, I, U, `.` (superscript), K (button), Shift+K (menu path).
+- **Item text is WYSIWYG**: the row being edited shows bold, italic, underline, GUI buttons and menu paths as they
+  run and print; the stored format stays Markdown-like markup (`src/lib/markup.ts`). Paste inserts plain text. A GUI
+  button or menu path is one unit (deleted or unwrapped whole). The value field and headings stay plain text fields.
+- **Formatting buttons** sit under the text of the row being edited (Bold, Italic, Underline, GUI button, Menu path;
+  icon buttons whose tooltip names the shortcut). Like a word processor they show as pressed (`aria-pressed`) when the
+  text at the cursor or selection has that format, apply it to the selection (the word at the cursor for button and
+  menu path), remove it when pressed again, and never take the cursor out of the field. Bold / Italic / Underline are
+  disabled inside a GUI element. Shortcuts: Ctrl / ⌘ + B, I, U, K (button), Shift+K (menu path).
 - Keyboard: **Enter** adds a row below and moves there, **Tab** goes to the value, **Escape** closes
   (from any control in the row), Arrow Up / Down at the start / end of the text go to the row above / below,
   **Alt + Arrow Up / Down** moves the row.

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte'
-  import { ArrowDown, ArrowLeft, ArrowUp, Bold, Check, ChevronsRight, CircleCheck, FilePlus, Info, Italic, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RectangleHorizontal, RotateCcw, Share, SquarePen, Superscript, Trash2, TriangleAlert, Underline, Undo2 } from '@lucide/svelte'
+  import { ArrowDown, ArrowLeft, ArrowUp, Bold, Check, ChevronsRight, CircleCheck, FilePlus, Info, Italic, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RectangleHorizontal, RotateCcw, Share, SquarePen, Trash2, TriangleAlert, Underline, Undo2 } from '@lucide/svelte'
   import { isStep, itemType, newSection, SECTION_STYLES, setIndent, setItemType, type Checklist, type ChecklistItem, type ChecklistSection, type ItemType, type SectionStyle } from '../model'
   import { touch } from '../store.svelte'
   import { plainText } from '../markup'
@@ -10,7 +10,9 @@
   import { addItemAfter, canMoveItem, isEmptyItem, moveItemBy, moveSectionBy, restore, snapshotOf, UndoStack } from '../edit'
   import Markup from './Markup.svelte'
   import TypeSelect from './TypeSelect.svelte'
-  import { applyFormat, formatForKey, FORMATS, shortcutLabel, type Format } from '../format'
+  import { formatForKey, FORMATS, shortcutLabel, type Format } from '../format'
+  import RichText, { NO_FORMAT, type FormatState } from './RichText.svelte'
+  import { caretAtEnd, caretAtStart, caretToEnd } from '../richtext'
   import IconButton from './IconButton.svelte'
   import MenuButton, { type MenuItem } from './MenuButton.svelte'
   import ConfirmDialog from './ConfirmDialog.svelte'
@@ -121,9 +123,9 @@
     active = next
     await tick()
     if (focus === 'text' && next) {
-      const el = document.querySelector<HTMLInputElement | HTMLTextAreaElement>('.active-editor .e-text')
-      el?.focus()
-      el?.setSelectionRange(el.value.length, el.value.length)
+      const el = document.querySelector<HTMLElement>('.active-editor .e-text')
+      if (el instanceof HTMLInputElement) { el.focus(); el.setSelectionRange(el.value.length, el.value.length) }
+      else if (el) caretToEnd(el)
     } else if (focus === 'row' && focusId) {
       document.querySelector<HTMLElement>(`[data-edit-id="${CSS.escape(focusId)}"]`)?.focus()
     }
@@ -195,11 +197,12 @@
 
   /** Keys in the row being edited: Enter adds a row below, Escape closes, arrows at the ends change row. */
   function rowKey(e: KeyboardEvent, s: ChecklistSection, item: ChecklistItem) {
-    const el = e.currentTarget as HTMLInputElement | HTMLTextAreaElement
-    const f = formatForKey(e)
+    const el = e.currentTarget as HTMLElement
+    const f = el.isContentEditable ? formatForKey(e) : undefined
     if (f) {
       e.preventDefault()
-      format(item, f, el)
+      checkpoint()
+      rich?.command(f)
     } else if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault()
       addItem(s, s.items.indexOf(item))
@@ -210,8 +213,8 @@
       e.preventDefault()
       move('item', item.id, e.key === 'ArrowUp' ? -1 : 1, 'text')
     } else if (el.classList.contains('e-text') && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-      const atStart = el.selectionStart === 0 && el.selectionEnd === 0
-      const atEnd = el.selectionStart === el.value.length
+      const atStart = caretAtStart(el)
+      const atEnd = caretAtEnd(el)
       const flat = c.sections.flatMap((x) => x.items)
       const i = flat.indexOf(item)
       const to = e.key === 'ArrowUp' ? (atStart ? flat[i - 1] : undefined) : (atEnd ? flat[i + 1] : undefined)
@@ -226,37 +229,14 @@
     if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); activate(null, 'row') }
   }
 
-  /** The item text box grows with its text; line breaks are not part of an item. */
-  function autosize(el: HTMLTextAreaElement) {
-    const fit = () => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px` }
-    fit()
-    el.addEventListener('input', fit)
-    const ro = new ResizeObserver(fit)
-    ro.observe(el)
-    return { destroy() { el.removeEventListener('input', fit); ro.disconnect() } }
-  }
-  // Formatting (format.ts): the buttons under the text and Ctrl / ⌘ shortcuts act on the field the
-  // cursor was last in, text or value, and keep its selection.
-  const FORMAT_ICON: Record<Format, typeof Bold> = { bold: Bold, italic: Italic, underline: Underline, sup: Superscript, button: RectangleHorizontal, menu: ChevronsRight }
+  // Formatting (format.ts): the buttons under the text and Ctrl / ⌘ shortcuts. The text field
+  // reports the formatting at the caret, which the buttons show as pressed, as word processors do.
+  const FORMAT_ICON: Record<Format, typeof Bold> = { bold: Bold, italic: Italic, underline: Underline, button: RectangleHorizontal, menu: ChevronsRight }
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
   const formatButtons = FORMATS.map((f) => ({ ...f, icon: FORMAT_ICON[f.format], tip: `${f.label} (${shortcutLabel(f, isMac)})` }))
-  let formatField: 'text' | 'expected' = $state('text')
-  async function format(item: ChecklistItem, f: Format, el?: HTMLInputElement | HTMLTextAreaElement | null) {
-    el ??= document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`.active-editor .e-${formatField === 'text' ? 'text' : 'expected'}`)
-    if (!el) return
-    const field = el.classList.contains('e-expected') ? 'expected' : 'text'
-    checkpoint()
-    const r = applyFormat(el.value, el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length, f)
-    item[field] = r.value
-    touch(c)
-    await tick()
-    el.focus()
-    el.setSelectionRange(r.start, r.end)
-  }
-  function textInput(item: ChecklistItem) {
-    if (item.text.includes('\n')) item.text = item.text.replace(/\s*\n\s*/g, ' ')
-    touch(c)
-  }
+  let rich: RichText | undefined = $state()
+  let fmt: FormatState = $state(NO_FORMAT)
+  const pressed = (f: Format) => fmt[f]
 
   // Box style options with the colour of the printed box.
   const STYLE_COLOR: Record<SectionStyle, string | undefined> = {
@@ -351,20 +331,20 @@
             <div class="row active-editor" class:info-row={!isStep(s, item)} role="group" aria-label="Edit item" onfocusin={checkpoint} onkeydown={editorKey}>
               <!-- The marker itself chooses the item type (try-out, see TypeSelect.svelte). -->
               <TypeSelect value={itemType(item)} onchange={(t) => setType(item, t)} />
-              <textarea class="e-text" rows="1" use:autosize bind:value={item.text} placeholder="New item" aria-label="Item text"
-                onfocus={() => (formatField = 'text')}
-                oninput={() => textInput(item)} onkeydown={(e) => rowKey(e, s, item)}></textarea>
+              <RichText bind:this={rich} class="e-text" value={item.text} label="Item text" placeholder="New item"
+                onchange={(md) => { item.text = md; touch(c) }} onstate={(st) => (fmt = st)} onkeydown={(e) => rowKey(e, s, item)} />
               <span class="dots"></span>
               <!-- Sized to the value, as in Run, so the text wraps where it does when running. -->
               <input class="e-expected" bind:value={item.expected} placeholder="Expected" aria-label="Expected value"
                 style:width="{Math.max(item.expected?.length ?? 0, 8) * 1.04 + 0.5}ch"
-                onfocus={() => (formatField = 'expected')}
                 oninput={() => touch(c)} onkeydown={(e) => rowKey(e, s, item)} />
               <!-- Under the text. Pressing a button doesn't take the cursor out of the field. -->
               <!-- svelte-ignore a11y_interactive_supports_focus (the buttons inside take focus; mousedown only keeps the cursor in the field) -->
               <div class="e-format" role="toolbar" aria-label="Formatting" onmousedown={(e) => e.preventDefault()}>
                 {#each formatButtons as b (b.format)}
-                  <IconButton icon={b.icon} label={b.tip} variant="plain" onclick={() => format(item, b.format)} />
+                  <IconButton icon={b.icon} label={b.tip} variant="plain" pressed={pressed(b.format)}
+                    disabled={fmt.inGui && (b.format === 'bold' || b.format === 'italic' || b.format === 'underline')}
+                    onclick={() => { checkpoint(); rich?.command(b.format) }} />
                 {/each}
               </div>
               <div class="e-bar">
@@ -505,11 +485,15 @@
   /* Warning: red tint and bar plus a triangle icon, bold red text. */
   .warning .info-row { background: var(--warning-tint); box-shadow: inset 6px 0 0 var(--warning-bar); }
   .warning .mark, .warning .text, .warning .expected, .warning .e-text, .warning .e-expected { color: var(--warning); font-weight: 700; }
+  .warning :global(.rich) { color: var(--warning); }
   /* Abort: stop icon and bold red text, no tint, so it never looks like a red (emergency) section. */
   .abort .mark { color: var(--abort); }
   .abort .expected, .abort .text, .abort .e-text, .abort .e-expected { color: var(--abort); font-weight: 700; }
+  .abort :global(.rich) { color: var(--abort); }
   /* Critical: red bold text and a red tick box (same as in print). */
   .critical .text, .critical .expected, .critical .e-text, .critical .e-expected { color: var(--critical); font-weight: 700; }
+  /* The text field shows only its own formatting, so Bold reads true: the row's bold returns in Run. */
+  .critical :global(.rich) { color: var(--critical); }
   .critical input[type=checkbox], .critical .tickbox { --tick: var(--critical); border-color: var(--critical); }
 
   /* ---- edit mode ---------------------------------------------------------------------------- */
@@ -544,14 +528,14 @@
   .active-editor .mark { min-height: 26px; }
   /* No box round the fields, just a line under each (muted, so it meets 3:1). The negative margin
      cancels padding and line, so the text sits where it does in Run and wraps the same. */
-  .e-text, .e-expected {
+  .e-text, .e-expected, .active-editor :global(.rich.e-text) {
     min-width: 0; border: none; border-bottom: 1px solid var(--muted); border-radius: 0; margin: -3px -5px -4px;
     background: transparent; padding: 3px 5px; font: inherit; color: inherit; min-height: 0;
   }
   .e-text::placeholder, .e-expected::placeholder { color: var(--muted); opacity: 1; }
-  .e-text:focus-visible, .e-expected:focus-visible { outline: none; border-bottom: 2px solid var(--focus); margin-bottom: -5px; }
+  .e-text:focus-visible, .e-expected:focus-visible, .active-editor :global(.rich.e-text:focus) { outline: none; border-bottom: 2px solid var(--focus); margin-bottom: -5px; }
   /* One line, as in Run: [mark][text][dots, their 12 px minimum][value sized to itself, at most half]. */
-  textarea.e-text { flex: 1 1 0; resize: none; overflow: hidden; line-height: 1.35; display: block; }
+  .active-editor :global(.rich.e-text) { flex: 1 1 0; line-height: 1.35; display: block; }
   .active-editor .dots { flex: 0 0 12px; align-self: flex-start; height: 1.35em; }
   /* As typed (Run and print show it in capitals); top-aligned with the text box, same line height. */
   .e-expected { flex: none; max-width: 50%; text-align: right; line-height: 1.35; font-family: var(--font-mono); font-weight: 700; letter-spacing: .02em; }

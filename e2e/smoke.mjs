@@ -143,28 +143,57 @@ try {
   if (!(await itemText.evaluate((e) => e === document.activeElement))) fail('tapping a row should put the cursor in its text')
   if ((await itemType.getAttribute('aria-label')) !== 'Item type: Check') fail('new item should be a Check item')
   await pickType('Critical')
-  // Formatting under the text: Ctrl shortcuts and buttons wrap the selection and keep the cursor in the field.
+  // WYSIWYG text: the field shows the formatting and stores markup (data-markup). Shortcuts and the
+  // buttons under the text toggle the selection's format; the buttons show the format at the cursor.
+  const md = () => itemText.getAttribute('data-markup')
+  const selectIn = (text) => itemText.evaluate((root, text) => {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const i = n.textContent.indexOf(text)
+      if (i < 0) continue
+      const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + text.length)
+      getSelection().removeAllRanges(); getSelection().addRange(r)
+      return true
+    }
+    return false
+  }, text)
+  const fmtBtn = (name) => page.getByRole('toolbar', { name: 'Formatting' }).getByRole('button', { name: new RegExp(`^${name}`) })
+  const isPressed = async (name) => (await fmtBtn(name).getAttribute('aria-pressed')) === 'true'
   {
-    const val = () => itemText.inputValue()
     await itemText.fill('Press Land now')
-    await itemText.evaluate((e) => e.setSelectionRange(6, 10))
+    await selectIn('Land')
     await page.keyboard.press('Control+k')
-    if ((await val()) !== 'Press [Land] now') fail(`Ctrl+K should make a GUI button: ${await val()}`)
-    await itemText.evaluate((e) => e.setSelectionRange(13, 16))
-    const boldBtn = page.getByRole('toolbar', { name: 'Formatting' }).getByRole('button', { name: /^Bold/ })
-    await boldBtn.click()
-    if ((await val()) !== 'Press [Land] **now**') fail(`Bold button: ${await val()}`)
+    if ((await md()) !== 'Press [Land] now') fail(`Ctrl+K should make a GUI button: ${await md()}`)
+    if (!(await itemText.locator('.gui-btn').count())) fail('the GUI button should show as a button while editing')
+    if (!(await isPressed('GUI button'))) fail('GUI button should show as pressed for the selected button')
+    await page.keyboard.press('Control+k')
+    if ((await md()) !== 'Press Land now') fail(`Ctrl+K again should turn the button back into text: ${await md()}`)
+    await page.keyboard.press('Control+k')
+    await selectIn('now')
+    await fmtBtn('Bold').click()
+    if ((await md()) !== 'Press [Land] **now**') fail(`Bold button: ${await md()}`)
     if (!(await itemText.evaluate((e) => e === document.activeElement))) fail('the cursor should stay in the text after a formatting button')
-    await boldBtn.click()
-    if ((await val()) !== 'Press [Land] now') fail(`Bold button again should remove bold: ${await val()}`)
+    if (!(await isPressed('Bold')) || (await isPressed('Italic'))) fail('Bold (only) should show as pressed for bold text')
+    await fmtBtn('Bold').click()
+    if ((await md()) !== 'Press [Land] now') fail(`Bold button again should remove bold: ${await md()}`)
     await page.keyboard.press('End')
     await page.keyboard.press('Control+u')
     await page.keyboard.type('ok')
-    await page.keyboard.press('Control+Shift+K')
-    await page.keyboard.type('B')
-    if ((await val()) !== 'Press [Land] now__ok[B > ]__') fail(`Ctrl+U then Ctrl+Shift+K: ${await val()}`)
+    if ((await md()) !== 'Press [Land] now__ok__') fail(`Ctrl+U then typing: ${await md()}`)
+    if (!(await isPressed('Underline'))) fail('Underline should show as pressed while typing underlined')
+    await page.keyboard.press('Control+u')
+    await page.keyboard.type(' 5*3 [x]')
+    if ((await md()) !== 'Press [Land] now__ok__ 5\\*3 \\[x\\]') fail(`typed marks should be kept as characters: ${await md()}`)
+    // Superscript is no longer offered.
+    if (await fmtBtn('Superscript').count()) fail('there should be no superscript button')
   }
-  await itemText.fill('Critical step: press [Land] in [Mode > Auto]')
+  // Text for the next checks: a button and a menu path made with the shortcuts.
+  await itemText.fill('Critical step: press Land in Mode > Auto')
+  await selectIn('Land')
+  await page.keyboard.press('Control+k')
+  await selectIn('Mode > Auto')
+  await page.keyboard.press('Control+Shift+K')
+  if ((await md()) !== 'Critical step: press [Land] in [Mode > Auto]') fail(`menu path by Ctrl+Shift+K: ${await md()}`)
   {
     // Critical: red bold text and a red tick box in Run mode, red bold in print. Ticks stay through edit mode.
     await page.getByRole('button', { name: 'Done', exact: true }).click()
@@ -214,7 +243,7 @@ try {
   await page.keyboard.press('Escape')
   const rowsOf = (n) => page.locator('.sec').nth(n).locator('li[data-sortable-item]')
   const textsOf = async (n) => (await rowsOf(n).evaluateAll((els) => els.map((e) =>
-    e.querySelector('textarea')?.value ?? (e.querySelector('.placeholder') ? '_' : e.querySelector('.text').textContent.trim())))).join('')
+    e.querySelector('.rich')?.textContent ?? (e.querySelector('.placeholder') ? '_' : e.querySelector('.text').textContent.trim())))).join('')
   const order = () => textsOf(0)
   if ((await order()) !== 'ABC') fail(`Enter should add rows: expected ABC, got ${await order()}`)
   if (!(await rowBtn(2).evaluate((e) => e === document.activeElement))) fail('Escape should return focus to the row')
