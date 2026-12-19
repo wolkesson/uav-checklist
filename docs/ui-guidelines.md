@@ -43,8 +43,10 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - Edit mode is always visible: an amber bar (*Editing v6*) replaces the toolbar, with **Undo**, the
   ⋯ menu and **Done**. Ticks stay visible but cannot change while editing.
 - **Tap a row to edit it in place**: its text and expected value become fields where they are, with only a line under
-  each (no boxes), and a slim tool line below (indent under the tick box, then type, Move up / down; delete and Done for the row at the right).
-  Type, Move and ⋯ are frameless; only delete (solid red) and Done (yellow) are filled buttons. The row
+  each (no boxes), and a slim tool line below (indent under the tick box, then Move up / down; delete and Done for the row at the right).
+  The tick box itself chooses the item type (`TypeSelect.svelte`): it looks as in Run plus a small yellow chevron
+  badge, and opens a list where each type shows the marker it gives (a dashed box for notes, which have none).
+  Move and ⋯ are frameless; only delete (solid red) and Done (yellow) are filled buttons. The row
   being edited has a thin yellow frame on `--edit-bg`: pale yellow in light, neutral graphite in dark. Move up / down are arrow buttons where there is room (640 px and wider) and a ⋯ menu on phones. The value field shows what was typed; Run and print show it in capitals. Text and
   value stay on one line at every width, the value sized to itself as in Run, so the text wraps nearly
   where it does when running. Only one row (or heading) is edited at a time, framed in the accent colour.

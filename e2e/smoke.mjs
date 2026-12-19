@@ -132,11 +132,17 @@ try {
   if (!(await page.locator('.editbar').textContent()).includes('Editing v12')) fail('edit bar should say Editing v12')
   const rowBtn = (n, sec = 0) => page.locator('.sec').nth(sec).locator('.row-grab').nth(n)
   const itemText = page.getByLabel('Item text')
-  const itemType = page.getByLabel('Item type')
+  // The tick box of the row being edited is the item type dropdown (TypeSelect.svelte).
+  const itemType = page.locator('.active-editor').getByRole('button', { name: /^Item type:/ })
+  const pickType = async (name) => {
+    await itemType.click()
+    await page.getByRole('listbox', { name: 'Item type' }).getByRole('option', { name, exact: true }).click()
+    if ((await itemType.getAttribute('aria-label')) !== `Item type: ${name}`) fail(`item type did not change to ${name}`)
+  }
   await rowBtn(0).click()
   if (!(await itemText.evaluate((e) => e === document.activeElement))) fail('tapping a row should put the cursor in its text')
-  if ((await itemType.inputValue()) !== 'check') fail('new item should be a Check item')
-  await itemType.selectOption('critical')
+  if ((await itemType.getAttribute('aria-label')) !== 'Item type: Check') fail('new item should be a Check item')
+  await pickType('Critical')
   await itemText.fill('Critical step')
   {
     // Critical: red bold text and a red tick box in Run mode, red bold in print. Ticks stay through edit mode.
@@ -164,7 +170,16 @@ try {
 
   // Typing rows: Enter adds a row below; an empty row is removed when it is left; Escape closes.
   await rowBtn(0).click()
-  await itemType.selectOption('check')
+  // Item type by keyboard: Arrow Down opens on the current type (Critical), Arrow Up, Enter; Escape in
+  // the open list closes only the list, not the row.
+  await itemType.focus()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('Escape')
+  if (!(await page.locator('.active-editor').count())) fail('Escape in the item type list closed the row')
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Enter')
+  if ((await itemType.getAttribute('aria-label')) !== 'Item type: Check') fail(`item type by keyboard: got ${await itemType.getAttribute('aria-label')}`)
   await itemText.fill('A')
   await page.keyboard.press('Enter')
   await itemText.fill('B')
@@ -305,7 +320,7 @@ try {
 
   // Caution notes and Notes sections: shown in print, but no tick boxes when running (checked at the end).
   await rowBtn(0).click()
-  await itemType.selectOption('caution')
+  await pickType('Caution')
   await page.locator('.head-btn').nth(1).click()
   await secEdit.getByRole('button', { name: /^Box style/ }).click()
   await page.getByRole('option', { name: 'Notes' }).click()
