@@ -5,20 +5,20 @@ import { chromium } from 'playwright'
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
+import { guardNetwork, isInBrowser, NO_DNS_ARGS } from './network-guard.mjs'
 
 const FILE = pathToFileURL(resolve('dist-single/uav-checklist.html')).href
 const fail = (msg) => { console.error('FAIL:', msg); process.exitCode = 1 }
 
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+const browser = await chromium.launch({ args: NO_DNS_ARGS, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) })
 try {
   const ctx = await browser.newContext({ acceptDownloads: true, reducedMotion: 'reduce' })
+  // Everything is inline: the page may load nothing but itself (ADR 0007). Anything else is blocked.
+  const blocked = await guardNetwork(ctx, (url) => url === FILE || url.startsWith(`${FILE}#`) || isInBrowser(url))
   const page = await ctx.newPage()
   const errors = []
-  const requests = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
-  // Everything is inline: the page must never ask for anything but itself (data: and blob: URLs aside).
-  page.on('request', (r) => { if (!/^(data|blob):/.test(r.url()) && r.url() !== FILE && !r.url().startsWith(`${FILE}#`)) requests.push(r.url()) })
   // CSP violations (the policy is a meta tag in the file).
   await page.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => console.error(`CSP: ${e.violatedDirective} ${e.blockedURI}`)))
 
@@ -77,7 +77,7 @@ try {
   await page.goto(FILE)
   await page.getByText('Saved from file').first().waitFor({ timeout: 3000 }).catch(() => fail('a new checklist was not kept after reopening the file'))
 
-  if (requests.length) fail(`the single file made requests: ${requests.join(', ')}`)
+  if (blocked.length) fail(`the single file tried to reach the network (blocked): ${blocked.join(', ')}`)
   if (errors.length) fail(`page errors: ${errors.join(' | ')}`)
 } catch (e) {
   fail(e.message)

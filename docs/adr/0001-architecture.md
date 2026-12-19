@@ -45,7 +45,7 @@ Date: 2026-11-26 · Status: Accepted
 
 # ADR 0003: Hidden previews list contacts GitHub
 
-Date: 2026-11-27 · Status: Superseded by ADR 0005 (the app no longer contacts GitHub itself)
+Date: 2026-11-27 · Status: Superseded by ADR 0005, removed by ADR 0007
 
 **Decision:** Tapping the version label (bottom right) 10 times opens a list of available
 versions: production and the Cloudflare preview of every open pull request. The list is fetched
@@ -98,7 +98,7 @@ the four colours avoids a data migration.
 
 # ADR 0005: Previews list through a small Worker
 
-Date: 2026-12-06 · Status: Accepted
+Date: 2026-12-06 · Status: Superseded by ADR 0007 (the previews list and the Worker are removed)
 
 **Context:** Some networks block github.com, so the previews list (ADR 0003) failed there, while
 the app itself (on workers.dev) loaded fine. Cloudflare's own API can't be used from the browser:
@@ -139,7 +139,7 @@ bundled in instead of loaded on demand. The file opens straight from disk with a
 
 - Each release attaches `uav-checklist-<version>.html`; the offline zip contains it too.
 - No server means no HTTP headers, so the file carries its Content-Security-Policy as a meta tag:
-  everything inline, `connect-src 'none'`. The hidden previews list therefore shows its offline message.
+  everything inline, `connect-src 'none'`.
 - No service worker and no app install (neither works from `file://`; the file is already local).
 - `e2e/single.mjs` opens the file from `file://` and checks: no requests, no CSP violations, fonts,
   running, JSON / PDF / Word export, Back, and that saved checklists survive reopening the file.
@@ -150,3 +150,33 @@ bundled in instead of loaded on demand. The file opens straight from disk with a
   local files; Firefox may keep it per file location, so a moved or renamed copy can start empty.
   Export / Import of checklist files remains the way to back up and move data.
 - The file is about 1.3 MB. The zip with `serve.mjs` stays for installing the app from a local server.
+
+---
+
+# ADR 0007: No network access, enforced by tests
+
+Date: 2026-12-19 · Status: Accepted · Supersedes ADR 0003 and ADR 0005
+
+**Context:** A customer needs to be certain the app never tries to connect to the network. The
+hidden previews list (ADR 0003, ADR 0005) was the only code that did, through a small Worker.
+
+**Decision:**
+- The previews list, its Worker (`worker/`) and the related code are removed. The version label is
+  plain text. Hosting is static files only again (`wrangler.jsonc` without `main`).
+- No exceptions: the app loads only its own files from where it was opened. The hosted CSP allows
+  only `'self'` (`connect-src 'self'` is needed by the service worker, which caches the app's own
+  files from the same server); the single file's CSP allows no connections (ADR 0006).
+- The modulepreload polyfill is turned off (it was the only network call in the app bundle).
+- Three gates, in CI and in the release build:
+  1. `src/no-network.test.ts`: no network API and no URL to another host in the source; both CSPs
+     contain only local sources; no server code.
+  2. `scripts/check-no-network.mjs` (`npm run check:network`): no network API in the built files,
+     libraries included, outside the service worker; no absolute URL where the browser would load it
+     (HTML attributes, CSS `url()`, resource hints); the single file's CSP forbids connections.
+  3. `e2e/network-guard.mjs`: the e2e tests block and record every request that leaves the app's own
+     files, service worker included, with DNS for other hosts disabled, and fail on any.
+
+**Consequences:** Previews are found through the pull request (its Preview link) instead of the
+app. Any future feature that needs the network would need a new decision and the customer's consent.
+Libraries keep URLs in error messages and XML namespaces (Word export); these are plain strings, never
+loaded, so the build check looks for network APIs and loading contexts rather than every URL.

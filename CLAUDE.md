@@ -43,13 +43,15 @@
   `ConfirmDialog.svelte`, never `alert()`/`confirm()`/`prompt()`.
 
 ## Architecture (see docs/adr/)
-- Static, client-only app (Svelte 5 + TypeScript + Vite). No backend, no external
-  requests, relative paths: the same build must run airgapped. The one exception is the hidden
-  previews list (tap the version label 10 times, `src/lib/previews.ts`): it asks its own site's
-  `api/previews` for open PRs only when opened, and shows a message offline or in the offline
-  package. That endpoint is the only server code, a small Cloudflare Worker (`worker/index.ts`,
-  ADR 0005) that asks GitHub; every other path is a static file. The app contacts no other host;
-  the CSP in `public/_headers` allows only `'self'`.
+- Static, client-only app (Svelte 5 + TypeScript + Vite). No backend, no server code, relative
+  paths: the same build must run airgapped.
+- **No network access, no exceptions** (ADR 0007; customers rely on it). The app loads only its own
+  files from where it was opened: no fetch/XHR/WebSocket/beacons, no URLs to other hosts, no
+  analytics, no update checks, no links that open the internet. The hosted CSP (`public/_headers`)
+  allows only `'self'`; the single file's CSP allows no connections at all. Three gates enforce it
+  and must stay green: `src/no-network.test.ts` (source and CSPs), `npm run check:network` (the
+  built files) and the e2e tests, which block and report every request (`e2e/network-guard.mjs`).
+  Don't add allowlist entries to get a gate green; ask the owner.
 - Data model in `src/lib/model.ts`. Changing it means bumping `SCHEMA_VERSION`,
   adding a migration in `migrate()` and a test that old files still load.
 - Print layout in `src/lib/print/`; Word export (`docx.ts`) must follow the same

@@ -54,8 +54,9 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
 ### Your data stays with you
 - No account, no server and no tracking. Checklists are saved automatically in the browser on your device.
 - Import and export checklists as JSON files to share them or move them between devices.
-- The app makes no requests to the internet. The only exception is a hidden developer list of preview builds,
-  which asks GitHub for open pull requests when you open it.
+- **The app never connects to the internet.** It loads only its own files from where it was opened, and
+  nothing else: no analytics, no update checks, no fonts or libraries from other servers. Automated checks
+  in every build enforce this (see *No network access* below).
 
 ### Works offline, also airgapped
 - Install it to the home screen (Android, iOS, desktop Chrome / Edge); after the first visit it works with no network.
@@ -86,7 +87,8 @@ npm run dev        # http://localhost:5173
 npm run check      # type-check
 npm test           # unit tests
 npm run e2e        # build + browser smoke test with the production security headers,
-                   # then the single HTML file opened from disk
+                   # then the single HTML file opened from disk, then check:network
+npm run check:network  # gate: no network access in dist/ and dist-single/
 npm run build      # static build in dist/
 npm run build:single  # the whole app in one file: dist-single/uav-checklist.html
 ```
@@ -103,24 +105,33 @@ src/lib/print/          print layout engine, print preview, Word export
 samples/                example checklist files
 scripts/                offline packaging + local server
 single-file.ts          extras for the single HTML file build (fonts, icon, CSP)
-worker/                 Cloudflare Worker: /api/previews only (ADR 0005)
 docs/                   architecture decisions, brand, UI guidelines, screenshots
 ```
 
 ### Deploy to Cloudflare (Workers static assets)
 
-`wrangler.jsonc` tells Cloudflare to serve the static build in `dist/`. The only server code is a
-small Worker (`worker/index.ts`) that answers `/api/previews` for the hidden previews list (ADR 0005).
+`wrangler.jsonc` tells Cloudflare to serve the static build in `dist/`; there is no server code.
 In the dashboard, **Workers & Pages → Create → Import a repository** and pick this repo:
 
 - Build command: `npm run build` · Deploy command: `npx wrangler deploy` · Preview command: `npx wrangler preview`
 - Environment variable: `NODE_VERSION=24`
 - The Worker name must match `name` in `wrangler.jsonc` (`uav-checklist`)
-- Secret `GITHUB_TOKEN` (Settings → Variables and Secrets): a fine-grained token with read-only access
-  to public repositories. Without it the previews list usually hits GitHub's rate limit, since
-  Workers share their outgoing addresses.
 
 Every push to `main` deploys; other branches and pull requests get preview URLs.
+
+### No network access
+
+The app must never try to connect to the network (ADR 0007). Three gates check it, and CI and the
+release build stop if one fails:
+
+- `src/no-network.test.ts` (in `npm test`): the source uses no network API (fetch, XMLHttpRequest,
+  WebSocket, EventSource, beacons, WebRTC, workers, …) and contains no URL to another host; the hosted
+  CSP allows only `'self'` and the single file's CSP no connections at all; there is no server code.
+- `npm run check:network`: the same for the built files in `dist/` and `dist-single/`, libraries included.
+  The only code that may request anything is the hosted app's service worker, which caches the app's own
+  files from the same server; the single file has none.
+- The e2e tests run the app in Chromium with every request outside the app's own files blocked and
+  recorded (and no DNS for other hosts), and fail if there was one.
 
 ### Releases
 
