@@ -66,7 +66,7 @@
             {
               "id": "sample-item-06",
               "kind": "check",
-              "text": "Firmware and app versions as approved",
+              "text": "Firmware and app versions as approved ([Settings > About])",
               "expected": "CHECKED"
             },
             {
@@ -215,7 +215,7 @@
             {
               "id": "sample-item-25",
               "kind": "check",
-              "text": "Return-to-home",
+              "text": "Return-to-home: press [RTH]",
               "expected": "ACTIVE",
               "type": "critical"
             },

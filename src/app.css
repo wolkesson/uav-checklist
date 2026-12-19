@@ -104,6 +104,15 @@ input[type=checkbox] { width: auto; accent-color: var(--done); }
 .complete { color: var(--done); font-weight: 700; font-size: 1.2rem; margin-top: 16px; }
 @media print { header, .toolbar { display: none; } }
 
+/* GUI elements in item text (markup.ts): [Land] is a button, [Maps > Download] a menu path.
+   Inline boxes, so they never change the height of a line; a button never wraps inside. */
+.gui-btn {
+  padding: 0 .35em; margin: 0 .05em; border: 1px solid currentColor; border-radius: .3em;
+  font-weight: 600; white-space: nowrap; box-decoration-break: clone; -webkit-box-decoration-break: clone;
+}
+.gui-menu { font-weight: 600; }
+.gui-sep { opacity: .7; }
+
 /* Tooltip for icon-only controls (IconButton, MenuButton): shown on hover (mouse only),
    keyboard focus, and .tip-touch (long-press). Text comes from data-tip.
    Hidden tooltips use display:none so they never widen the page (no sideways scroll). */

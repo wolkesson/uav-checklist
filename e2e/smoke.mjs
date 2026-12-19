@@ -143,7 +143,28 @@ try {
   if (!(await itemText.evaluate((e) => e === document.activeElement))) fail('tapping a row should put the cursor in its text')
   if ((await itemType.getAttribute('aria-label')) !== 'Item type: Check') fail('new item should be a Check item')
   await pickType('Critical')
-  await itemText.fill('Critical step')
+  // Formatting under the text: Ctrl shortcuts and buttons wrap the selection and keep the cursor in the field.
+  {
+    const val = () => itemText.inputValue()
+    await itemText.fill('Press Land now')
+    await itemText.evaluate((e) => e.setSelectionRange(6, 10))
+    await page.keyboard.press('Control+k')
+    if ((await val()) !== 'Press [Land] now') fail(`Ctrl+K should make a GUI button: ${await val()}`)
+    await itemText.evaluate((e) => e.setSelectionRange(13, 16))
+    const boldBtn = page.getByRole('toolbar', { name: 'Formatting' }).getByRole('button', { name: /^Bold/ })
+    await boldBtn.click()
+    if ((await val()) !== 'Press [Land] **now**') fail(`Bold button: ${await val()}`)
+    if (!(await itemText.evaluate((e) => e === document.activeElement))) fail('the cursor should stay in the text after a formatting button')
+    await boldBtn.click()
+    if ((await val()) !== 'Press [Land] now') fail(`Bold button again should remove bold: ${await val()}`)
+    await page.keyboard.press('End')
+    await page.keyboard.press('Control+u')
+    await page.keyboard.type('ok')
+    await page.keyboard.press('Control+Shift+K')
+    await page.keyboard.type('B')
+    if ((await val()) !== 'Press [Land] now__ok[B > ]__') fail(`Ctrl+U then Ctrl+Shift+K: ${await val()}`)
+  }
+  await itemText.fill('Critical step: press [Land] in [Mode > Auto]')
   {
     // Critical: red bold text and a red tick box in Run mode, red bold in print. Ticks stay through edit mode.
     await page.getByRole('button', { name: 'Done', exact: true }).click()
@@ -164,6 +185,10 @@ try {
     await row.waitFor({ timeout: 5000 }).catch(() => fail('critical row missing in print'))
     const p = await row.evaluate((e) => ({ color: getComputedStyle(e).color, weight: getComputedStyle(e).fontWeight }))
     if (p.color !== 'rgb(192, 0, 0)' || Number(p.weight) < 700) fail(`critical item in print should be bold red: ${JSON.stringify(p)}`)
+    // GUI markup: [Land] is a framed button, [Mode > Auto] a menu path with ›, in print as on screen.
+    const btn = row.locator('.gui-btn')
+    if ((await btn.textContent()) !== 'Land' || (await btn.evaluate((e) => getComputedStyle(e).borderTopStyle)) !== 'solid') fail('GUI button missing or not framed in print')
+    if ((await row.locator('.gui-menu').allTextContents()).join('|') !== 'Mode|Auto' || !(await row.locator('.gui-sep').textContent()).includes('›')) fail('menu path not shown in print')
     await page.goBack() // back to the list (as tested at the end)
     await page.locator('.card').first().getByRole('button', { name: 'Edit checklist' }).click()
   }
