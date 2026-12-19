@@ -299,8 +299,7 @@ try {
   await dragTo(handles.nth(2), (await handles.nth(0).boundingBox()).y - 15) // drag C to the top
   if ((await order()) !== 'CBA') fail(`drag reorder: expected CBA, got ${await order()}`)
   await handles.nth(0).click() // a click without dragging edits the row
-  // Wide screens: arrow buttons in the row being edited; focus stays on the arrow.
-  if (await page.getByRole('button', { name: 'Item actions' }).isVisible()) fail('wide screens should show arrows, not the ⋯ menu')
+  // Arrow buttons in the row being edited; focus stays on the arrow.
   await page.getByRole('button', { name: 'Move down', exact: true }).click()
   if ((await order()) !== 'BCA') fail(`arrow reorder: expected BCA, got ${await order()}`)
   if (!(await page.getByRole('button', { name: 'Move down', exact: true }).evaluate((e) => e === document.activeElement))) fail('focus should stay on Move down after a move')
@@ -320,13 +319,15 @@ try {
   const lastBox = await handles.nth(2).boundingBox()
   await dragTo(handles.nth(0), lastBox.y + 40)
   if ((await order()) !== 'BCA') fail(`drag past a group: expected BCA, got ${await order()}`)
-  // Narrow screens: Move up in the row's ⋯ menu; a top-level row jumps over a whole group.
+  // Narrow screens: the arrows too (no ⋯ menu), inside the screen; a top-level row jumps over a whole group.
   const wide = page.viewportSize()
   await page.setViewportSize({ width: 390, height: wide.height })
   await rowBtn(2).click()
-  if (await page.getByRole('button', { name: 'Move up', exact: true }).isVisible()) fail('narrow screens should show the ⋯ menu, not arrows')
-  await page.getByRole('button', { name: 'Item actions' }).click()
-  await page.getByRole('menuitem', { name: 'Move up' }).click()
+  if (await page.getByRole('button', { name: 'Item actions' }).count()) fail('there should be no ⋯ menu in the row')
+  const upBox = await page.getByRole('button', { name: 'Move up', exact: true }).boundingBox()
+  const doneBox = await page.getByRole('button', { name: 'Done with this item' }).boundingBox()
+  if (!upBox || doneBox.x + doneBox.width > 390 || Math.abs(upBox.y - doneBox.y) > 2) fail('on a narrow screen the arrows and Done should share one line inside the screen')
+  await page.getByRole('button', { name: 'Move up', exact: true }).click()
   if ((await order()) !== 'ABC') fail(`Move up in the row: expected ABC, got ${await order()}`)
   await page.setViewportSize(wide)
   // Undo puts it back. Delete always asks; Undo brings the row back.

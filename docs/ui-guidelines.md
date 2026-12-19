@@ -47,7 +47,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   The tick box itself chooses the item type (`TypeSelect.svelte`): it looks as in Run plus a small yellow chevron
   badge, and opens a list where each type shows the marker it gives (a dashed box for notes, which have none).
   Move and ⋯ are frameless; only delete (solid red) and Done (yellow) are filled buttons. The row
-  being edited has a thin yellow frame on `--edit-bg`: pale yellow in light, neutral graphite in dark. Move up / down are arrow buttons where there is room (640 px and wider) and a ⋯ menu on phones. The value field shows what was typed; Run and print show it in capitals. Text and
+  being edited has a thin yellow frame on `--edit-bg`: pale yellow in light, neutral graphite in dark. Move up / down are arrow buttons at every width (no ⋯ menu: they fit on the row's tool line at every width). The value field shows what was typed; Run and print show it in capitals. Text and
   value stay on one line at every width, the value sized to itself as in Run, so the text wraps nearly
   where it does when running. Only one row (or heading) is edited at a time, framed in the accent colour.
 - **Item text and value are WYSIWYG**: the row being edited shows bold, italic, underline, GUI buttons and menu paths
@@ -55,7 +55,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   (pasting nothing, e.g. a picture, leaves the selection alone). A GUI button or menu path is one unit (deleted or
   unwrapped whole). The value can be formatted too, except bold (it is bold already). Headings stay plain text fields.
 - **Formatting buttons** sit under the text of the row being edited: Bold, Italic, Underline, GUI button ("ABC" in a
-  frame) and Screen text or menu path ("ABC" alone; one word or item is screen text, stored as `{Settings}`), and Undo at the end. Tooltips name
+  frame) and Screen text or menu path ("ABC" alone; one word or item is screen text, stored as `{Settings}`), and Undo at the end, set apart by a thin vertical line. Tooltips name
   the shortcut (mouse and keyboard only: no long-press tooltip here, it would cover the text being typed). Like a word
   processor they show as pressed (`aria-pressed`) when the text at the cursor or selection has that format, apply it to
   the selection, remove it when pressed again, and never take the cursor out of the field. With nothing selected,

@@ -387,7 +387,8 @@
                     disabled={formatDisabled(b.format)}
                     onclick={() => { checkpoint(); (inValue ? richValue : richText)?.command(b.format) }} />
                 {/each}
-                <span class="sp"></span>
+                <!-- Undo is not formatting: a thin line sets it apart. -->
+                <span class="sep" role="separator" aria-orientation="vertical"></span>
                 <IconButton icon={Undo2} label="Undo ({isMac ? '⌘Z' : 'Ctrl+Z'})" variant="plain" touchTip={false} tipAlign="end"
                   disabled={!undoSize} onclick={() => undoLast(true)} />
               </div>
@@ -399,17 +400,10 @@
                     label={item.indent === 1 ? 'Remove indent' : 'Indent under the row above'}
                     onclick={() => { checkpoint(); setIndent(item, item.indent !== 1); touch(c) }} />
                 </span>
-                <!-- Moving without dragging (WCAG 2.5.7); dragging the row is the usual way.
-                     Arrow buttons where there is room, a ⋯ menu on phones. -->
+                <!-- Moving without dragging (WCAG 2.5.7); dragging the row is the usual way. -->
                 <span class="e-move">
                   <IconButton icon={ArrowUp} variant="plain" label="Move up" disabled={!canMoveItem(c.sections, item.id, -1)} onclick={() => move('item', item.id, -1)} />
                   <IconButton icon={ArrowDown} variant="plain" label="Move down" disabled={!canMoveItem(c.sections, item.id, 1)} onclick={() => move('item', item.id, 1)} />
-                </span>
-                <span class="e-move-menu">
-                  <MenuButton label="Item actions" id="item-tools" plain items={[
-                    { label: 'Move up', icon: ArrowUp, disabled: !canMoveItem(c.sections, item.id, -1), onselect: () => move('item', item.id, -1) },
-                    { label: 'Move down', icon: ArrowDown, disabled: !canMoveItem(c.sections, item.id, 1), onselect: () => move('item', item.id, 1) },
-                  ]} />
                 </span>
                 <span class="sp"></span>
                 <IconButton icon={Trash2} label="Delete item" variant="danger" onclick={() => askDeleteItem(item)} />
@@ -585,7 +579,7 @@
   .active-editor :global(.rich.e-expected:empty::before) { font-family: var(--font-sans); font-weight: 400; text-transform: none; letter-spacing: normal; }
   /* Formatting buttons, starting under the text: past the 24 px marker slot and its 10 px gap. */
   .e-format { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding-left: 30px; margin-top: 6px; }
-  .e-format .sp { flex: 1; }
+  .e-format .sep { flex: none; width: 1px; height: 24px; margin: 0 6px; background: var(--border); }
   /* Touch screens: 44 px targets, in a bar floating just above the row (over the row above it), where
      iOS's Cut / Copy / Paste menu, shown under the selection, doesn't cover it. */
   @media (pointer: coarse) {
@@ -595,16 +589,13 @@
       flex-wrap: nowrap; gap: 0; background: var(--edit-bg); border: 1px solid var(--accent); border-radius: 8px;
       box-shadow: 0 2px 8px rgb(0 0 0 / .25);
     }
-    .e-format .sp { flex: none; width: 8px; }
     .e-format :global(.icon-btn) { min-width: 44px; height: 44px; }
   }
   .e-bar { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
   /* The 32 px frameless button centred under the 24 px marker slot. */
   .e-indent { flex: none; margin-left: -4px; }
   .e-bar .sp { flex: 1; }
-  .e-move, .e-move-menu { display: flex; gap: 6px; }
-  .e-move { display: none; }
-  @media (min-width: 640px) { .e-move { display: flex; } .e-move-menu { display: none; } }
+  .e-move { display: flex; gap: 6px; }
   .sec-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px; margin: 20px 0 0; border-radius: 4px 4px 0 0; }
   .sec-tools { display: flex; gap: 6px; flex: none; }
   .sec-edit .sec-title { flex: 1 1 100%; margin: 0; order: 0; font-size: 1.1rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
