@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { tick, untrack } from 'svelte'
-  import { ArrowDown, ArrowLeft, ArrowUp, Check, CircleCheck, FilePlus, Info, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, Share, SquarePen, Trash2, TriangleAlert, Undo2 } from '@lucide/svelte'
+  import { onMount, tick, untrack, type Component } from 'svelte'
+  import { ArrowDown, ArrowLeft, ArrowUp, Bold, Check, CircleCheck, FilePlus, Info, Italic, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, Share, SquarePen, Trash2, TriangleAlert, Underline, Undo2 } from '@lucide/svelte'
   import { isStep, itemType, newSection, SECTION_STYLES, setIndent, setItemType, type Checklist, type ChecklistItem, type ChecklistSection, type ItemType, type SectionStyle } from '../model'
   import { touch } from '../store.svelte'
   import { plainText } from '../markup'
@@ -10,7 +10,12 @@
   import { addItemAfter, canMoveItem, isEmptyItem, moveItemBy, moveSectionBy, restore, snapshotOf, UndoStack } from '../edit'
   import Markup from './Markup.svelte'
   import TypeSelect from './TypeSelect.svelte'
+  import { formatForKey, FORMATS, shortcutLabel, type Format } from '../format'
+  import RichText, { NO_FORMAT, type FormatState } from './RichText.svelte'
+  import { caretAtEnd, caretAtStart, caretToEnd } from '../richtext'
   import IconButton from './IconButton.svelte'
+  import GuiIcon from './GuiIcon.svelte'
+  import GuiButtonIcon from './GuiButtonIcon.svelte'
   import MenuButton, { type MenuItem } from './MenuButton.svelte'
   import ConfirmDialog from './ConfirmDialog.svelte'
   import EditRevisionDialog from './EditRevisionDialog.svelte'
@@ -87,13 +92,23 @@
     undo.push(snapshotOf(c))
     undoSize = undo.size
   }
-  function undoLast() {
+  /** keepRow: from the row being edited (its Undo button or Ctrl / ⌘ + Z), which then stays open. */
+  function undoLast(keepRow = false) {
     const s = undo.pop(snapshotOf(c))
     undoSize = undo.size
     if (!s) return
+    const keep = keepRow ? active : null
     active = null
     restore(c, s)
     touch(c)
+    // The row stays open if it still exists.
+    if (keep?.kind === 'item' && findItem(keep.id)) active = keep
+    typedSinceUndo = false
+  }
+  /** Typing after an undo starts a new undo step (the row's own checkpoint was used up). */
+  let typedSinceUndo = true
+  function typed() {
+    if (!typedSinceUndo) { checkpoint(); typedSinceUndo = true }
   }
 
   // ---- the row or heading being edited ------------------------------------------------------------
@@ -120,9 +135,9 @@
     active = next
     await tick()
     if (focus === 'text' && next) {
-      const el = document.querySelector<HTMLInputElement | HTMLTextAreaElement>('.active-editor .e-text')
-      el?.focus()
-      el?.setSelectionRange(el.value.length, el.value.length)
+      const el = document.querySelector<HTMLElement>('.active-editor .e-text')
+      if (el instanceof HTMLInputElement) { el.focus(); el.setSelectionRange(el.value.length, el.value.length) }
+      else if (el) caretToEnd(el)
     } else if (focus === 'row' && focusId) {
       document.querySelector<HTMLElement>(`[data-edit-id="${CSS.escape(focusId)}"]`)?.focus()
     }
@@ -194,8 +209,16 @@
 
   /** Keys in the row being edited: Enter adds a row below, Escape closes, arrows at the ends change row. */
   function rowKey(e: KeyboardEvent, s: ChecklistSection, item: ChecklistItem) {
-    const el = e.currentTarget as HTMLInputElement | HTMLTextAreaElement
-    if (e.key === 'Enter' && !e.isComposing) {
+    const el = e.currentTarget as HTMLElement
+    const f = el.isContentEditable ? formatForKey(e) : undefined
+    if (f) {
+      e.preventDefault()
+      checkpoint()
+      richFor(el)?.command(f)
+    } else if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
+      e.preventDefault()
+      undoLast(true)
+    } else if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault()
       addItem(s, s.items.indexOf(item))
     } else if (e.key === 'Escape') {
@@ -205,8 +228,8 @@
       e.preventDefault()
       move('item', item.id, e.key === 'ArrowUp' ? -1 : 1, 'text')
     } else if (el.classList.contains('e-text') && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
-      const atStart = el.selectionStart === 0 && el.selectionEnd === 0
-      const atEnd = el.selectionStart === el.value.length
+      const atStart = caretAtStart(el)
+      const atEnd = caretAtEnd(el)
       const flat = c.sections.flatMap((x) => x.items)
       const i = flat.indexOf(item)
       const to = e.key === 'ArrowUp' ? (atStart ? flat[i - 1] : undefined) : (atEnd ? flat[i + 1] : undefined)
@@ -221,19 +244,38 @@
     if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); activate(null, 'row') }
   }
 
-  /** The item text box grows with its text; line breaks are not part of an item. */
-  function autosize(el: HTMLTextAreaElement) {
-    const fit = () => { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px` }
-    fit()
-    el.addEventListener('input', fit)
-    const ro = new ResizeObserver(fit)
-    ro.observe(el)
-    return { destroy() { el.removeEventListener('input', fit); ro.disconnect() } }
+  // Formatting (format.ts): the buttons under the text and Ctrl / ⌘ shortcuts. The text field
+  // reports the formatting at the caret, which the buttons show as pressed, as word processors do.
+  // GUI button: "ABC" in a frame; menu path / screen text: "ABC" alone (GuiIcon.svelte).
+  const FORMAT_ICON: Record<Format, Component<{ size?: number | string; 'aria-hidden'?: boolean | 'true' }>> = { bold: Bold, italic: Italic, underline: Underline, button: GuiButtonIcon, menu: GuiIcon }
+  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
+  const formatButtons = FORMATS.map((f) => ({ ...f, icon: FORMAT_ICON[f.format], tip: `${f.label} (${shortcutLabel(f, isMac)})` }))
+  // Text and value are both rich fields; the toolbar acts on the one the cursor is (or was last) in.
+  let richText: RichText | undefined = $state()
+  let richValue: RichText | undefined = $state()
+  let inValue = $state(false)
+  const richFor = (el: HTMLElement) => (el.classList.contains('e-expected') ? richValue : richText)
+  let fmt: FormatState = $state(NO_FORMAT)
+  const pressed = (f: Format) => fmt[f]
+  const formatDisabled = (f: Format) =>
+    (f === 'bold' && inValue) || (fmt.inGui && (f === 'bold' || f === 'italic' || f === 'underline'))
+
+  // On touch screens the toolbar floats just above the row (CSS), out of the way of the system's
+  // Cut / Copy / Paste menu, which iOS shows under the selection. Keep it in view when typing starts
+  // (the system only scrolls the caret into view) and when the keyboard opens.
+  function revealToolbar() {
+    if (!window.matchMedia('(pointer: coarse)').matches) return
+    const bar = document.querySelector<HTMLElement>('.active-editor .e-format')
+    if (!bar) return
+    const top = (window.visualViewport?.offsetTop ?? 0) + 8
+    const r = bar.getBoundingClientRect()
+    if (r.top < top) window.scrollBy(0, r.top - top)
   }
-  function textInput(item: ChecklistItem) {
-    if (item.text.includes('\n')) item.text = item.text.replace(/\s*\n\s*/g, ' ')
-    touch(c)
-  }
+  const revealSoon = () => setTimeout(revealToolbar, 350) // after the keyboard's own scrolling
+  onMount(() => {
+    window.visualViewport?.addEventListener('resize', revealSoon)
+    return () => window.visualViewport?.removeEventListener('resize', revealSoon)
+  })
 
   // Box style options with the colour of the printed box.
   const STYLE_COLOR: Record<SectionStyle, string | undefined> = {
@@ -328,14 +370,17 @@
             <div class="row active-editor" class:info-row={!isStep(s, item)} role="group" aria-label="Edit item" onfocusin={checkpoint} onkeydown={editorKey}>
               <!-- The marker itself chooses the item type (try-out, see TypeSelect.svelte). -->
               <TypeSelect value={itemType(item)} onchange={(t) => setType(item, t)} />
-              <textarea class="e-text" rows="1" use:autosize bind:value={item.text} placeholder="New item" aria-label="Item text"
-                oninput={() => textInput(item)} onkeydown={(e) => rowKey(e, s, item)}></textarea>
+              <RichText bind:this={richText} class="e-text" value={item.text} label="Item text" placeholder="New item"
+                onchange={(md) => { typed(); item.text = md; touch(c) }} onstate={(st) => (fmt = st)} onfocus={() => { inValue = false; revealSoon() }}
+                onkeydown={(e) => rowKey(e, s, item)} />
               <span class="dots"></span>
               <!-- Sized to the value, as in Run, so the text wraps where it does when running. -->
-              <input class="e-expected" bind:value={item.expected} placeholder="Expected" aria-label="Expected value"
-                style:width="{Math.max(item.expected?.length ?? 0, 8) * 1.04 + 0.5}ch"
-                oninput={() => touch(c)} onkeydown={(e) => rowKey(e, s, item)} />
-              <div class="e-bar">
+              <RichText bind:this={richValue} class="e-expected" value={item.expected ?? ''} label="Expected value" placeholder="Expected" noBold
+                onchange={(md) => { typed(); item.expected = md; touch(c) }} onstate={(st) => (fmt = st)} onfocus={() => { inValue = true; revealSoon() }}
+                onkeydown={(e) => rowKey(e, s, item)} />
+              <!-- One line of tools under the text: indent + formatting | move | undo, then delete and done.
+                   On touch screens the formatting (with its own Undo) floats just above the row instead. -->
+              <div class="e-bar item-bar">
                 <!-- Under the tick box: indenting moves the box. -->
                 <span class="e-indent">
                   <!-- Points the way it will move the row: in when at the left edge, out when indented. -->
@@ -343,17 +388,27 @@
                     label={item.indent === 1 ? 'Remove indent' : 'Indent under the row above'}
                     onclick={() => { checkpoint(); setIndent(item, item.indent !== 1); touch(c) }} />
                 </span>
-                <!-- Moving without dragging (WCAG 2.5.7); dragging the row is the usual way.
-                     Arrow buttons where there is room, a ⋯ menu on phones. -->
+                <!-- Pressing a button doesn't take the cursor out of the field. On a desktop the toolbar is
+                     display: contents, so Undo can sit after the move arrows (CSS order). -->
+                <!-- svelte-ignore a11y_interactive_supports_focus (the buttons inside take focus; mousedown only keeps the cursor in the field) -->
+                <div class="e-format" role="toolbar" aria-label="Formatting" onmousedown={(e) => e.preventDefault()}>
+                  {#each formatButtons as b (b.format)}
+                    <IconButton icon={b.icon} label={b.tip} variant="plain" touchTip={false} pressed={pressed(b.format)}
+                      disabled={formatDisabled(b.format)}
+                      onclick={() => { checkpoint(); (inValue ? richValue : richText)?.command(b.format) }} />
+                  {/each}
+                  <!-- Undo is not formatting: a thin line sets it apart. -->
+                  <span class="sep sep-undo" role="separator" aria-orientation="vertical"></span>
+                  <span class="e-undo">
+                    <IconButton icon={Undo2} label="Undo ({isMac ? '⌘Z' : 'Ctrl+Z'})" variant="plain" touchTip={false}
+                      disabled={!undoSize} onclick={() => undoLast(true)} />
+                  </span>
+                </div>
+                <span class="sep sep-move" aria-hidden="true"></span>
+                <!-- Moving without dragging (WCAG 2.5.7); dragging the row is the usual way. -->
                 <span class="e-move">
                   <IconButton icon={ArrowUp} variant="plain" label="Move up" disabled={!canMoveItem(c.sections, item.id, -1)} onclick={() => move('item', item.id, -1)} />
                   <IconButton icon={ArrowDown} variant="plain" label="Move down" disabled={!canMoveItem(c.sections, item.id, 1)} onclick={() => move('item', item.id, 1)} />
-                </span>
-                <span class="e-move-menu">
-                  <MenuButton label="Item actions" id="item-tools" plain items={[
-                    { label: 'Move up', icon: ArrowUp, disabled: !canMoveItem(c.sections, item.id, -1), onselect: () => move('item', item.id, -1) },
-                    { label: 'Move down', icon: ArrowDown, disabled: !canMoveItem(c.sections, item.id, 1), onselect: () => move('item', item.id, 1) },
-                  ]} />
                 </span>
                 <span class="sp"></span>
                 <IconButton icon={Trash2} label="Delete item" variant="danger" onclick={() => askDeleteItem(item)} />
@@ -472,12 +527,16 @@
   .caution .expected { color: var(--caution); }
   /* Warning: red tint and bar plus a triangle icon, bold red text. */
   .warning .info-row { background: var(--warning-tint); box-shadow: inset 6px 0 0 var(--warning-bar); }
-  .warning .mark, .warning .text, .warning .expected, .warning .e-text, .warning .e-expected { color: var(--warning); font-weight: 700; }
+  .warning .mark, .warning .text, .warning .expected, .warning .e-text, .warning :global(.e-expected) { color: var(--warning); font-weight: 700; }
+  .warning :global(.rich) { color: var(--warning); }
   /* Abort: stop icon and bold red text, no tint, so it never looks like a red (emergency) section. */
   .abort .mark { color: var(--abort); }
-  .abort .expected, .abort .text, .abort .e-text, .abort .e-expected { color: var(--abort); font-weight: 700; }
+  .abort .expected, .abort .text, .abort .e-text, .abort :global(.e-expected) { color: var(--abort); font-weight: 700; }
+  .abort :global(.rich) { color: var(--abort); }
   /* Critical: red bold text and a red tick box (same as in print). */
-  .critical .text, .critical .expected, .critical .e-text, .critical .e-expected { color: var(--critical); font-weight: 700; }
+  .critical .text, .critical .expected, .critical .e-text, .critical :global(.e-expected) { color: var(--critical); font-weight: 700; }
+  /* The text field shows only its own formatting, so Bold reads true: the row's bold returns in Run. */
+  .critical :global(.rich) { color: var(--critical); }
   .critical input[type=checkbox], .critical .tickbox { --tick: var(--critical); border-color: var(--critical); }
 
   /* ---- edit mode ---------------------------------------------------------------------------- */
@@ -512,25 +571,61 @@
   .active-editor .mark { min-height: 26px; }
   /* No box round the fields, just a line under each (muted, so it meets 3:1). The negative margin
      cancels padding and line, so the text sits where it does in Run and wraps the same. */
-  .e-text, .e-expected {
+  .active-editor :global(.rich.e-text), .active-editor :global(.rich.e-expected) {
     min-width: 0; border: none; border-bottom: 1px solid var(--muted); border-radius: 0; margin: -3px -5px -4px;
     background: transparent; padding: 3px 5px; font: inherit; color: inherit; min-height: 0;
   }
-  .e-text::placeholder, .e-expected::placeholder { color: var(--muted); opacity: 1; }
-  .e-text:focus-visible, .e-expected:focus-visible { outline: none; border-bottom: 2px solid var(--focus); margin-bottom: -5px; }
+  .active-editor :global(.rich:focus) { outline: none; border-bottom: 2px solid var(--focus); margin-bottom: -5px; }
   /* One line, as in Run: [mark][text][dots, their 12 px minimum][value sized to itself, at most half]. */
-  textarea.e-text { flex: 1 1 0; resize: none; overflow: hidden; line-height: 1.35; display: block; }
+  .active-editor :global(.rich.e-text) { flex: 1 1 0; line-height: 1.35; display: block; }
   .active-editor .dots { flex: 0 0 12px; align-self: flex-start; height: 1.35em; }
   /* As typed (Run and print show it in capitals); top-aligned with the text box, same line height. */
-  .e-expected { flex: none; max-width: 50%; text-align: right; line-height: 1.35; font-family: var(--font-mono); font-weight: 700; letter-spacing: .02em; }
-  .e-expected::placeholder { font-family: var(--font-sans); font-weight: 400; text-transform: none; letter-spacing: normal; }
+  .active-editor :global(.rich.e-expected) { flex: none; display: block; min-width: 8ch; max-width: 50%; text-align: right; line-height: 1.35; font-family: var(--font-mono); font-weight: 700; letter-spacing: .02em; }
+  .active-editor :global(.rich.e-expected:empty::before) { font-family: var(--font-sans); font-weight: 400; text-transform: none; letter-spacing: normal; }
+  /* Formatting buttons, starting under the text: past the 24 px marker slot and its 10 px gap. */
+  /* The row's tool line (desktop): indent, formatting | move up / down | undo, then delete and done.
+     The toolbar is display: contents, so its buttons and Undo take part in this order. */
+  .e-format { display: contents; }
+  .sep { flex: none; width: 1px; height: 24px; margin: 0 4px; background: var(--border); }
+  .item-bar .e-indent { order: 1; }
+  .item-bar .e-format > :global(.icon-btn) { order: 2; }
+  .item-bar .sep-move { order: 3; }
+  .item-bar .e-move { order: 4; }
+  .item-bar .sep-undo { order: 5; }
+  .item-bar .e-undo { order: 6; display: flex; }
+  .item-bar .sp { order: 7; }
+  .item-bar > :global(.icon-btn) { order: 8; }
+  .e-bar.item-bar { gap: 2px; }
+  .item-bar > :global(.icon-btn.danger) { margin-left: 4px; }
+  .item-bar > :global(.icon-btn.primary) { margin-left: 6px; }
+  /* Narrow window with a mouse: two lines, formatting | undo, then indent, move, delete and done. */
+  @media (max-width: 639px) and (pointer: fine) {
+    .item-bar .e-format > :global(.icon-btn) { order: 1; }
+    .item-bar .sep-undo { order: 2; }
+    .item-bar .e-undo { order: 3; }
+    .item-bar::before { content: ''; flex-basis: 100%; order: 4; }
+    .item-bar .e-indent { order: 5; }
+    .item-bar .e-move { order: 6; }
+    .item-bar .sep-move { display: none; }
+  }
+  /* Touch screens: the formatting and its Undo in a bar floating just above the row (over the row above it),
+     where iOS's Cut / Copy / Paste menu, shown under the selection, doesn't cover it; 44 px targets. */
+  @media (pointer: coarse) {
+    .run li .row.active-editor { position: relative; }
+    .e-format {
+      display: flex; align-items: center; position: absolute; bottom: calc(100% + 4px); left: 8px; z-index: 20;
+      padding: 2px 4px; background: var(--edit-bg); border: 1px solid var(--accent); border-radius: 8px;
+      box-shadow: 0 2px 8px rgb(0 0 0 / .25);
+    }
+    .e-format :global(.icon-btn) { min-width: 44px; height: 44px; }
+    .item-bar .sep-move { display: none; }
+    .e-bar.item-bar { gap: 6px; }
+  }
   .e-bar { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
   /* The 32 px frameless button centred under the 24 px marker slot. */
   .e-indent { flex: none; margin-left: -4px; }
   .e-bar .sp { flex: 1; }
-  .e-move, .e-move-menu { display: flex; gap: 6px; }
-  .e-move { display: none; }
-  @media (min-width: 640px) { .e-move { display: flex; } .e-move-menu { display: none; } }
+  .e-move { display: flex; gap: 6px; }
   .sec-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px; margin: 20px 0 0; border-radius: 4px 4px 0 0; }
   .sec-tools { display: flex; gap: 6px; flex: none; }
   .sec-edit .sec-title { flex: 1 1 100%; margin: 0; order: 0; font-size: 1.1rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }

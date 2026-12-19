@@ -143,7 +143,92 @@ try {
   if (!(await itemText.evaluate((e) => e === document.activeElement))) fail('tapping a row should put the cursor in its text')
   if ((await itemType.getAttribute('aria-label')) !== 'Item type: Check') fail('new item should be a Check item')
   await pickType('Critical')
-  await itemText.fill('Critical step')
+  // WYSIWYG text: the field shows the formatting and stores markup (data-markup). Shortcuts and the
+  // buttons under the text toggle the selection's format; the buttons show the format at the cursor.
+  const md = () => itemText.getAttribute('data-markup')
+  const selectIn = (text, field = itemText) => field.evaluate((root, text) => {
+    const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const i = n.textContent.indexOf(text)
+      if (i < 0) continue
+      const r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + text.length)
+      getSelection().removeAllRanges(); getSelection().addRange(r)
+      return true
+    }
+    return false
+  }, text)
+  const fmtBtn = (name) => page.getByRole('toolbar', { name: 'Formatting' }).getByRole('button', { name: new RegExp(`^${name}`) })
+  const isPressed = async (name) => (await fmtBtn(name).getAttribute('aria-pressed')) === 'true'
+  {
+    await itemText.fill('Press Land now')
+    await selectIn('Land')
+    await page.keyboard.press('Control+k')
+    if ((await md()) !== 'Press [Land] now') fail(`Ctrl+K should make a GUI button: ${await md()}`)
+    if (!(await itemText.locator('.gui-btn').count())) fail('the GUI button should show as a button while editing')
+    if (!(await isPressed('GUI button'))) fail('GUI button should show as pressed for the selected button')
+    await page.keyboard.press('Control+k')
+    if ((await md()) !== 'Press Land now') fail(`Ctrl+K again should turn the button back into text: ${await md()}`)
+    await page.keyboard.press('Control+k')
+    await selectIn('now')
+    await fmtBtn('Bold').click()
+    if ((await md()) !== 'Press [Land] **now**') fail(`Bold button: ${await md()}`)
+    if (!(await itemText.evaluate((e) => e === document.activeElement))) fail('the cursor should stay in the text after a formatting button')
+    if (!(await isPressed('Bold')) || (await isPressed('Italic'))) fail('Bold (only) should show as pressed for bold text')
+    await fmtBtn('Bold').click()
+    if ((await md()) !== 'Press [Land] now') fail(`Bold button again should remove bold: ${await md()}`)
+    await page.keyboard.press('End')
+    await page.keyboard.press('Control+u')
+    await page.keyboard.type('ok')
+    if ((await md()) !== 'Press [Land] now__ok__') fail(`Ctrl+U then typing: ${await md()}`)
+    if (!(await isPressed('Underline'))) fail('Underline should show as pressed while typing underlined')
+    await page.keyboard.press('Control+u')
+    await page.keyboard.type(' 5*3 [x]')
+    if ((await md()) !== 'Press [Land] now__ok__ 5\\*3 \\[x\\]') fail(`typed marks should be kept as characters: ${await md()}`)
+    // Superscript is no longer offered.
+    if (await fmtBtn('Superscript').count()) fail('there should be no superscript button')
+    // Menu path with the caret anywhere in "a > b": no selection needed (hard on a phone).
+    await itemText.fill('Safety > Obs. avoidance')
+    await selectIn('Obs')
+    await page.evaluate(() => getSelection().collapseToStart())
+    await fmtBtn('Screen text').click()
+    if ((await md()) !== '[Safety > Obs. avoidance]') fail(`Menu path at the caret should take the whole path: ${await md()}`)
+    // Undo in the row: restores the text and keeps the row open; Ctrl+Z too.
+    await fmtBtn('Undo').click()
+    if (!(await itemText.isVisible()) || (await md()) !== 'Safety > Obs. avoidance') fail(`Undo in the row: ${await md()}`)
+    await itemText.focus()
+    await page.keyboard.press('End')
+    await page.keyboard.type('!')
+    await page.keyboard.press('Control+z')
+    if ((await md()) !== 'Safety > Obs. avoidance') fail(`Ctrl+Z in the text should undo typing: ${await md()}`)
+    // Pasting nothing (e.g. a picture on the clipboard) keeps the selected text.
+    await selectIn('Safety')
+    await itemText.evaluate((e) => e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true })))
+    if ((await md()) !== 'Safety > Obs. avoidance') fail(`an empty paste deleted the selection: ${await md()}`)
+    // A lone word is screen text: {Safety}; pressing again turns it back into text.
+    await itemText.fill('Tap the Safety tab')
+    await selectIn('Safety')
+    await page.evaluate(() => getSelection().collapseToStart())
+    await fmtBtn('Screen text').click()
+    if ((await md()) !== 'Tap the {Safety} tab') fail(`screen text for a lone word: ${await md()}`)
+    if (!(await isPressed('Screen text'))) fail('Screen text should show as pressed for screen text')
+    await fmtBtn('Screen text').click()
+    if ((await md()) !== 'Tap the Safety tab') fail(`Screen text again should turn it back into text: ${await md()}`)
+    // The value can be formatted too, except bold (it is bold already).
+    const value = page.getByLabel('Expected value')
+    await value.fill('Set to auto')
+    await selectIn('auto', value)
+    await page.keyboard.press('Control+i')
+    if ((await value.getAttribute('data-markup')) !== 'Set to *auto*') fail(`italic in the value: ${await value.getAttribute('data-markup')}`)
+    if (!(await fmtBtn('Bold').isDisabled())) fail('Bold should be disabled in the value field')
+    await value.fill('')
+  }
+  // Text for the next checks: a button and a menu path made with the shortcuts.
+  await itemText.fill('Critical step: press Land in Mode > Auto')
+  await selectIn('Land')
+  await page.keyboard.press('Control+k')
+  await selectIn('Mode > Auto')
+  await page.keyboard.press('Control+Shift+K')
+  if ((await md()) !== 'Critical step: press [Land] in [Mode > Auto]') fail(`menu path by Ctrl+Shift+K: ${await md()}`)
   {
     // Critical: red bold text and a red tick box in Run mode, red bold in print. Ticks stay through edit mode.
     await page.getByRole('button', { name: 'Done', exact: true }).click()
@@ -164,6 +249,10 @@ try {
     await row.waitFor({ timeout: 5000 }).catch(() => fail('critical row missing in print'))
     const p = await row.evaluate((e) => ({ color: getComputedStyle(e).color, weight: getComputedStyle(e).fontWeight }))
     if (p.color !== 'rgb(192, 0, 0)' || Number(p.weight) < 700) fail(`critical item in print should be bold red: ${JSON.stringify(p)}`)
+    // GUI markup: [Land] is a framed button, [Mode > Auto] a menu path with ›, in print as on screen.
+    const btn = row.locator('.gui-btn')
+    if ((await btn.textContent()) !== 'Land' || (await btn.evaluate((e) => getComputedStyle(e).borderTopStyle)) !== 'solid') fail('GUI button missing or not framed in print')
+    if ((await row.locator('.gui-menu').allTextContents()).join('|') !== 'Mode|Auto' || !(await row.locator('.gui-sep').textContent()).includes('›')) fail('menu path not shown in print')
     await page.goBack() // back to the list (as tested at the end)
     await page.locator('.card').first().getByRole('button', { name: 'Edit checklist' }).click()
   }
@@ -189,7 +278,7 @@ try {
   await page.keyboard.press('Escape')
   const rowsOf = (n) => page.locator('.sec').nth(n).locator('li[data-sortable-item]')
   const textsOf = async (n) => (await rowsOf(n).evaluateAll((els) => els.map((e) =>
-    e.querySelector('textarea')?.value ?? (e.querySelector('.placeholder') ? '_' : e.querySelector('.text').textContent.trim())))).join('')
+    e.querySelector('.rich')?.textContent ?? (e.querySelector('.placeholder') ? '_' : e.querySelector('.text').textContent.trim())))).join('')
   const order = () => textsOf(0)
   if ((await order()) !== 'ABC') fail(`Enter should add rows: expected ABC, got ${await order()}`)
   if (!(await rowBtn(2).evaluate((e) => e === document.activeElement))) fail('Escape should return focus to the row')
@@ -210,8 +299,18 @@ try {
   await dragTo(handles.nth(2), (await handles.nth(0).boundingBox()).y - 15) // drag C to the top
   if ((await order()) !== 'CBA') fail(`drag reorder: expected CBA, got ${await order()}`)
   await handles.nth(0).click() // a click without dragging edits the row
-  // Wide screens: arrow buttons in the row being edited; focus stays on the arrow.
-  if (await page.getByRole('button', { name: 'Item actions' }).isVisible()) fail('wide screens should show arrows, not the ⋯ menu')
+  // Arrow buttons in the row being edited; focus stays on the arrow.
+  {
+    // Desktop: one tool line in this order: indent, formatting | move up / down | undo, delete, done.
+    const tools = [page.getByRole('button', { name: /^(Indent under|Remove indent)/ }), fmtBtn('Bold'), fmtBtn('Screen text'),
+      page.getByRole('button', { name: 'Move up', exact: true }), fmtBtn('Undo'),
+      page.getByRole('button', { name: 'Delete item' }), page.getByRole('button', { name: 'Done with this item' })]
+    const boxes = []
+    for (const t of tools) boxes.push(await t.boundingBox())
+    const oneLine = boxes.every((b) => b && Math.abs(b.y + b.height / 2 - (boxes[0].y + boxes[0].height / 2)) < 3)
+    const inOrder = boxes.every((b, i) => !i || b.x > boxes[i - 1].x)
+    if (!oneLine || !inOrder) fail(`desktop row tools should be one line: indent, formatting | move | undo, delete, done: ${JSON.stringify(boxes.map((b) => b && [Math.round(b.x), Math.round(b.y)]))}`)
+  }
   await page.getByRole('button', { name: 'Move down', exact: true }).click()
   if ((await order()) !== 'BCA') fail(`arrow reorder: expected BCA, got ${await order()}`)
   if (!(await page.getByRole('button', { name: 'Move down', exact: true }).evaluate((e) => e === document.activeElement))) fail('focus should stay on Move down after a move')
@@ -231,13 +330,15 @@ try {
   const lastBox = await handles.nth(2).boundingBox()
   await dragTo(handles.nth(0), lastBox.y + 40)
   if ((await order()) !== 'BCA') fail(`drag past a group: expected BCA, got ${await order()}`)
-  // Narrow screens: Move up in the row's ⋯ menu; a top-level row jumps over a whole group.
+  // Narrow screens: the arrows too (no ⋯ menu), inside the screen; a top-level row jumps over a whole group.
   const wide = page.viewportSize()
   await page.setViewportSize({ width: 390, height: wide.height })
   await rowBtn(2).click()
-  if (await page.getByRole('button', { name: 'Move up', exact: true }).isVisible()) fail('narrow screens should show the ⋯ menu, not arrows')
-  await page.getByRole('button', { name: 'Item actions' }).click()
-  await page.getByRole('menuitem', { name: 'Move up' }).click()
+  if (await page.getByRole('button', { name: 'Item actions' }).count()) fail('there should be no ⋯ menu in the row')
+  const upBox = await page.getByRole('button', { name: 'Move up', exact: true }).boundingBox()
+  const doneBox = await page.getByRole('button', { name: 'Done with this item' }).boundingBox()
+  if (!upBox || doneBox.x + doneBox.width > 390 || Math.abs(upBox.y - doneBox.y) > 2) fail('on a narrow screen the arrows and Done should share one line inside the screen')
+  await page.getByRole('button', { name: 'Move up', exact: true }).click()
   if ((await order()) !== 'ABC') fail(`Move up in the row: expected ABC, got ${await order()}`)
   await page.setViewportSize(wide)
   // Undo puts it back. Delete always asks; Undo brings the row back.
@@ -421,6 +522,15 @@ try {
     await phone.getByRole('button', { name: 'Edit', exact: true }).click()
     await phone.getByRole('dialog').getByRole('button', { name: /^Start draft/ }).click()
     const rows = phone.locator('.sec').first().locator('li[data-sortable-item]')
+    // Formatting buttons are finger-sized (44 px) on a touch screen.
+    await rows.first().locator('.row-grab').click()
+    const fmtH = await phone.getByRole('toolbar', { name: 'Formatting' }).getByRole('button').first().evaluate((e) => e.getBoundingClientRect().height)
+    if (fmtH < 44) fail(`formatting buttons should be 44 px on touch screens, are ${fmtH}`)
+    // …in a bar floating above the row, clear of iOS's Cut / Copy / Paste menu under the selection.
+    const barBottom = await phone.getByRole('toolbar', { name: 'Formatting' }).evaluate((e) => e.getBoundingClientRect().bottom)
+    const textTop = await phone.getByLabel('Item text').evaluate((e) => e.getBoundingClientRect().top)
+    if (barBottom > textTop) fail(`on touch screens the formatting bar should float above the text (bar bottom ${barBottom}, text top ${textTop})`)
+    await phone.getByRole('button', { name: 'Done with this item' }).click()
     const names = () => rows.evaluateAll((els) => els.map((e) => e.querySelector('.text')?.textContent.trim().slice(0, 8)).join('|'))
     const before = await names()
     const cdp = await ios.newCDPSession(phone)

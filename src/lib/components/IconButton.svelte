@@ -13,6 +13,7 @@
     tipAlign = 'center',
     pressed = undefined,
     disabled = false,
+    touchTip = true,
     onclick,
   }: {
     icon: Component<{ size?: number | string; 'aria-hidden'?: boolean | 'true' }>
@@ -23,6 +24,8 @@
     /** Set for on/off toggles: true = on. Announced to screen readers via aria-pressed. */
     pressed?: boolean
     disabled?: boolean
+    /** false: no tooltip on long-press, e.g. in a toolbar used while typing on a phone, where it would cover the text. */
+    touchTip?: boolean
     onclick?: () => void
   } = $props()
 
@@ -31,7 +34,7 @@
   let longPressed = false
 
   function pointerDown(e: PointerEvent) {
-    if (e.pointerType !== 'touch') return
+    if (e.pointerType !== 'touch' || !touchTip) return
     longPressed = false
     timer = setTimeout(() => {
       longPressed = true
@@ -83,7 +86,8 @@
   /* Toggle that is on: accent outline and tint, plus the icon in the accent colour. */
   .icon-btn.pressed { border-color: var(--accent-ink); background: var(--pressed-bg); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-ink); }
   .icon-btn.plain { width: 32px; border-color: transparent; background: transparent; color: var(--fg); }
-  .icon-btn.plain:hover { background: var(--card); border-color: var(--border); }
+  /* Mouse only: on touch screens :hover sticks after a tap. */
+  @media (hover: hover) { .icon-btn.plain:hover { background: var(--card); border-color: var(--border); } }
   .icon-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
   /* Tooltip styles are shared in app.css (.has-tip). */

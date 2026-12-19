@@ -37,7 +37,13 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
 - Title, aircraft, description, footer text and the company logo live in **Checklist details**.
 - Revisions: a checklist is a **Draft** until you **Release** it. A released list is locked; editing it starts
   the next draft (v4, v5 …), and drafts print with *DRAFT* in the header.
-- Inline formatting in any text: `*italic*`, `**bold**`, `^superscript^`.
+- Inline formatting in any text: `*italic*`, `**bold**`, `__underline__`, and the ground station's GUI:
+  `[Land]` shows as a button, `{Settings}` as text on the screen (a label or tab), `[Maps > Elevation Database > Download]`
+  as a menu path. The row being edited
+  shows its text and value formatted (WYSIWYG) and stores them as this markup. Buttons under the text (on a phone,
+  floating above the row) and shortcuts apply formatting and light up for the text at the cursor, as in a word
+  processor: Ctrl+B / I / U, Ctrl+K (button), Ctrl+Shift+K (screen text, or the whole menu path `a > b` at the cursor), Ctrl+Z (undo);
+  ⌘ instead of Ctrl on a Mac.
 
 ### Print and export
 

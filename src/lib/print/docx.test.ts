@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { unzipSync, strFromU8 } from 'fflate'
 import { buildDocx } from './docx'
 import { parseFile } from '../io'
 import sample from '../../../samples/quadcopter-basic.json'
@@ -15,5 +16,16 @@ describe('Word export', () => {
         expect(blob.size).toBeGreaterThan(3000)
       }
     }
+  })
+
+  it('frames GUI buttons and makes menu items bold', async () => {
+    const c = { id: 'g', title: 'GUI', revision: 1, updatedAt: '', sections: [{ id: 's', title: 'Land', items: [
+      { id: 'i', kind: 'check' as const, text: 'Press [Land] or go to [Mode > RTL]', expected: '' }] }] }
+    const xml = strFromU8(unzipSync(new Uint8Array(await (await buildDocx(c)).arrayBuffer()))['word/document.xml'])
+    const run = (t: string) => xml.split('<w:r>').find((r) => r.includes(`>${t}<`)) ?? ''
+    expect(run('\u00A0Land\u00A0')).toContain('<w:bdr')
+    expect(run('Mode')).toContain('<w:b/>')
+    expect(run('Mode')).not.toContain('<w:bdr')
+    expect(xml).toContain(' › ')
   })
 })
