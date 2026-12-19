@@ -47,7 +47,7 @@ const DESCENT = 0.212
 
 interface Fonts { regular: PDFFont; bold: PDFFont; italic: PDFFont; boldItalic: PDFFont }
 /** `box`: a GUI button ([Land] in markup.ts), drawn with a frame; `pad` is the space inside it. */
-interface Piece { text: string; font: PDFFont; size: number; rise: number; width: number; box?: boolean; pad?: number }
+interface Piece { text: string; font: PDFFont; size: number; rise: number; width: number; box?: boolean; pad?: number; underline?: boolean }
 type Line = Piece[]
 
 function fontFor(f: Fonts, bold: boolean, italic: boolean) {
@@ -106,7 +106,7 @@ function wrap(runs: Run[], fonts: Fonts, size: number, maxWidth: number, opts: {
       const w = font.widthOfTextAtSize(space ? ' ' : word, s)
       if (!space && x + w > maxWidth && x > 0) newLine()
       if (space && x === 0) continue
-      lines[lines.length - 1].push({ text: space ? ' ' : word, font, size: s, rise, width: w })
+      lines[lines.length - 1].push({ text: space ? ' ' : word, font, size: s, rise, width: w, underline: r.underline })
       x += w
     }
   }
@@ -157,6 +157,10 @@ function drawLines(page: PDFPage, lines: Line[], x: number, top: number, size: n
           borderColor: colour, borderWidth: 0.6 })
         page.drawText(p.text, { x: cx + (p.pad ?? 0), y: baseline + p.rise, size: p.size, font: p.font, color: colour })
       } else if (p.text !== ' ') page.drawText(p.text, { x: cx, y: baseline + p.rise, size: p.size, font: p.font, color: colour })
+      if (p.underline) {
+        const uy = baseline - p.size * 0.12
+        page.drawLine({ start: { x: cx, y: uy }, end: { x: cx + p.width, y: uy }, thickness: p.size * 0.06, color: colour })
+      }
       cx += p.width
     }
   })

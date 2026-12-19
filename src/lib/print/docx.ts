@@ -34,6 +34,7 @@ function runs(text: string, o: RunOpts = {}): TextRun[] {
     (r) => new TextRun({
       text: r.gui === 'button' ? `\u00A0${r.text}\u00A0` : r.text, font: o.font ?? FONT, size: o.size ?? 20, color: o.color,
       bold: o.bold || r.bold || r.gui === 'button' || r.gui === 'menu', italics: r.italic, superScript: r.sup,
+      underline: r.underline ? {} : undefined,
       border: r.gui === 'button' ? { style: BorderStyle.SINGLE, size: 4, color: o.color ?? '000000', space: 0 } : undefined,
     }),
   )

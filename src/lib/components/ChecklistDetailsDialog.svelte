@@ -111,8 +111,9 @@
         <button type="button" class="rev-btn release" onclick={onRelease}><CircleCheck size={18} aria-hidden="true" />Release</button>
       {/if}
     </div>
-    <p class="muted small">Formatting in any text: <code>*italic*</code>, <code>**bold**</code>, <code>^superscript^</code>,
-      a button <code>[Land]</code>, a menu path <code>[Maps &gt; Elevation Database &gt; Download]</code>.</p>
+    <p class="muted small">Formatting in any text: <code>*italic*</code>, <code>**bold**</code>, <code>__underline__</code>, <code>^superscript^</code>,
+      a button <code>[Land]</code>, a menu path <code>[Maps &gt; Elevation Database &gt; Download]</code>.
+      In a row, the buttons under the text and Ctrl+B / I / U, Ctrl+. (superscript), Ctrl+K (button) and Ctrl+Shift+K (menu path) add them.</p>
 
     <div class="buttons">
       <button type="button" class="primary" onclick={() => (open = false)}>Close</button>

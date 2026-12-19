@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte'
-  import { ArrowDown, ArrowLeft, ArrowUp, Check, CircleCheck, FilePlus, Info, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, Share, SquarePen, Trash2, TriangleAlert, Undo2 } from '@lucide/svelte'
+  import { ArrowDown, ArrowLeft, ArrowUp, Bold, Check, ChevronsRight, CircleCheck, FilePlus, Info, Italic, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RectangleHorizontal, RotateCcw, Share, SquarePen, Superscript, Trash2, TriangleAlert, Underline, Undo2 } from '@lucide/svelte'
   import { isStep, itemType, newSection, SECTION_STYLES, setIndent, setItemType, type Checklist, type ChecklistItem, type ChecklistSection, type ItemType, type SectionStyle } from '../model'
   import { touch } from '../store.svelte'
   import { plainText } from '../markup'
@@ -10,6 +10,7 @@
   import { addItemAfter, canMoveItem, isEmptyItem, moveItemBy, moveSectionBy, restore, snapshotOf, UndoStack } from '../edit'
   import Markup from './Markup.svelte'
   import TypeSelect from './TypeSelect.svelte'
+  import { applyFormat, formatForKey, FORMATS, shortcutLabel, type Format } from '../format'
   import IconButton from './IconButton.svelte'
   import MenuButton, { type MenuItem } from './MenuButton.svelte'
   import ConfirmDialog from './ConfirmDialog.svelte'
@@ -195,7 +196,11 @@
   /** Keys in the row being edited: Enter adds a row below, Escape closes, arrows at the ends change row. */
   function rowKey(e: KeyboardEvent, s: ChecklistSection, item: ChecklistItem) {
     const el = e.currentTarget as HTMLInputElement | HTMLTextAreaElement
-    if (e.key === 'Enter' && !e.isComposing) {
+    const f = formatForKey(e)
+    if (f) {
+      e.preventDefault()
+      format(item, f, el)
+    } else if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault()
       addItem(s, s.items.indexOf(item))
     } else if (e.key === 'Escape') {
@@ -229,6 +234,24 @@
     const ro = new ResizeObserver(fit)
     ro.observe(el)
     return { destroy() { el.removeEventListener('input', fit); ro.disconnect() } }
+  }
+  // Formatting (format.ts): the buttons under the text and Ctrl / ⌘ shortcuts act on the field the
+  // cursor was last in, text or value, and keep its selection.
+  const FORMAT_ICON: Record<Format, typeof Bold> = { bold: Bold, italic: Italic, underline: Underline, sup: Superscript, button: RectangleHorizontal, menu: ChevronsRight }
+  const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
+  const formatButtons = FORMATS.map((f) => ({ ...f, icon: FORMAT_ICON[f.format], tip: `${f.label} (${shortcutLabel(f, isMac)})` }))
+  let formatField: 'text' | 'expected' = $state('text')
+  async function format(item: ChecklistItem, f: Format, el?: HTMLInputElement | HTMLTextAreaElement | null) {
+    el ??= document.querySelector<HTMLInputElement | HTMLTextAreaElement>(`.active-editor .e-${formatField === 'text' ? 'text' : 'expected'}`)
+    if (!el) return
+    const field = el.classList.contains('e-expected') ? 'expected' : 'text'
+    checkpoint()
+    const r = applyFormat(el.value, el.selectionStart ?? el.value.length, el.selectionEnd ?? el.value.length, f)
+    item[field] = r.value
+    touch(c)
+    await tick()
+    el.focus()
+    el.setSelectionRange(r.start, r.end)
   }
   function textInput(item: ChecklistItem) {
     if (item.text.includes('\n')) item.text = item.text.replace(/\s*\n\s*/g, ' ')
@@ -329,12 +352,21 @@
               <!-- The marker itself chooses the item type (try-out, see TypeSelect.svelte). -->
               <TypeSelect value={itemType(item)} onchange={(t) => setType(item, t)} />
               <textarea class="e-text" rows="1" use:autosize bind:value={item.text} placeholder="New item" aria-label="Item text"
+                onfocus={() => (formatField = 'text')}
                 oninput={() => textInput(item)} onkeydown={(e) => rowKey(e, s, item)}></textarea>
               <span class="dots"></span>
               <!-- Sized to the value, as in Run, so the text wraps where it does when running. -->
               <input class="e-expected" bind:value={item.expected} placeholder="Expected" aria-label="Expected value"
                 style:width="{Math.max(item.expected?.length ?? 0, 8) * 1.04 + 0.5}ch"
+                onfocus={() => (formatField = 'expected')}
                 oninput={() => touch(c)} onkeydown={(e) => rowKey(e, s, item)} />
+              <!-- Under the text. Pressing a button doesn't take the cursor out of the field. -->
+              <!-- svelte-ignore a11y_interactive_supports_focus (the buttons inside take focus; mousedown only keeps the cursor in the field) -->
+              <div class="e-format" role="toolbar" aria-label="Formatting" onmousedown={(e) => e.preventDefault()}>
+                {#each formatButtons as b (b.format)}
+                  <IconButton icon={b.icon} label={b.tip} variant="plain" onclick={() => format(item, b.format)} />
+                {/each}
+              </div>
               <div class="e-bar">
                 <!-- Under the tick box: indenting moves the box. -->
                 <span class="e-indent">
@@ -524,6 +556,8 @@
   /* As typed (Run and print show it in capitals); top-aligned with the text box, same line height. */
   .e-expected { flex: none; max-width: 50%; text-align: right; line-height: 1.35; font-family: var(--font-mono); font-weight: 700; letter-spacing: .02em; }
   .e-expected::placeholder { font-family: var(--font-sans); font-weight: 400; text-transform: none; letter-spacing: normal; }
+  /* Formatting buttons, starting under the text: past the 24 px marker slot and its 10 px gap. */
+  .e-format { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 2px; padding-left: 30px; margin-top: 6px; }
   .e-bar { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
   /* The 32 px frameless button centred under the 24 px marker slot. */
   .e-indent { flex: none; margin-left: -4px; }

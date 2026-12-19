@@ -14,6 +14,12 @@ describe('parseMarkup', () => {
       { text: 'st', sup: true },
     ])
   })
+  it('parses bold italic and underline', () => {
+    expect(parseMarkup('***Stop*** and __read__')).toEqual([
+      { text: 'Stop', bold: true, italic: true }, { text: ' and ' }, { text: 'read', underline: true },
+    ])
+    expect(plainText('file_name_here')).toBe('file_name_here')
+  })
   it('parses a GUI button and a menu path', () => {
     expect(parseMarkup('Press [Land] to land')).toEqual([
       { text: 'Press ' }, { text: 'Land', gui: 'button' }, { text: ' to land' },
