@@ -378,21 +378,9 @@
               <RichText bind:this={richValue} class="e-expected" value={item.expected ?? ''} label="Expected value" placeholder="Expected" noBold
                 onchange={(md) => { typed(); item.expected = md; touch(c) }} onstate={(st) => (fmt = st)} onfocus={() => { inValue = true; revealSoon() }}
                 onkeydown={(e) => rowKey(e, s, item)} />
-              <!-- Under the text; floating just above the row on touch screens. Pressing a button doesn't take the cursor out of the field. -->
-              <!-- svelte-ignore a11y_interactive_supports_focus (the buttons inside take focus; mousedown only keeps the cursor in the field) -->
-              <div class="e-format"
-                role="toolbar" aria-label="Formatting" onmousedown={(e) => e.preventDefault()}>
-                {#each formatButtons as b (b.format)}
-                  <IconButton icon={b.icon} label={b.tip} variant="plain" touchTip={false} pressed={pressed(b.format)}
-                    disabled={formatDisabled(b.format)}
-                    onclick={() => { checkpoint(); (inValue ? richValue : richText)?.command(b.format) }} />
-                {/each}
-                <!-- Undo is not formatting: a thin line sets it apart. -->
-                <span class="sep" role="separator" aria-orientation="vertical"></span>
-                <IconButton icon={Undo2} label="Undo ({isMac ? '⌘Z' : 'Ctrl+Z'})" variant="plain" touchTip={false} tipAlign="end"
-                  disabled={!undoSize} onclick={() => undoLast(true)} />
-              </div>
-              <div class="e-bar">
+              <!-- One line of tools under the text: indent + formatting | move | undo, then delete and done.
+                   On touch screens the formatting (with its own Undo) floats just above the row instead. -->
+              <div class="e-bar item-bar">
                 <!-- Under the tick box: indenting moves the box. -->
                 <span class="e-indent">
                   <!-- Points the way it will move the row: in when at the left edge, out when indented. -->
@@ -400,6 +388,23 @@
                     label={item.indent === 1 ? 'Remove indent' : 'Indent under the row above'}
                     onclick={() => { checkpoint(); setIndent(item, item.indent !== 1); touch(c) }} />
                 </span>
+                <!-- Pressing a button doesn't take the cursor out of the field. On a desktop the toolbar is
+                     display: contents, so Undo can sit after the move arrows (CSS order). -->
+                <!-- svelte-ignore a11y_interactive_supports_focus (the buttons inside take focus; mousedown only keeps the cursor in the field) -->
+                <div class="e-format" role="toolbar" aria-label="Formatting" onmousedown={(e) => e.preventDefault()}>
+                  {#each formatButtons as b (b.format)}
+                    <IconButton icon={b.icon} label={b.tip} variant="plain" touchTip={false} pressed={pressed(b.format)}
+                      disabled={formatDisabled(b.format)}
+                      onclick={() => { checkpoint(); (inValue ? richValue : richText)?.command(b.format) }} />
+                  {/each}
+                  <!-- Undo is not formatting: a thin line sets it apart. -->
+                  <span class="sep sep-undo" role="separator" aria-orientation="vertical"></span>
+                  <span class="e-undo">
+                    <IconButton icon={Undo2} label="Undo ({isMac ? '⌘Z' : 'Ctrl+Z'})" variant="plain" touchTip={false}
+                      disabled={!undoSize} onclick={() => undoLast(true)} />
+                  </span>
+                </div>
+                <span class="sep sep-move" aria-hidden="true"></span>
                 <!-- Moving without dragging (WCAG 2.5.7); dragging the row is the usual way. -->
                 <span class="e-move">
                   <IconButton icon={ArrowUp} variant="plain" label="Move up" disabled={!canMoveItem(c.sections, item.id, -1)} onclick={() => move('item', item.id, -1)} />
@@ -578,18 +583,43 @@
   .active-editor :global(.rich.e-expected) { flex: none; display: block; min-width: 8ch; max-width: 50%; text-align: right; line-height: 1.35; font-family: var(--font-mono); font-weight: 700; letter-spacing: .02em; }
   .active-editor :global(.rich.e-expected:empty::before) { font-family: var(--font-sans); font-weight: 400; text-transform: none; letter-spacing: normal; }
   /* Formatting buttons, starting under the text: past the 24 px marker slot and its 10 px gap. */
-  .e-format { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding-left: 30px; margin-top: 6px; }
-  .e-format .sep { flex: none; width: 1px; height: 24px; margin: 0 6px; background: var(--border); }
-  /* Touch screens: 44 px targets, in a bar floating just above the row (over the row above it), where
-     iOS's Cut / Copy / Paste menu, shown under the selection, doesn't cover it. */
+  /* The row's tool line (desktop): indent, formatting | move up / down | undo, then delete and done.
+     The toolbar is display: contents, so its buttons and Undo take part in this order. */
+  .e-format { display: contents; }
+  .sep { flex: none; width: 1px; height: 24px; margin: 0 4px; background: var(--border); }
+  .item-bar .e-indent { order: 1; }
+  .item-bar .e-format > :global(.icon-btn) { order: 2; }
+  .item-bar .sep-move { order: 3; }
+  .item-bar .e-move { order: 4; }
+  .item-bar .sep-undo { order: 5; }
+  .item-bar .e-undo { order: 6; display: flex; }
+  .item-bar .sp { order: 7; }
+  .item-bar > :global(.icon-btn) { order: 8; }
+  .e-bar.item-bar { gap: 2px; }
+  .item-bar > :global(.icon-btn.danger) { margin-left: 4px; }
+  .item-bar > :global(.icon-btn.primary) { margin-left: 6px; }
+  /* Narrow window with a mouse: two lines, formatting | undo, then indent, move, delete and done. */
+  @media (max-width: 639px) and (pointer: fine) {
+    .item-bar .e-format > :global(.icon-btn) { order: 1; }
+    .item-bar .sep-undo { order: 2; }
+    .item-bar .e-undo { order: 3; }
+    .item-bar::before { content: ''; flex-basis: 100%; order: 4; }
+    .item-bar .e-indent { order: 5; }
+    .item-bar .e-move { order: 6; }
+    .item-bar .sep-move { display: none; }
+  }
+  /* Touch screens: the formatting and its Undo in a bar floating just above the row (over the row above it),
+     where iOS's Cut / Copy / Paste menu, shown under the selection, doesn't cover it; 44 px targets. */
   @media (pointer: coarse) {
     .run li .row.active-editor { position: relative; }
     .e-format {
-      position: absolute; bottom: calc(100% + 4px); left: 8px; z-index: 20; margin: 0; padding: 2px 4px;
-      flex-wrap: nowrap; gap: 0; background: var(--edit-bg); border: 1px solid var(--accent); border-radius: 8px;
+      display: flex; align-items: center; position: absolute; bottom: calc(100% + 4px); left: 8px; z-index: 20;
+      padding: 2px 4px; background: var(--edit-bg); border: 1px solid var(--accent); border-radius: 8px;
       box-shadow: 0 2px 8px rgb(0 0 0 / .25);
     }
     .e-format :global(.icon-btn) { min-width: 44px; height: 44px; }
+    .item-bar .sep-move { display: none; }
+    .e-bar.item-bar { gap: 6px; }
   }
   .e-bar { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
   /* The 32 px frameless button centred under the 24 px marker slot. */

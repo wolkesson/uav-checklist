@@ -300,6 +300,17 @@ try {
   if ((await order()) !== 'CBA') fail(`drag reorder: expected CBA, got ${await order()}`)
   await handles.nth(0).click() // a click without dragging edits the row
   // Arrow buttons in the row being edited; focus stays on the arrow.
+  {
+    // Desktop: one tool line in this order: indent, formatting | move up / down | undo, delete, done.
+    const tools = [page.getByRole('button', { name: /^(Indent under|Remove indent)/ }), fmtBtn('Bold'), fmtBtn('Screen text'),
+      page.getByRole('button', { name: 'Move up', exact: true }), fmtBtn('Undo'),
+      page.getByRole('button', { name: 'Delete item' }), page.getByRole('button', { name: 'Done with this item' })]
+    const boxes = []
+    for (const t of tools) boxes.push(await t.boundingBox())
+    const oneLine = boxes.every((b) => b && Math.abs(b.y + b.height / 2 - (boxes[0].y + boxes[0].height / 2)) < 3)
+    const inOrder = boxes.every((b, i) => !i || b.x > boxes[i - 1].x)
+    if (!oneLine || !inOrder) fail(`desktop row tools should be one line: indent, formatting | move | undo, delete, done: ${JSON.stringify(boxes.map((b) => b && [Math.round(b.x), Math.round(b.y)]))}`)
+  }
   await page.getByRole('button', { name: 'Move down', exact: true }).click()
   if ((await order()) !== 'BCA') fail(`arrow reorder: expected BCA, got ${await order()}`)
   if (!(await page.getByRole('button', { name: 'Move down', exact: true }).evaluate((e) => e === document.activeElement))) fail('focus should stay on Move down after a move')
