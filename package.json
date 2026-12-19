@@ -1,7 +1,7 @@
 {
   "name": "uav-checklist",
   "private": true,
-  "version": "0.17.0",
+  "version": "0.18.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,8 +10,9 @@
     "preview": "vite preview",
     "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json",
     "test": "vitest run",
+    "check:network": "node scripts/check-no-network.mjs",
     "package:offline": "bash scripts/package-offline.sh",
-    "e2e": "npm run build && node e2e/smoke.mjs && npm run build:single && node e2e/single.mjs"
+    "e2e": "npm run build && node e2e/smoke.mjs && npm run build:single && node e2e/single.mjs && npm run check:network"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "5.3.1",

@@ -5,6 +5,7 @@
 import { chromium, devices } from 'playwright'
 import { spawn } from 'node:child_process'
 import { readFileSync } from 'node:fs'
+import { guardNetwork, isInBrowser, NO_DNS_ARGS } from './network-guard.mjs'
 
 const PORT = 4179
 const BASE = `http://127.0.0.1:${PORT}/`
@@ -25,9 +26,12 @@ try {
     try { if ((await fetch(BASE)).ok) break } catch { /* not up yet */ }
     await new Promise((r) => setTimeout(r, 250))
   }
-  const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {})
+  const browser = await chromium.launch({ args: NO_DNS_ARGS, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) })
   // Reduced motion: rows move instantly instead of sliding, so positions are stable to measure.
   const ctx = await browser.newContext({ acceptDownloads: true, reducedMotion: 'reduce' })
+  // No request may leave the app's own server (the local preview server here), ADR 0005.
+  const ownFiles = (url) => url.startsWith(BASE) || isInBrowser(url)
+  const blocked = await guardNetwork(ctx, ownFiles)
   await ctx.route(`${BASE}**`, async (route) => {
     const r = await route.fetch()
     await route.fulfill({ response: r, headers: { ...r.headers(), 'content-security-policy': csp } })
@@ -35,8 +39,7 @@ try {
   const page = await ctx.newPage()
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
-  // The previews test simulates the server being unreachable; that failed request is expected.
-  page.on('console', (m) => m.type() === 'error' && !m.location()?.url?.includes('/api/previews') && errors.push(m.text()))
+  page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
 
   await page.goto(BASE)
 
@@ -53,25 +56,8 @@ try {
   const tag = page.locator('.version-tag')
   if (!(await tag.isVisible()) || !(await tag.textContent()).startsWith(`v${version}`)) fail(`version label missing or wrong: ${await tag.textContent()}`)
 
-  // Tapping the version 10 times lists the previews. The app asks its own site (the Worker's
-  // /api/previews, simulated here); the production CSP allows nothing else.
-  let githubAnswer = 'ok'
-  const outside = []
-  page.on('request', (r) => { if (!r.url().startsWith(BASE) && !r.url().startsWith('data:') && !r.url().startsWith('blob:')) outside.push(r.url()) })
-  await ctx.route(`${BASE}api/previews`, (route) => githubAnswer === 'ok'
-    ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
-        { number: 99, title: 'Test PR', branch: 'feat/test-thing', prUrl: 'https://github.com/x/pull/99' }]) })
-    : route.abort())
-  for (let i = 0; i < 10; i++) await tag.click()
-  const previews = page.getByRole('dialog', { name: 'Available versions' })
-  await previews.getByRole('link', { name: /#99 Test PR/ }).waitFor({ timeout: 5000 }).catch(() => fail('previews list did not show the open pull request'))
-  if ((await previews.getByRole('link', { name: /#99 Test PR/ }).getAttribute('href')) !== 'https://feat-test-thing-uav-checklist.henrik-wolkesson.workers.dev') fail('wrong preview address')
-  await previews.getByRole('button', { name: 'Close' }).click()
-  githubAnswer = 'offline'
-  for (let i = 0; i < 10; i++) await tag.click()
-  await previews.getByRole('alert').waitFor({ timeout: 5000 }).catch(() => fail('no message when GitHub cannot be reached'))
-  await page.keyboard.press('Escape')
-  if (outside.length) fail(`the previews list contacted another host: ${outside.join(', ')}`)
+  // The version label is plain text: nothing to tap, no hidden menu.
+  if (await tag.evaluate((e) => e.tagName !== 'SPAN' || getComputedStyle(e).pointerEvents !== 'none')) fail('the version label should be plain text')
 
   // Checklist list: Run and Edit buttons, the rest in a ⋯ menu; tapping the checklist runs it;
   // delete (from the menu) asks for confirmation.
@@ -399,6 +385,7 @@ try {
 
   // iPhone (not installed): the header offers the steps to add the app to the home screen.
   const ios = await browser.newContext({ ...devices['iPhone 13'] })
+  const blockedIos = await guardNetwork(ios, ownFiles)
   await ios.route(`${BASE}**`, async (route) => {
     const r = await route.fetch()
     await route.fulfill({ response: r, headers: { ...r.headers(), 'content-security-policy': csp } })
@@ -453,9 +440,10 @@ try {
   await ios.close()
 
   if (errors.length) fail('browser errors:\n  ' + errors.join('\n  '))
+  if (blocked.length || blockedIos.length) fail(`the app tried to reach the network (blocked): ${[...blocked, ...blockedIos].join(', ')}`)
   await ctx.unrouteAll({ behavior: 'ignoreErrors' })
   await browser.close()
-  if (!process.exitCode) console.log('e2e smoke test passed (bundled fonts, version label and previews list, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, home screen icons and iOS Add to Home Screen, CSP applied)')
+  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, version label, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, home screen icons and iOS Add to Home Screen, CSP applied)')
 } finally {
   server.kill()
 }

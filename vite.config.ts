@@ -32,13 +32,15 @@ export default defineConfig(({ mode }) => mode === 'single' ? {
   base: './',
   define,
   publicDir: false,
-  build: { outDir: 'dist-single', assetsInlineLimit: () => true },
+  build: { outDir: 'dist-single', assetsInlineLimit: () => true, modulePreload: { polyfill: false } },
   plugins: [svelte(), singleFile(version), viteSingleFile({ removeViteModuleLoader: true })],
 } : {
   base: './',
   define,
   // Never inline fonts as data: URLs: the CSP (public/_headers) only allows fonts from 'self'.
-  build: { assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined) },
+  // No modulepreload polyfill: it was the only network call in the app bundle, and all supported browsers
+  // preload modules themselves (scripts/check-no-network.mjs and src/no-network.test.ts are the gate).
+  build: { assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined), modulePreload: { polyfill: false } },
   server: { host: process.env.CODESPACES || process.env.REMOTE_CONTAINERS ? true : 'localhost' },
   plugins: [
     svelte(),
@@ -67,5 +69,5 @@ export default defineConfig(({ mode }) => mode === 'single' ? {
       workbox: { globPatterns: ['**/*.{js,css,html,svg,json}', '*.png', '**/*-latin-*.woff2', '**/*-latin-ext-*.woff2'] },
     }),
   ],
-  test: { include: ['src/**/*.test.ts', 'worker/**/*.test.ts'] },
+  test: { include: ['src/**/*.test.ts'] },
 })
