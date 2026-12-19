@@ -54,17 +54,17 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   as they run and print; the stored format stays Markdown-like markup (`src/lib/markup.ts`). Paste inserts plain text
   (pasting nothing, e.g. a picture, leaves the selection alone). A GUI button or menu path is one unit (deleted or
   unwrapped whole). The value can be formatted too, except bold (it is bold already). Headings stay plain text fields.
-- **Formatting buttons** sit under the text of the row being edited: Bold, Italic, Underline, GUI button and Menu path
-  (these two show a word, "Button" and "Menu", as their icons alone are not clear), and Undo at the end. Tooltips name
+- **Formatting buttons** sit under the text of the row being edited: Bold, Italic, Underline, GUI button ("ABC" in a
+  frame) and Menu path / screen text ("ABC" alone), and Undo at the end. Tooltips name
   the shortcut (mouse and keyboard only: no long-press tooltip here, it would cover the text being typed). Like a word
   processor they show as pressed (`aria-pressed`) when the text at the cursor or selection has that format, apply it to
   the selection, remove it when pressed again, and never take the cursor out of the field. With nothing selected,
   Button takes the word at the cursor and Menu path the whole `Maps > Download` typed round the cursor (between
   punctuation), so a phone user needn't select. Bold / Italic / Underline are disabled inside a GUI element.
   Shortcuts: Ctrl / ⌘ + B, I, U, K (button), Shift+K (menu path), Z (undo; the row stays open).
-- **On touch screens** the formatting buttons are 44 px. While the on-screen keyboard is open (`visualViewport`) the
-  toolbar sits on top of the keyboard, full width, like a keyboard toolbar, so the system's Cut / Copy / Paste menu
-  next to the selection can't cover it, and the field being typed in is kept above it.
+- **On touch screens** the formatting buttons are 44 px, in a bar floating just above the row being edited (over
+  the row above it), so iOS's Cut / Copy / Paste menu, shown under the selection, can't cover them. A web page can't
+  add buttons to the keyboard itself. When typing starts or the keyboard opens, the page scrolls so the bar is in view.
 - Keyboard: **Enter** adds a row below and moves there, **Tab** goes to the value, **Escape** closes
   (from any control in the row), Arrow Up / Down at the start / end of the text go to the row above / below,
   **Alt + Arrow Up / Down** moves the row.
@@ -148,7 +148,8 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - Respect `prefers-reduced-motion`; no motion is required to understand anything.
 
 ## Icons
-- Use **Lucide** (`@lucide/svelte`) only, 20 px in buttons, default 2 px stroke.
+- Use **Lucide** (`@lucide/svelte`) only, 20 px in buttons, default 2 px stroke. One exception, chosen by the owner:
+  the GUI button and screen text formats use "ABC" icons drawn in Lucide's style (`GuiIcon.svelte`), as Lucide has none.
 - One icon per action, everywhere:
 
   | Action | Icon |

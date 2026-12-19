@@ -505,6 +505,10 @@ try {
     await rows.first().locator('.row-grab').click()
     const fmtH = await phone.getByRole('toolbar', { name: 'Formatting' }).getByRole('button').first().evaluate((e) => e.getBoundingClientRect().height)
     if (fmtH < 44) fail(`formatting buttons should be 44 px on touch screens, are ${fmtH}`)
+    // …in a bar floating above the row, clear of iOS's Cut / Copy / Paste menu under the selection.
+    const barBottom = await phone.getByRole('toolbar', { name: 'Formatting' }).evaluate((e) => e.getBoundingClientRect().bottom)
+    const textTop = await phone.getByLabel('Item text').evaluate((e) => e.getBoundingClientRect().top)
+    if (barBottom > textTop) fail(`on touch screens the formatting bar should float above the text (bar bottom ${barBottom}, text top ${textTop})`)
     await phone.getByRole('button', { name: 'Done with this item' }).click()
     const names = () => rows.evaluateAll((els) => els.map((e) => e.querySelector('.text')?.textContent.trim().slice(0, 8)).join('|'))
     const before = await names()

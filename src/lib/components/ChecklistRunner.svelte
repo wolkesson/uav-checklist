@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { onMount, tick, untrack } from 'svelte'
-  import { ArrowDown, ArrowLeft, ArrowUp, Bold, Check, CircleCheck, FilePlus, Info, Italic, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RectangleHorizontal, RotateCcw, Share, SquareMenu, SquarePen, Trash2, TriangleAlert, Underline, Undo2 } from '@lucide/svelte'
+  import { onMount, tick, untrack, type Component } from 'svelte'
+  import { ArrowDown, ArrowLeft, ArrowUp, Bold, Check, CircleCheck, FilePlus, Info, Italic, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, Share, SquarePen, Trash2, TriangleAlert, Underline, Undo2 } from '@lucide/svelte'
   import { isStep, itemType, newSection, SECTION_STYLES, setIndent, setItemType, type Checklist, type ChecklistItem, type ChecklistSection, type ItemType, type SectionStyle } from '../model'
   import { touch } from '../store.svelte'
   import { plainText } from '../markup'
@@ -14,6 +14,8 @@
   import RichText, { NO_FORMAT, type FormatState } from './RichText.svelte'
   import { caretAtEnd, caretAtStart, caretToEnd } from '../richtext'
   import IconButton from './IconButton.svelte'
+  import GuiIcon from './GuiIcon.svelte'
+  import GuiButtonIcon from './GuiButtonIcon.svelte'
   import MenuButton, { type MenuItem } from './MenuButton.svelte'
   import ConfirmDialog from './ConfirmDialog.svelte'
   import EditRevisionDialog from './EditRevisionDialog.svelte'
@@ -244,11 +246,10 @@
 
   // Formatting (format.ts): the buttons under the text and Ctrl / ⌘ shortcuts. The text field
   // reports the formatting at the caret, which the buttons show as pressed, as word processors do.
-  // Button and menu path also show a word: their icons alone are not clear.
-  const FORMAT_ICON: Record<Format, typeof Bold> = { bold: Bold, italic: Italic, underline: Underline, button: RectangleHorizontal, menu: SquareMenu }
-  const FORMAT_TEXT: Partial<Record<Format, string>> = { button: 'Button', menu: 'Menu' }
+  // GUI button: "ABC" in a frame; menu path / screen text: "ABC" alone (GuiIcon.svelte).
+  const FORMAT_ICON: Record<Format, Component<{ size?: number | string; 'aria-hidden'?: boolean | 'true' }>> = { bold: Bold, italic: Italic, underline: Underline, button: GuiButtonIcon, menu: GuiIcon }
   const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
-  const formatButtons = FORMATS.map((f) => ({ ...f, icon: FORMAT_ICON[f.format], text: FORMAT_TEXT[f.format], tip: `${f.label} (${shortcutLabel(f, isMac)})` }))
+  const formatButtons = FORMATS.map((f) => ({ ...f, icon: FORMAT_ICON[f.format], tip: `${f.label} (${shortcutLabel(f, isMac)})` }))
   // Text and value are both rich fields; the toolbar acts on the one the cursor is (or was last) in.
   let richText: RichText | undefined = $state()
   let richValue: RichText | undefined = $state()
@@ -259,31 +260,22 @@
   const formatDisabled = (f: Format) =>
     (f === 'bold' && inValue) || (fmt.inGui && (f === 'bold' || f === 'italic' || f === 'underline'))
 
-  // On a phone with the keyboard open, the toolbar sits on top of the keyboard (as a keyboard
-  // toolbar does), where the system's Cut / Copy / Paste menu, shown next to the selection, can't cover it.
-  let keyboardTop = $state<number | null>(null)
-  onMount(() => {
-    const vv = window.visualViewport
-    if (!vv) return
-    const coarse = window.matchMedia('(pointer: coarse)')
-    const update = () => {
-      keyboardTop = coarse.matches && window.innerHeight - vv.height > 120 ? vv.offsetTop + vv.height : null
-    }
-    vv.addEventListener('resize', update)
-    vv.addEventListener('scroll', update)
-    update()
-    return () => { vv.removeEventListener('resize', update); vv.removeEventListener('scroll', update) }
-  })
-  /** Keeps the field being typed in above the docked toolbar (the system only keeps it above the keyboard). */
-  function keepAboveToolbar() {
-    if (keyboardTop === null) return
-    const f = document.querySelector<HTMLElement>('.active-editor .rich:focus')
-    const bar = document.querySelector<HTMLElement>('.e-format.docked')
-    if (!f || !bar) return
-    const over = f.getBoundingClientRect().bottom - (keyboardTop - bar.offsetHeight - 8)
-    if (over > 0) window.scrollBy(0, over)
+  // On touch screens the toolbar floats just above the row (CSS), out of the way of the system's
+  // Cut / Copy / Paste menu, which iOS shows under the selection. Keep it in view when typing starts
+  // (the system only scrolls the caret into view) and when the keyboard opens.
+  function revealToolbar() {
+    if (!window.matchMedia('(pointer: coarse)').matches) return
+    const bar = document.querySelector<HTMLElement>('.active-editor .e-format')
+    if (!bar) return
+    const top = (window.visualViewport?.offsetTop ?? 0) + 8
+    const r = bar.getBoundingClientRect()
+    if (r.top < top) window.scrollBy(0, r.top - top)
   }
-  $effect(() => { if (keyboardTop !== null) tick().then(keepAboveToolbar) })
+  const revealSoon = () => setTimeout(revealToolbar, 350) // after the keyboard's own scrolling
+  onMount(() => {
+    window.visualViewport?.addEventListener('resize', revealSoon)
+    return () => window.visualViewport?.removeEventListener('resize', revealSoon)
+  })
 
   // Box style options with the colour of the printed box.
   const STYLE_COLOR: Record<SectionStyle, string | undefined> = {
@@ -379,19 +371,19 @@
               <!-- The marker itself chooses the item type (try-out, see TypeSelect.svelte). -->
               <TypeSelect value={itemType(item)} onchange={(t) => setType(item, t)} />
               <RichText bind:this={richText} class="e-text" value={item.text} label="Item text" placeholder="New item"
-                onchange={(md) => { typed(); item.text = md; touch(c); keepAboveToolbar() }} onstate={(st) => (fmt = st)} onfocus={() => (inValue = false)}
+                onchange={(md) => { typed(); item.text = md; touch(c) }} onstate={(st) => (fmt = st)} onfocus={() => { inValue = false; revealSoon() }}
                 onkeydown={(e) => rowKey(e, s, item)} />
               <span class="dots"></span>
               <!-- Sized to the value, as in Run, so the text wraps where it does when running. -->
               <RichText bind:this={richValue} class="e-expected" value={item.expected ?? ''} label="Expected value" placeholder="Expected" noBold
-                onchange={(md) => { typed(); item.expected = md; touch(c) }} onstate={(st) => (fmt = st)} onfocus={() => (inValue = true)}
+                onchange={(md) => { typed(); item.expected = md; touch(c) }} onstate={(st) => (fmt = st)} onfocus={() => { inValue = true; revealSoon() }}
                 onkeydown={(e) => rowKey(e, s, item)} />
-              <!-- Under the text, or on top of the keyboard on a phone. Pressing a button doesn't take the cursor out of the field. -->
+              <!-- Under the text; floating just above the row on touch screens. Pressing a button doesn't take the cursor out of the field. -->
               <!-- svelte-ignore a11y_interactive_supports_focus (the buttons inside take focus; mousedown only keeps the cursor in the field) -->
-              <div class="e-format" class:docked={keyboardTop !== null} style:top={keyboardTop !== null ? `${keyboardTop}px` : undefined}
+              <div class="e-format"
                 role="toolbar" aria-label="Formatting" onmousedown={(e) => e.preventDefault()}>
                 {#each formatButtons as b (b.format)}
-                  <IconButton icon={b.icon} label={b.tip} text={b.text} variant="plain" touchTip={false} pressed={pressed(b.format)}
+                  <IconButton icon={b.icon} label={b.tip} variant="plain" touchTip={false} pressed={pressed(b.format)}
                     disabled={formatDisabled(b.format)}
                     onclick={() => { checkpoint(); (inValue ? richValue : richText)?.command(b.format) }} />
                 {/each}
@@ -594,13 +586,17 @@
   /* Formatting buttons, starting under the text: past the 24 px marker slot and its 10 px gap. */
   .e-format { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding-left: 30px; margin-top: 6px; }
   .e-format .sp { flex: 1; }
-  /* Fingers: 44 px targets on touch screens. */
-  @media (pointer: coarse) { .e-format :global(.icon-btn) { min-width: 44px; height: 44px; } }
-  /* On top of the keyboard (top: the keyboard's top edge, from visualViewport). */
-  .e-format.docked {
-    position: fixed; left: 0; right: 0; z-index: 30; transform: translateY(-100%); margin: 0;
-    padding: 2px max(8px, env(safe-area-inset-right)) 2px max(8px, env(safe-area-inset-left));
-    background: var(--edit-bg); border-top: 1px solid var(--border); flex-wrap: nowrap;
+  /* Touch screens: 44 px targets, in a bar floating just above the row (over the row above it), where
+     iOS's Cut / Copy / Paste menu, shown under the selection, doesn't cover it. */
+  @media (pointer: coarse) {
+    .run li .row.active-editor { position: relative; }
+    .e-format {
+      position: absolute; bottom: calc(100% + 4px); left: 8px; z-index: 20; margin: 0; padding: 2px 4px;
+      flex-wrap: nowrap; gap: 0; background: var(--edit-bg); border: 1px solid var(--accent); border-radius: 8px;
+      box-shadow: 0 2px 8px rgb(0 0 0 / .25);
+    }
+    .e-format .sp { flex: none; width: 8px; }
+    .e-format :global(.icon-btn) { min-width: 44px; height: 44px; }
   }
   .e-bar { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
   /* The 32 px frameless button centred under the 24 px marker slot. */
