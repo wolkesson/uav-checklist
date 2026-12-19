@@ -14,6 +14,24 @@ describe('parseMarkup', () => {
       { text: 'st', sup: true },
     ])
   })
+  it('parses a GUI button and a menu path', () => {
+    expect(parseMarkup('Press [Land] to land')).toEqual([
+      { text: 'Press ' }, { text: 'Land', gui: 'button' }, { text: ' to land' },
+    ])
+    expect(parseMarkup('Go to [Maps > Elevation Database > Download] and press [Delete].')).toEqual([
+      { text: 'Go to ' },
+      { text: 'Maps', gui: 'menu' }, { text: ' › ', gui: 'menu-sep' },
+      { text: 'Elevation Database', gui: 'menu' }, { text: ' › ', gui: 'menu-sep' },
+      { text: 'Download', gui: 'menu' },
+      { text: ' and press ' }, { text: 'Delete', gui: 'button' }, { text: '.' },
+    ])
+    expect(plainText('[Maps>Download]')).toBe('Maps › Download')
+  })
+  it('keeps a button with a > at either end, and leaves empty brackets alone', () => {
+    expect(parseMarkup('[> Next]')).toEqual([{ text: '> Next', gui: 'button' }])
+    expect(plainText('Tick [ ] and [] here')).toBe('Tick [ ] and [] here')
+    expect(plainText('[[x]]')).toBe('[x]')
+  })
   it('leaves unmatched marks alone', () => {
     expect(plainText('5 * 3 ^ 2')).toBe('5 * 3 ^ 2')
   })

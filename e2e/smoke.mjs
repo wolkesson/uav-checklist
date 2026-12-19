@@ -143,7 +143,7 @@ try {
   if (!(await itemText.evaluate((e) => e === document.activeElement))) fail('tapping a row should put the cursor in its text')
   if ((await itemType.getAttribute('aria-label')) !== 'Item type: Check') fail('new item should be a Check item')
   await pickType('Critical')
-  await itemText.fill('Critical step')
+  await itemText.fill('Critical step: press [Land] in [Mode > Auto]')
   {
     // Critical: red bold text and a red tick box in Run mode, red bold in print. Ticks stay through edit mode.
     await page.getByRole('button', { name: 'Done', exact: true }).click()
@@ -164,6 +164,10 @@ try {
     await row.waitFor({ timeout: 5000 }).catch(() => fail('critical row missing in print'))
     const p = await row.evaluate((e) => ({ color: getComputedStyle(e).color, weight: getComputedStyle(e).fontWeight }))
     if (p.color !== 'rgb(192, 0, 0)' || Number(p.weight) < 700) fail(`critical item in print should be bold red: ${JSON.stringify(p)}`)
+    // GUI markup: [Land] is a framed button, [Mode > Auto] a menu path with ›, in print as on screen.
+    const btn = row.locator('.gui-btn')
+    if ((await btn.textContent()) !== 'Land' || (await btn.evaluate((e) => getComputedStyle(e).borderTopStyle)) !== 'solid') fail('GUI button missing or not framed in print')
+    if ((await row.locator('.gui-menu').allTextContents()).join('|') !== 'Mode|Auto' || !(await row.locator('.gui-sep').textContent()).includes('›')) fail('menu path not shown in print')
     await page.goBack() // back to the list (as tested at the end)
     await page.locator('.card').first().getByRole('button', { name: 'Edit checklist' }).click()
   }

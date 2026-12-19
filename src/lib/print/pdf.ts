@@ -46,7 +46,8 @@ const ASCENT = 0.905
 const DESCENT = 0.212
 
 interface Fonts { regular: PDFFont; bold: PDFFont; italic: PDFFont; boldItalic: PDFFont }
-interface Piece { text: string; font: PDFFont; size: number; rise: number; width: number }
+/** `box`: a GUI button ([Land] in markup.ts), drawn with a frame; `pad` is the space inside it. */
+interface Piece { text: string; font: PDFFont; size: number; rise: number; width: number; box?: boolean; pad?: number }
 type Line = Piece[]
 
 function fontFor(f: Fonts, bold: boolean, italic: boolean) {
@@ -72,22 +73,38 @@ function sanitize(text: string, font: PDFFont): string {
 function wrap(runs: Run[], fonts: Fonts, size: number, maxWidth: number, opts: { bold?: boolean; upper?: boolean } = {}): Line[] {
   const lines: Line[] = [[]]
   let x = 0
+  const isSpace = (p: Piece) => /^\s+$/.test(p.text)
+  /** Starts a new line. Lines break only at spaces: the pieces after the last space (a word whose
+   *  formatting changes inside it, such as "(" + "Settings") move down too, unless that is all
+   *  there is on the line. The space that ended the previous line is dropped. */
+  const newLine = () => {
+    const prev = lines[lines.length - 1]
+    let cut = prev.length
+    while (cut > 0 && !isSpace(prev[cut - 1])) cut--
+    const carried = cut > 0 ? prev.splice(cut) : []
+    while (prev.length && isSpace(prev[prev.length - 1])) prev.pop()
+    lines.push(carried)
+    x = carried.reduce((a, p) => a + p.width, 0)
+  }
   for (const r of runs) {
-    const font = fontFor(fonts, !!(opts.bold || r.bold), !!r.italic)
+    const font = fontFor(fonts, !!(opts.bold || r.bold || r.gui === 'button' || r.gui === 'menu'), !!r.italic)
     const s = r.sup ? size * 0.65 : size
     const rise = r.sup ? size * 0.35 : 0
     const text = sanitize(opts.upper ? r.text.toUpperCase() : r.text, font)
+    if (r.gui === 'button') {
+      // One piece: a button never wraps inside, as on screen.
+      const pad = s * 0.3
+      const w = font.widthOfTextAtSize(text, s) + 2 * pad
+      if (x + w > maxWidth && x > 0) newLine()
+      lines[lines.length - 1].push({ text, font, size: s, rise, width: w, box: true, pad })
+      x += w
+      continue
+    }
     for (const word of text.split(/(\s+)/)) {
       if (!word) continue
       const space = /^\s+$/.test(word)
       const w = font.widthOfTextAtSize(space ? ' ' : word, s)
-      if (!space && x + w > maxWidth && x > 0) {
-        // Start a new line; drop the space that ended the previous one.
-        const prev = lines[lines.length - 1]
-        while (prev.length && /^\s+$/.test(prev[prev.length - 1].text)) { x -= prev.pop()!.width }
-        lines.push([])
-        x = 0
-      }
+      if (!space && x + w > maxWidth && x > 0) newLine()
       if (space && x === 0) continue
       lines[lines.length - 1].push({ text: space ? ' ' : word, font, size: s, rise, width: w })
       x += w
@@ -134,7 +151,12 @@ function drawLines(page: PDFPage, lines: Line[], x: number, top: number, size: n
     const baseline = top - i * lh - ((lh - (ASCENT + DESCENT) * size) / 2 + ASCENT * size)
     let cx = align === 'right' ? right - lineWidth(line) : x
     for (const p of line) {
-      if (p.text !== ' ') page.drawText(p.text, { x: cx, y: baseline + p.rise, size: p.size, font: p.font, color: colour })
+      if (p.box) {
+        // Frame from just below the descenders to just above the capitals, inside the line.
+        page.drawRectangle({ x: cx + 0.4, y: baseline - DESCENT * p.size, width: p.width - 0.8, height: (ASCENT + DESCENT) * p.size * 0.98,
+          borderColor: colour, borderWidth: 0.6 })
+        page.drawText(p.text, { x: cx + (p.pad ?? 0), y: baseline + p.rise, size: p.size, font: p.font, color: colour })
+      } else if (p.text !== ' ') page.drawText(p.text, { x: cx, y: baseline + p.rise, size: p.size, font: p.font, color: colour })
       cx += p.width
     }
   })

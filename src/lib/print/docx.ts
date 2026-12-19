@@ -29,10 +29,12 @@ const NONE = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }
 interface RunOpts { font?: string; size?: number; bold?: boolean; color?: string }
 
 function runs(text: string, o: RunOpts = {}): TextRun[] {
+  // GUI buttons ([Land]) get a run border, with no-break spaces inside as padding; menu items are bold.
   return parseMarkup(text).map(
     (r) => new TextRun({
-      text: r.text, font: o.font ?? FONT, size: o.size ?? 20, color: o.color,
-      bold: o.bold || r.bold, italics: r.italic, superScript: r.sup,
+      text: r.gui === 'button' ? `\u00A0${r.text}\u00A0` : r.text, font: o.font ?? FONT, size: o.size ?? 20, color: o.color,
+      bold: o.bold || r.bold || r.gui === 'button' || r.gui === 'menu', italics: r.italic, superScript: r.sup,
+      border: r.gui === 'button' ? { style: BorderStyle.SINGLE, size: 4, color: o.color ?? '000000', space: 0 } : undefined,
     }),
   )
 }

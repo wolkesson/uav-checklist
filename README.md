@@ -37,7 +37,8 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
 - Title, aircraft, description, footer text and the company logo live in **Checklist details**.
 - Revisions: a checklist is a **Draft** until you **Release** it. A released list is locked; editing it starts
   the next draft (v4, v5 …), and drafts print with *DRAFT* in the header.
-- Inline formatting in any text: `*italic*`, `**bold**`, `^superscript^`.
+- Inline formatting in any text: `*italic*`, `**bold**`, `^superscript^`, and the ground station's GUI:
+  `[Land]` shows as a button, `[Maps > Elevation Database > Download]` as a menu path.
 
 ### Print and export
 
