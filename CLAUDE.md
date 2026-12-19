@@ -45,7 +45,7 @@
 ## Architecture (see docs/adr/)
 - Static, client-only app (Svelte 5 + TypeScript + Vite). No backend, no server code, relative
   paths: the same build must run airgapped.
-- **No network access, no exceptions** (ADR 0007; customers rely on it). The app loads only its own
+- **No network access, no exceptions** (ADR 0005; customers rely on it). The app loads only its own
   files from where it was opened: no fetch/XHR/WebSocket/beacons, no URLs to other hosts, no
   analytics, no update checks, no links that open the internet. The hosted CSP (`public/_headers`)
   allows only `'self'`; the single file's CSP allows no connections at all. Three gates enforce it
@@ -57,5 +57,5 @@
 - Print layout in `src/lib/print/`; Word export (`docx.ts`) must follow the same
   geometry (`geometry.ts`) as the HTML print layout.
 - The offline server (`scripts/serve.mjs`) must work on Windows; CI tests it there.
-- The single HTML file (`npm run build:single`, `single-file.ts`, ADR 0006) must open from `file://`
+- The single HTML file (`npm run build:single`, `single-file.ts`, ADR 0004) must open from `file://`
   with nothing else: no requests, everything inline. `e2e/single.mjs` tests it (part of `npm run e2e`).

@@ -12,7 +12,7 @@ OUT="release/$NAME"
 rm -rf "$OUT" "release/$NAME.zip" "release/uav-checklist-$VERSION.html"
 npm run build
 npm run build:single
-npm run check:network   # gate: no network access in what is shipped (ADR 0007)
+npm run check:network   # gate: no network access in what is shipped (ADR 0005)
 mkdir -p "$OUT"
 cp dist-single/uav-checklist.html "$OUT/uav-checklist.html"
 cp dist-single/uav-checklist.html "release/uav-checklist-$VERSION.html"

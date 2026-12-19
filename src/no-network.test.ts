@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { SINGLE_FILE_CSP } from '../single-file'
 
 /**
- * Gate (ADR 0007): the app never contacts the network. This test checks the source; the build is
+ * Gate (ADR 0005): the app never contacts the network. This test checks the source; the build is
  * checked by scripts/check-no-network.mjs and the running app by the e2e tests, which block and
  * report every request that leaves the app's own files.
  */

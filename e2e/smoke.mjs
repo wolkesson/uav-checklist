@@ -29,7 +29,7 @@ try {
   const browser = await chromium.launch({ args: NO_DNS_ARGS, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) })
   // Reduced motion: rows move instantly instead of sliding, so positions are stable to measure.
   const ctx = await browser.newContext({ acceptDownloads: true, reducedMotion: 'reduce' })
-  // No request may leave the app's own server (the local preview server here), ADR 0007.
+  // No request may leave the app's own server (the local preview server here), ADR 0005.
   const ownFiles = (url) => url.startsWith(BASE) || isInBrowser(url)
   const blocked = await guardNetwork(ctx, ownFiles)
   await ctx.route(`${BASE}**`, async (route) => {

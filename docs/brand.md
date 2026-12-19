@@ -2,7 +2,7 @@
 
 The look of UAV Checklist: who it is for, the icon, the colours and what was considered and
 rejected. **Read this before any visual change**, together with `docs/ui-guidelines.md` (how to
-build the UI) and ADR 0004 in `docs/adr/` (the decision record). Update this file when a brand
+build the UI) and ADR 0003 in `docs/adr/` (the decision record). Update this file when a brand
 decision changes, and record why.
 
 ## Character

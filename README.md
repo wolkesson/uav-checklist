@@ -121,7 +121,7 @@ Every push to `main` deploys; other branches and pull requests get preview URLs.
 
 ### No network access
 
-The app must never try to connect to the network (ADR 0007). Three gates check it, and CI and the
+The app must never try to connect to the network (ADR 0005). Three gates check it, and CI and the
 release build stop if one fails:
 
 - `src/no-network.test.ts` (in `npm test`): the source uses no network API (fetch, XMLHttpRequest,

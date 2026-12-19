@@ -18,7 +18,7 @@ free web app and later run as a standalone app in an airgapped environment.
 | 5 | **PWA with a service worker** (vite-plugin-pwa). | Installed copies keep working with no signal in the field. |
 | 6 | **Relative asset paths** (`base: './'`), no CDNs, no external fonts, no telemetry. | Same build works at any URL or sub-folder, and never needs the internet. A strict CSP in `public/_headers` enforces this on the web. |
 | 7 | **Hosting: Cloudflare Workers static assets** (`wrangler.jsonc`) via its GitHub integration. | Free, fast CDN, preview deploy per pull request. Cloudflare's recommended successor to Pages; still static files only. |
-| 8 | **Airgapped delivery: a zip** of the build plus a zero-dependency local server (`serve.mjs`, or Python's `http.server`), attached to each GitHub release. | Browsers won't run module scripts from `file://`; a tiny local server is the simplest fix. A desktop wrapper (Tauri) can be added later without changing the app. Superseded in part by ADR 0006 (single HTML file). |
+| 8 | **Airgapped delivery: a zip** of the build plus a zero-dependency local server (`serve.mjs`, or Python's `http.server`), attached to each GitHub release. | Browsers won't run module scripts from `file://`; a tiny local server is the simplest fix. A desktop wrapper (Tauri) can be added later without changing the app. Superseded in part by ADR 0004 (single HTML file). |
 | 9 | **Public repo, MIT licence.** | |
 
 ## Consequences
@@ -43,26 +43,7 @@ Date: 2026-11-26 · Status: Accepted
 
 ---
 
-# ADR 0003: Hidden previews list contacts GitHub
-
-Date: 2026-11-27 · Status: Superseded by ADR 0005, removed by ADR 0007
-
-**Decision:** Tapping the version label (bottom right) 10 times opens a list of available
-versions: production and the Cloudflare preview of every open pull request. The list is fetched
-from `api.github.com` (public repo, no login) when the dialog opens; preview addresses are derived
-from branch names. The Content-Security-Policy allows `connect-src https://api.github.com` for this.
-
-**Why:** The owner wants to find and open previews from the app itself.
-
-**Consequences:** This is the only request to the internet, an exception to ADR 0001's
-"no external requests". It happens only on that explicit action; offline or airgapped the dialog
-shows a message and the rest of the app is unaffected. GitHub allows 60 unauthenticated requests
-per hour per network. Very long branch names may get a shortened preview address from Cloudflare.
-
-
----
-
-# ADR 0004: Brand, colour scheme and themes
+# ADR 0003: Brand, colour scheme and themes
 
 Date: 2026-11-28 · Status: Accepted
 
@@ -96,31 +77,7 @@ the four colours avoids a data migration.
 
 ---
 
-# ADR 0005: Previews list through a small Worker
-
-Date: 2026-12-06 · Status: Superseded by ADR 0007 (the previews list and the Worker are removed)
-
-**Context:** Some networks block github.com, so the previews list (ADR 0003) failed there, while
-the app itself (on workers.dev) loaded fine. Cloudflare's own API can't be used from the browser:
-it needs an account token, which a public page would expose.
-
-**Decision:** The hosted app asks its own site for `api/previews`. A Cloudflare Worker
-(`worker/index.ts`) answers only `/api/*` (`run_worker_first` in `wrangler.jsonc`); it asks
-GitHub for the open pull requests and passes on number, title, branch and link. Every other path
-is served as static files, as before. The answer is kept for 2 minutes per Worker instance. An
-optional `GITHUB_TOKEN` secret (read-only) raises GitHub's rate limit. The CSP's `connect-src` is
-now `'self'` only.
-
-**Why:** Works wherever the app itself loads, and the app no longer contacts any other host.
-
-**Consequences:** The first server code, a narrow exception to ADR 0001's "no backend": it holds
-no data and the app works without it. The offline package and local servers have no Worker; the
-list then shows a message, as offline. Plain `vite dev` / `vite preview` don't run the Worker
-either (`npx wrangler dev` does, after a build).
-
----
-
-# ADR 0006: Single HTML file for airgapped machines
+# ADR 0004: Single HTML file for airgapped machines
 
 Date: 2026-12-09 · Status: Accepted
 
@@ -153,19 +110,17 @@ bundled in instead of loaded on demand. The file opens straight from disk with a
 
 ---
 
-# ADR 0007: No network access, enforced by tests
+# ADR 0005: No network access, enforced by tests
 
-Date: 2026-12-19 · Status: Accepted · Supersedes ADR 0003 and ADR 0005
+Date: 2026-12-19 · Status: Accepted
 
-**Context:** A customer needs to be certain the app never tries to connect to the network. The
-hidden previews list (ADR 0003, ADR 0005) was the only code that did, through a small Worker.
+**Context:** A customer needs to be certain the app never tries to connect to the network. ADR 0001
+rules out a backend, CDNs and telemetry; this makes "no network" a hard rule and checks it.
 
 **Decision:**
-- The previews list, its Worker (`worker/`) and the related code are removed. The version label is
-  plain text. Hosting is static files only again (`wrangler.jsonc` without `main`).
 - No exceptions: the app loads only its own files from where it was opened. The hosted CSP allows
   only `'self'` (`connect-src 'self'` is needed by the service worker, which caches the app's own
-  files from the same server); the single file's CSP allows no connections (ADR 0006).
+  files from the same server); the single file's CSP allows no connections (ADR 0004).
 - The modulepreload polyfill is turned off (it was the only network call in the app bundle).
 - Three gates, in CI and in the release build:
   1. `src/no-network.test.ts`: no network API and no URL to another host in the source; both CSPs
@@ -176,7 +131,7 @@ hidden previews list (ADR 0003, ADR 0005) was the only code that did, through a 
   3. `e2e/network-guard.mjs`: the e2e tests block and record every request that leaves the app's own
      files, service worker included, with DNS for other hosts disabled, and fail on any.
 
-**Consequences:** Previews are found through the pull request (its Preview link) instead of the
-app. Any future feature that needs the network would need a new decision and the customer's consent.
+**Consequences:** Hosting stays static files only (`wrangler.jsonc` without `main`). Any future
+feature that needs the network would need a new decision and the customer's consent.
 Libraries keep URLs in error messages and XML namespaces (Word export); these are plain strings, never
 loaded, so the build check looks for network APIs and loading contexts rather than every URL.

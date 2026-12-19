@@ -13,7 +13,7 @@ const fail = (msg) => { console.error('FAIL:', msg); process.exitCode = 1 }
 const browser = await chromium.launch({ args: NO_DNS_ARGS, ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) })
 try {
   const ctx = await browser.newContext({ acceptDownloads: true, reducedMotion: 'reduce' })
-  // Everything is inline: the page may load nothing but itself (ADR 0007). Anything else is blocked.
+  // Everything is inline: the page may load nothing but itself (ADR 0005). Anything else is blocked.
   const blocked = await guardNetwork(ctx, (url) => url === FILE || url.startsWith(`${FILE}#`) || isInBrowser(url))
   const page = await ctx.newPage()
   const errors = []

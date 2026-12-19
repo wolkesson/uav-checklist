@@ -22,7 +22,7 @@ jobs:
       - run: npm run build:single
       - name: Single HTML file opened from disk (file://)
         run: node e2e/single.mjs
-      - name: No network access in the built app (ADR 0007)
+      - name: No network access in the built app (ADR 0005)
         run: npm run check:network
 
   offline-server:

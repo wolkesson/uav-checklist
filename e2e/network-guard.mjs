@@ -1,4 +1,4 @@
-// Gate (ADR 0007), at run time: every request that leaves the app's own files is blocked and
+// Gate (ADR 0005), at run time: every request that leaves the app's own files is blocked and
 // recorded, and the test fails if there was one. Service worker requests are included.
 // Chromium also gets a host resolver that resolves nothing but the local test server, so a
 // request that got past the browser hooks still could not reach another host.

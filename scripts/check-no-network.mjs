@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Gate: the built app must contain no code that can reach the network (ADR 0007).
+// Gate: the built app must contain no code that can reach the network (ADR 0005).
 // Scans what users get: dist/ (hosted app and offline zip) and dist-single/uav-checklist.html.
 // Run after `npm run build` and `npm run build:single` (npm run e2e and CI do; the release script too).
 //
