@@ -6,8 +6,8 @@
 
 <script lang="ts">
   import { onMount } from 'svelte'
-  import type { Format } from '../format'
-  import { buttonHtml, markupOf, pathHtml, toHtml } from '../richtext'
+  import { pathAround, type Format } from '../format'
+  import { buttonHtml, caretToEnd, markupOf, pathHtml, toHtml } from '../richtext'
 
   /**
    * WYSIWYG text field: shows bold, italic, underline, GUI buttons and menu paths as they look,
@@ -20,6 +20,8 @@
     onchange,
     onkeydown,
     onstate,
+    onfocus,
+    noBold = false,
     label,
     placeholder = '',
     class: cls = '',
@@ -28,6 +30,9 @@
     onchange: (markup: string) => void
     onkeydown?: (e: KeyboardEvent) => void
     onstate?: (s: FormatState) => void
+    onfocus?: () => void
+    /** No bold (the value field, which is bold already). */
+    noBold?: boolean
     label: string
     placeholder?: string
     class?: string
@@ -40,7 +45,11 @@
   // would move the caret.
   $effect(() => {
     const v = value ?? ''
-    if (el && v !== shown) { el.innerHTML = toHtml(v); shown = v }
+    if (el && v !== shown) {
+      el.innerHTML = toHtml(v)
+      shown = v
+      if (document.activeElement === el) caretToEnd(el) // e.g. after Undo in the row
+    }
   })
 
   function emit() {
@@ -69,17 +78,25 @@
     const menu = guiTouched('gui-path').length > 0
     const q = (c: string) => { try { return document.queryCommandState(c) } catch { return false } }
     const inGui = button || menu
-    onstate({ bold: !inGui && q('bold'), italic: !inGui && q('italic'), underline: !inGui && q('underline'), button, menu, inGui })
+    onstate({ bold: !inGui && !noBold && q('bold'), italic: !inGui && q('italic'), underline: !inGui && q('underline'), button, menu, inGui })
   }
 
-  /** With nothing selected, the word at the caret (as word processors do), else the selection. */
-  function wordOrSelection(): Range | null {
+  /** With nothing selected, the word at the caret (as word processors do), else the selection.
+   *  For a menu path, the whole "Maps > Download" typed round the caret (pathAround). */
+  function wordOrSelection(path = false): Range | null {
     const r = selRange()
     if (!r) return null
     if (!r.collapsed) return r
     const n = r.startContainer
     if (n.nodeType !== Node.TEXT_NODE) return null
     const t = n.textContent ?? ''
+    const p = path ? pathAround(t, r.startOffset) : null
+    if (p) {
+      const w = document.createRange()
+      w.setStart(n, p[0])
+      w.setEnd(n, p[1])
+      return w
+    }
     let a = r.startOffset, b = r.startOffset
     while (a > 0 && /[\p{L}\p{N}_-]/u.test(t[a - 1])) a--
     while (b < t.length && /[\p{L}\p{N}_-]/u.test(t[b])) b++
@@ -113,7 +130,7 @@
       if (last) select(last)
       return
     }
-    const r = wordOrSelection()
+    const r = wordOrSelection(kind === 'gui-path')
     if (!r) return
     const text = r.toString().replace(/\u200B/g, '').replace(/\s+/g, ' ').trim()
     if (!text) return
@@ -132,6 +149,7 @@
     if (document.activeElement !== el) el.focus()
     if (f === 'button') toggleGui('gui-btn')
     else if (f === 'menu') toggleGui('gui-path')
+    else if (f === 'bold' && noBold) return
     else if (!guiTouched('gui-btn').length && !guiTouched('gui-path').length) {
       document.execCommand('styleWithCSS', false, 'false')
       document.execCommand(f)
@@ -142,6 +160,7 @@
   function paste(e: ClipboardEvent) {
     e.preventDefault()
     const text = (e.clipboardData?.getData('text/plain') ?? '').replace(/\s*\n\s*/g, ' ')
+    if (!text) return // nothing to paste (e.g. a picture): keep the selection, don't delete it
     document.execCommand('insertText', false, text)
   }
 
@@ -165,7 +184,7 @@
   spellcheck="true"
   oninput={emit}
   onblur={() => { if (el && el.innerHTML !== toHtml(shown)) el.innerHTML = toHtml(shown) }}
-  onfocus={report}
+  onfocus={() => { onfocus?.(); report() }}
   onkeydown={onkeydown}
   onpaste={paste}
   ondrop={(e) => e.preventDefault()}

@@ -146,7 +146,7 @@ try {
   // WYSIWYG text: the field shows the formatting and stores markup (data-markup). Shortcuts and the
   // buttons under the text toggle the selection's format; the buttons show the format at the cursor.
   const md = () => itemText.getAttribute('data-markup')
-  const selectIn = (text) => itemText.evaluate((root, text) => {
+  const selectIn = (text, field = itemText) => field.evaluate((root, text) => {
     const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
     for (let n = w.nextNode(); n; n = w.nextNode()) {
       const i = n.textContent.indexOf(text)
@@ -186,6 +186,32 @@ try {
     if ((await md()) !== 'Press [Land] now__ok__ 5\\*3 \\[x\\]') fail(`typed marks should be kept as characters: ${await md()}`)
     // Superscript is no longer offered.
     if (await fmtBtn('Superscript').count()) fail('there should be no superscript button')
+    // Menu path with the caret anywhere in "a > b": no selection needed (hard on a phone).
+    await itemText.fill('Safety > Obs. avoidance')
+    await selectIn('Obs')
+    await page.evaluate(() => getSelection().collapseToStart())
+    await fmtBtn('Menu path').click()
+    if ((await md()) !== '[Safety > Obs. avoidance]') fail(`Menu path at the caret should take the whole path: ${await md()}`)
+    // Undo in the row: restores the text and keeps the row open; Ctrl+Z too.
+    await fmtBtn('Undo').click()
+    if (!(await itemText.isVisible()) || (await md()) !== 'Safety > Obs. avoidance') fail(`Undo in the row: ${await md()}`)
+    await itemText.focus()
+    await page.keyboard.press('End')
+    await page.keyboard.type('!')
+    await page.keyboard.press('Control+z')
+    if ((await md()) !== 'Safety > Obs. avoidance') fail(`Ctrl+Z in the text should undo typing: ${await md()}`)
+    // Pasting nothing (e.g. a picture on the clipboard) keeps the selected text.
+    await selectIn('Safety')
+    await itemText.evaluate((e) => e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true })))
+    if ((await md()) !== 'Safety > Obs. avoidance') fail(`an empty paste deleted the selection: ${await md()}`)
+    // The value can be formatted too, except bold (it is bold already).
+    const value = page.getByLabel('Expected value')
+    await value.fill('Set to auto')
+    await selectIn('auto', value)
+    await page.keyboard.press('Control+i')
+    if ((await value.getAttribute('data-markup')) !== 'Set to *auto*') fail(`italic in the value: ${await value.getAttribute('data-markup')}`)
+    if (!(await fmtBtn('Bold').isDisabled())) fail('Bold should be disabled in the value field')
+    await value.fill('')
   }
   // Text for the next checks: a button and a menu path made with the shortcuts.
   await itemText.fill('Critical step: press Land in Mode > Auto')
@@ -475,6 +501,11 @@ try {
     await phone.getByRole('button', { name: 'Edit', exact: true }).click()
     await phone.getByRole('dialog').getByRole('button', { name: /^Start draft/ }).click()
     const rows = phone.locator('.sec').first().locator('li[data-sortable-item]')
+    // Formatting buttons are finger-sized (44 px) on a touch screen.
+    await rows.first().locator('.row-grab').click()
+    const fmtH = await phone.getByRole('toolbar', { name: 'Formatting' }).getByRole('button').first().evaluate((e) => e.getBoundingClientRect().height)
+    if (fmtH < 44) fail(`formatting buttons should be 44 px on touch screens, are ${fmtH}`)
+    await phone.getByRole('button', { name: 'Done with this item' }).click()
     const names = () => rows.evaluateAll((els) => els.map((e) => e.querySelector('.text')?.textContent.trim().slice(0, 8)).join('|'))
     const before = await names()
     const cdp = await ios.newCDPSession(phone)

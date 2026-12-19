@@ -13,6 +13,8 @@
     tipAlign = 'center',
     pressed = undefined,
     disabled = false,
+    text = undefined,
+    touchTip = true,
     onclick,
   }: {
     icon: Component<{ size?: number | string; 'aria-hidden'?: boolean | 'true' }>
@@ -23,6 +25,10 @@
     /** Set for on/off toggles: true = on. Announced to screen readers via aria-pressed. */
     pressed?: boolean
     disabled?: boolean
+    /** A short visible word next to the icon, where the icon alone is not clear (label stays the name). */
+    text?: string
+    /** false: no tooltip on long-press, e.g. in a toolbar used while typing on a phone, where it would cover the text. */
+    touchTip?: boolean
     onclick?: () => void
   } = $props()
 
@@ -31,7 +37,7 @@
   let longPressed = false
 
   function pointerDown(e: PointerEvent) {
-    if (e.pointerType !== 'touch') return
+    if (e.pointerType !== 'touch' || !touchTip) return
     longPressed = false
     timer = setTimeout(() => {
       longPressed = true
@@ -57,6 +63,7 @@
   class="icon-btn has-tip {variant} tip-{tipAlign}"
   class:tip-touch={tipOnTouch}
   class:pressed
+  class:with-text={!!text}
   aria-pressed={pressed}
   {disabled}
   aria-label={label}
@@ -68,7 +75,7 @@
   onpointercancel={pointerEnd}
   oncontextmenu={(e) => longPressed && e.preventDefault()}
 >
-  <Icon size={20} aria-hidden="true" />
+  <Icon size={20} aria-hidden="true" />{#if text}<span class="btn-text" aria-hidden="true">{text}</span>{/if}
 </button>
 
 <style>
@@ -83,7 +90,10 @@
   /* Toggle that is on: accent outline and tint, plus the icon in the accent colour. */
   .icon-btn.pressed { border-color: var(--accent-ink); background: var(--pressed-bg); color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-ink); }
   .icon-btn.plain { width: 32px; border-color: transparent; background: transparent; color: var(--fg); }
-  .icon-btn.plain:hover { background: var(--card); border-color: var(--border); }
+  /* Mouse only: on touch screens :hover sticks after a tap. */
+  @media (hover: hover) { .icon-btn.plain:hover { background: var(--card); border-color: var(--border); } }
+  .icon-btn.with-text { width: auto; padding: 0 10px 0 8px; grid-auto-flow: column; gap: 6px; }
+  .btn-text { font-size: .9rem; font-weight: 600; white-space: nowrap; }
   .icon-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
   /* Tooltip styles are shared in app.css (.has-tip). */

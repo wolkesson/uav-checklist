@@ -39,9 +39,10 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
   the next draft (v4, v5 …), and drafts print with *DRAFT* in the header.
 - Inline formatting in any text: `*italic*`, `**bold**`, `__underline__`, and the ground station's GUI:
   `[Land]` shows as a button, `[Maps > Elevation Database > Download]` as a menu path. The row being edited
-  shows its text formatted (WYSIWYG) and stores it as this markup. Buttons under the text and shortcuts apply
-  formatting and light up for the text at the cursor, as in a word processor: Ctrl+B / I / U, Ctrl+K (button),
-  Ctrl+Shift+K (menu path); ⌘ instead of Ctrl on a Mac.
+  shows its text and value formatted (WYSIWYG) and stores them as this markup. Buttons under the text (on a phone,
+  on top of the keyboard) and shortcuts apply formatting and light up for the text at the cursor, as in a word
+  processor: Ctrl+B / I / U, Ctrl+K (button), Ctrl+Shift+K (menu path, the whole `a > b` at the cursor), Ctrl+Z (undo);
+  ⌘ instead of Ctrl on a Mac.
 
 ### Print and export
 
