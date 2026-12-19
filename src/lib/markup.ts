@@ -4,7 +4,9 @@
  *   **bold**   *italic*   __underline__   (combinable: __**bold underline**__, ***bold italic***)
  *   [Land]                                  a button in the ground station's GUI (boxed)
  *   [Maps > Elevation Database > Download]  a menu path (bold items, › between them)
- *   \* \[ \] \_ \^ \> \\                    the character itself
+ *   {Settings}                              text on the screen, e.g. a label or tab (bold, like a menu item);
+ *                                           {Maps > Download} is a menu path too
+ *   \* \[ \] \{ \} \_ \^ \> \\              the character itself
  *   ^superscript^                           still read and kept (older files); no longer offered
  * Marks that are not closed are left as typed, so "5 * 3" stays "5 * 3".
  */
@@ -14,7 +16,7 @@ export interface Run {
   italic?: boolean
   underline?: boolean
   sup?: boolean
-  /** GUI element: a button, a menu item, or the › between two menu items. */
+  /** GUI element: a button, a menu item (or screen text: a lone one), or the › between two menu items. */
   gui?: 'button' | 'menu' | 'menu-sep'
 }
 
@@ -23,11 +25,14 @@ type Stop = '*' | '**' | '__' | '^' | null
 
 /** The separator as shown: a single right-pointing angle quote (also in the PDF fonts). */
 export const MENU_SEP = '›'
-const ESCAPABLE = '\\*_^[]>'
+const ESCAPABLE = '\\*_^[]{}>'
 
 const starRun = (s: string, i: number) => { let k = 0; while (s[i + k] === '*') k++; return k }
 
-function gui(inner: string, flags: Flags): Run[] {
+const unescape = (t: string) => t.replace(/\\([\\*_^[\]{}>])/g, '$1')
+
+/** The runs of [inner] (brace false) or {inner} (brace true). */
+function gui(inner: string, flags: Flags, brace = false): Run[] {
   // Split at unescaped ">" (or "›"), then drop the escapes.
   const parts: string[] = ['']
   for (let i = 0; i < inner.length; i++) {
@@ -37,17 +42,18 @@ function gui(inner: string, flags: Flags): Run[] {
   }
   const trimmed = parts.map((p) => p.trim())
   if (trimmed.length < 2 || trimmed.some((p) => !p)) {
-    return [{ ...flags, text: inner.replace(/\\([\\*_^[\]>])/g, '$1').trim(), gui: 'button' }]
+    return [{ ...flags, text: unescape(inner).trim(), gui: brace ? 'menu' : 'button' }]
   }
   return trimmed.flatMap((p, i): Run[] => [...(i ? [{ ...flags, text: ` ${MENU_SEP} `, gui: 'menu-sep' as const }] : []), { ...flags, text: p, gui: 'menu' }])
 }
 
-/** Closing ] of a GUI element at `i` ("["), or -1. No newlines, no nested brackets. */
+/** Closing ] (or }) of a GUI element at `i` ("[" or "{"), or -1. No newlines, no nesting. */
 function closeBracket(s: string, i: number): number {
+  const close = s[i] === '{' ? '}' : ']'
   for (let j = i + 1; j < s.length; j++) {
     if (s[j] === '\\' && ESCAPABLE.includes(s[j + 1] ?? '')) { j++; continue }
-    if (s[j] === '[' || s[j] === '\n') return -1
-    if (s[j] === ']') return s.slice(i + 1, j).trim() ? j : -1
+    if (s[j] === s[i] || s[j] === '\n') return -1
+    if (s[j] === close) return s.slice(i + 1, j).trim() ? j : -1
   }
   return -1
 }
@@ -81,9 +87,9 @@ function parse(s: string, start: number, stop: Stop, flags: Flags): Parsed {
       tries.push(['*', { italic: true }])
     } else if (s.startsWith('__', i)) tries.push(['__', { underline: true }])
     else if (ch === '^') tries.push(['^', { sup: true }])
-    else if (ch === '[') {
+    else if (ch === '[' || ch === '{') {
       const j = closeBracket(s, i)
-      if (j > 0) { runs.push(...gui(s.slice(i + 1, j), flags)); i = j + 1; continue }
+      if (j > 0) { runs.push(...gui(s.slice(i + 1, j), flags, ch === '{')); i = j + 1; continue }
     }
     let done = false
     for (const [mark, add] of tries) {
@@ -122,13 +128,14 @@ const escape = (t: string, gui = false) => {
     const c = t[i]
     const special = c === '\\' ? ESCAPABLE.includes(t[i + 1] ?? '') || i === t.length - 1
       : c === '_' ? t[i + 1] === '_' || t[i - 1] === '_' || i === 0 || i === t.length - 1
-        : c === '>' ? gui : '*^[]'.includes(c)
+        : c === '>' ? gui : '*^[]{}'.includes(c)
     out += special ? `\\${c}` : c
   }
   return out
 }
 
-type Unit = { flags: Flags; md: string }
+/** atomic: a GUI element, which text never joins. */
+type Unit = { flags: Flags; md: string; atomic?: boolean }
 const same = (a: Flags, b: Flags) => !a.bold === !b.bold && !a.italic === !b.italic && !a.underline === !b.underline && !a.sup === !b.sup
 
 /** Runs as markup. Nesting is always __ outside ** outside * (italic never holds bold), which
@@ -147,7 +154,7 @@ export function toMarkup(input: Run[]): string {
   for (let i = 0; i < runs.length; i++) {
     const r = runs[i]
     const flags: Flags = { bold: r.bold, italic: r.italic, underline: r.underline, sup: r.sup }
-    if (r.gui === 'button') { if (r.text.trim()) units.push({ flags, md: `[${escape(r.text.trim(), true)}]` }) }
+    if (r.gui === 'button') { if (r.text.trim()) units.push({ flags, md: `[${escape(r.text.trim(), true)}]`, atomic: true }) }
     else if (r.gui === 'menu' || r.gui === 'menu-sep') {
       const items: string[] = []
       while (i < runs.length && (runs[i].gui === 'menu' || runs[i].gui === 'menu-sep')) {
@@ -155,10 +162,11 @@ export function toMarkup(input: Run[]): string {
         i++
       }
       i--
-      units.push({ flags, md: items.length > 1 ? `[${items.join(' > ')}]` : items.length ? `[${items[0]}]` : '' })
+      // A path as [a > b]; a lone item is screen text, {a}.
+      if (items.length) units.push({ flags, md: items.length > 1 ? `[${items.join(' > ')}]` : `{${items[0]}}`, atomic: true })
     } else if (r.text) {
       const last = units[units.length - 1]
-      if (last && same(last.flags, flags) && !last.md.endsWith(']')) last.md += escape(r.text)
+      if (last && same(last.flags, flags) && !last.atomic) last.md += escape(r.text)
       else units.push({ flags, md: escape(r.text) })
     }
   }

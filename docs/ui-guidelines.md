@@ -55,12 +55,12 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   (pasting nothing, e.g. a picture, leaves the selection alone). A GUI button or menu path is one unit (deleted or
   unwrapped whole). The value can be formatted too, except bold (it is bold already). Headings stay plain text fields.
 - **Formatting buttons** sit under the text of the row being edited: Bold, Italic, Underline, GUI button ("ABC" in a
-  frame) and Menu path / screen text ("ABC" alone), and Undo at the end. Tooltips name
+  frame) and Screen text or menu path ("ABC" alone; one word or item is screen text, stored as `{Settings}`), and Undo at the end. Tooltips name
   the shortcut (mouse and keyboard only: no long-press tooltip here, it would cover the text being typed). Like a word
   processor they show as pressed (`aria-pressed`) when the text at the cursor or selection has that format, apply it to
   the selection, remove it when pressed again, and never take the cursor out of the field. With nothing selected,
-  Button takes the word at the cursor and Menu path the whole `Maps > Download` typed round the cursor (between
-  punctuation), so a phone user needn't select. Bold / Italic / Underline are disabled inside a GUI element.
+  Button takes the word at the cursor; Screen text takes the whole `Maps > Download` typed round the cursor
+  (between punctuation) as a menu path, else the word. So a phone user needn't select. Bold / Italic / Underline are disabled inside a GUI element.
   Shortcuts: Ctrl / ⌘ + B, I, U, K (button), Shift+K (menu path), Z (undo; the row stays open).
 - **On touch screens** the formatting buttons are 44 px, in a bar floating just above the row being edited (over
   the row above it), so iOS's Cut / Copy / Paste menu, shown under the selection, can't cover them. A web page can't

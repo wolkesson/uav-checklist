@@ -190,7 +190,7 @@ try {
     await itemText.fill('Safety > Obs. avoidance')
     await selectIn('Obs')
     await page.evaluate(() => getSelection().collapseToStart())
-    await fmtBtn('Menu path').click()
+    await fmtBtn('Screen text').click()
     if ((await md()) !== '[Safety > Obs. avoidance]') fail(`Menu path at the caret should take the whole path: ${await md()}`)
     // Undo in the row: restores the text and keeps the row open; Ctrl+Z too.
     await fmtBtn('Undo').click()
@@ -204,6 +204,15 @@ try {
     await selectIn('Safety')
     await itemText.evaluate((e) => e.dispatchEvent(new ClipboardEvent('paste', { clipboardData: new DataTransfer(), bubbles: true, cancelable: true })))
     if ((await md()) !== 'Safety > Obs. avoidance') fail(`an empty paste deleted the selection: ${await md()}`)
+    // A lone word is screen text: {Safety}; pressing again turns it back into text.
+    await itemText.fill('Tap the Safety tab')
+    await selectIn('Safety')
+    await page.evaluate(() => getSelection().collapseToStart())
+    await fmtBtn('Screen text').click()
+    if ((await md()) !== 'Tap the {Safety} tab') fail(`screen text for a lone word: ${await md()}`)
+    if (!(await isPressed('Screen text'))) fail('Screen text should show as pressed for screen text')
+    await fmtBtn('Screen text').click()
+    if ((await md()) !== 'Tap the Safety tab') fail(`Screen text again should turn it back into text: ${await md()}`)
     // The value can be formatted too, except bold (it is bold already).
     const value = page.getByLabel('Expected value')
     await value.fill('Set to auto')

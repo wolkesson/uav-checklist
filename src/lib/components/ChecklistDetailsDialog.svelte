@@ -112,7 +112,7 @@
       {/if}
     </div>
     <p class="muted small">Formatting in any text: <code>*italic*</code>, <code>**bold**</code>, <code>__underline__</code>,
-      a button <code>[Land]</code>, a menu path <code>[Maps &gt; Elevation Database &gt; Download]</code>.
+      a button <code>[Land]</code>, screen text <code>{'{'}Settings{'}'}</code>, a menu path <code>[Maps &gt; Elevation Database &gt; Download]</code>.
       A row's text and value are edited as you see them: the buttons under the text and Ctrl+B / I / U, Ctrl+K (button) and Ctrl+Shift+K (menu path: put the cursor anywhere in <code>Maps &gt; Download</code>) apply them, and show which are on at the cursor.</p>
 
     <div class="buttons">

@@ -118,7 +118,7 @@
   function toggleGui(kind: 'gui-btn' | 'gui-path') {
     const touched = guiTouched(kind)
     if (touched.length) {
-      // Back to editable text: a path as "Maps > Download".
+      // Back to editable text: a path as "Maps > Download", screen text as itself.
       let last: Text | null = null
       for (const g of touched) {
         const items = [...g.querySelectorAll('.gui-menu')].map((m) => m.textContent ?? '')
@@ -136,7 +136,7 @@
     if (!text) return
     const items = text.split(/\s*[>›]\s*/).filter(Boolean)
     const tpl = document.createElement('template')
-    tpl.innerHTML = (kind === 'gui-btn' ? buttonHtml(text) : pathHtml(items.length > 1 ? items : [text, 'Item'])) + '\u200B'
+    tpl.innerHTML = (kind === 'gui-btn' ? buttonHtml(text) : pathHtml(items.length > 1 ? items : [text])) + '\u200B'
     const node = tpl.content.firstChild as HTMLElement
     r.deleteContents()
     r.insertNode(tpl.content)

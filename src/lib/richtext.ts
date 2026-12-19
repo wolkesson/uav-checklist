@@ -69,7 +69,8 @@ export function fromDom(root: HTMLElement): Run[] {
     if (node.tagName === 'BR') { runs.push({ ...flags, text: ' ' }); return }
     if (node.classList.contains('gui-btn')) { runs.push({ ...flags, text: (node.textContent ?? '').replace(/\u200B/g, '').trim(), gui: 'button' }); return }
     if (node.classList.contains('gui-path')) {
-      const items = (node.textContent ?? '').replace(/\u200B/g, '').split(/[›>]/).map((t) => t.trim()).filter(Boolean)
+      // Each .gui-menu is an item (a lone one is screen text); items may hold ">" themselves.
+      const items = [...node.querySelectorAll('.gui-menu')].map((m) => (m.textContent ?? '').replace(/\u200B/g, '').trim()).filter(Boolean)
       items.forEach((t, i) => { if (i) runs.push({ ...flags, text: ` ${MENU_SEP} `, gui: 'menu-sep' }); runs.push({ ...flags, text: t, gui: 'menu' }) })
       return
     }

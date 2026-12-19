@@ -49,6 +49,15 @@ describe('parseMarkup', () => {
   it('keeps a button with a > at either end or escaped, and leaves empty brackets alone', () => {
     expect(parseMarkup('[> Next]')).toEqual([{ text: '> Next', gui: 'button' }])
     expect(parseMarkup('[A \\> B]')).toEqual([{ text: 'A > B', gui: 'button' }])
+  })
+  it('parses screen text in braces, and a menu path in braces', () => {
+    expect(parseMarkup('Open {Settings} tab')).toEqual([{ text: 'Open ' }, { text: 'Settings', gui: 'menu' }, { text: ' tab' }])
+    expect(parseMarkup('{Maps > Download}')).toEqual([
+      { text: 'Maps', gui: 'menu' }, { text: ' › ', gui: 'menu-sep' }, { text: 'Download', gui: 'menu' },
+    ])
+    expect(parseMarkup('{A \\> B}')).toEqual([{ text: 'A > B', gui: 'menu' }])
+    expect(parseMarkup('a {} b { c')).toEqual([{ text: 'a {} b { c' }])
+    expect(parseMarkup('\\{x\\}')).toEqual([{ text: '{x}' }])
     expect(plainText('Tick [ ] and [] here')).toBe('Tick [ ] and [] here')
   })
 })
@@ -70,6 +79,9 @@ describe('toMarkup', () => {
     expect(toMarkup(runs)).toBe('5 \\* 3, \\[x\\], a\\_\\_b, \\^2')
     expect(parseMarkup(toMarkup(runs))).toEqual(runs)
     expect(toMarkup([{ text: 'A > B', gui: 'button' }])).toBe('[A \\> B]')
+    expect(toMarkup([{ text: 'Open ' }, { text: 'Settings', gui: 'menu' }])).toBe('Open {Settings}')
+    expect(toMarkup([{ text: 'A > B', gui: 'menu' }])).toBe('{A \\> B}')
+    expect(toMarkup([{ text: 'f(x) = {1}' }])).toBe('f(x) = \\{1\\}')
   })
   it('nests underline outside bold outside italic, whatever the runs', () => {
     const runs: Run[] = [{ text: 'a ', italic: true }, { text: 'b', bold: true, italic: true, underline: true }, { text: ' c', italic: true }]
@@ -78,7 +90,7 @@ describe('toMarkup', () => {
     expect(parseMarkup(toMarkup(runs2))).toEqual(runs2)
   })
   it('round-trips random combinations', () => {
-    const words = ['a', 'b c', ' ', 'd*e', '[f]', 'g_h']
+    const words = ['a', 'b c', ' ', 'd*e', '[f]', 'g_h', 'i{j}']
     let seed = 1
     const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647)
     for (let n = 0; n < 1000; n++) {
@@ -89,6 +101,8 @@ describe('toMarkup', () => {
         if (rnd() < 0.4) r.italic = true
         if (rnd() < 0.3) r.underline = true
         if (rnd() < 0.15) r.gui = 'button'
+        // A lone menu item is screen text (two in a row would join into a path).
+        else if (rnd() < 0.1 && runs[runs.length - 1]?.gui !== 'menu') r.gui = 'menu'
         runs.push(r)
       }
       const back = parseMarkup(toMarkup(runs))

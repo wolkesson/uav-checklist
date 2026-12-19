@@ -6,7 +6,7 @@ export const FORMATS: { format: Format; label: string; key: string; shift?: bool
   { format: 'italic', label: 'Italic', key: 'i' },
   { format: 'underline', label: 'Underline', key: 'u' },
   { format: 'button', label: 'GUI button', key: 'k' },
-  { format: 'menu', label: 'Menu path', key: 'k', shift: true },
+  { format: 'menu', label: 'Screen text or menu path', key: 'k', shift: true },
 ]
 
 /** "Ctrl+B" or "⌘B", for tooltips. */
