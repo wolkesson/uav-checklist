@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte'
   import { ArrowDown, ArrowLeft, ArrowUp, Check, CircleCheck, FilePlus, Info, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, Share, SquarePen, Trash2, TriangleAlert, Undo2 } from '@lucide/svelte'
-  import { isStep, ITEM_TYPE_GROUPS, itemType, newSection, SECTION_STYLES, setIndent, setItemType, type Checklist, type ChecklistItem, type ChecklistSection, type ItemType, type SectionStyle } from '../model'
+  import { isStep, itemType, newSection, SECTION_STYLES, setIndent, setItemType, type Checklist, type ChecklistItem, type ChecklistSection, type ItemType, type SectionStyle } from '../model'
   import { touch } from '../store.svelte'
   import { plainText } from '../markup'
   import { download, safeFilename } from '../io'
@@ -9,6 +9,7 @@
   import { moveBlock } from '../reorder'
   import { addItemAfter, canMoveItem, isEmptyItem, moveItemBy, moveSectionBy, restore, snapshotOf, UndoStack } from '../edit'
   import Markup from './Markup.svelte'
+  import TypeSelect from './TypeSelect.svelte'
   import IconButton from './IconButton.svelte'
   import MenuButton, { type MenuItem } from './MenuButton.svelte'
   import ConfirmDialog from './ConfirmDialog.svelte'
@@ -325,7 +326,8 @@
             <!-- The row being edited: text and value become fields where they are; tools below. -->
             <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape from any control inside closes the editor) -->
             <div class="row active-editor" class:info-row={!isStep(s, item)} role="group" aria-label="Edit item" onfocusin={checkpoint} onkeydown={editorKey}>
-              {@render mark(s, item, false)}
+              <!-- The marker itself chooses the item type (try-out, see TypeSelect.svelte). -->
+              <TypeSelect value={itemType(item)} onchange={(t) => setType(item, t)} />
               <textarea class="e-text" rows="1" use:autosize bind:value={item.text} placeholder="New item" aria-label="Item text"
                 oninput={() => textInput(item)} onkeydown={(e) => rowKey(e, s, item)}></textarea>
               <span class="dots"></span>
@@ -341,11 +343,6 @@
                     label={item.indent === 1 ? 'Remove indent' : 'Indent under the row above'}
                     onclick={() => { checkpoint(); setIndent(item, item.indent !== 1); touch(c) }} />
                 </span>
-                <select class="e-type" aria-label="Item type" value={itemType(item)} onchange={(e) => setType(item, e.currentTarget.value as ItemType)}>
-                  {#each ITEM_TYPE_GROUPS as g (g.label)}
-                    <optgroup label={g.label}>{#each g.types as t (t.value)}<option value={t.value}>{t.label}</option>{/each}</optgroup>
-                  {/each}
-                </select>
                 <!-- Moving without dragging (WCAG 2.5.7); dragging the row is the usual way.
                      Arrow buttons where there is room, a ⋯ menu on phones. -->
                 <span class="e-move">
@@ -534,10 +531,6 @@
   .e-move, .e-move-menu { display: flex; gap: 6px; }
   .e-move { display: none; }
   @media (min-width: 640px) { .e-move { display: flex; } .e-move-menu { display: none; } }
-  /* Frameless like the other row tools: the chevron and a line under it say it's a choice. */
-  .e-type { min-height: 40px; font: inherit; font-weight: 400; color: var(--fg); background: transparent; border: none; border-bottom: 1px solid var(--muted); border-radius: 0; padding: 6px 2px; }
-  .e-type option, .e-type optgroup { background: var(--bg); color: var(--fg); }
-  .e-type:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .sec-edit { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 10px; margin: 20px 0 0; border-radius: 4px 4px 0 0; }
   .sec-tools { display: flex; gap: 6px; flex: none; }
   .sec-edit .sec-title { flex: 1 1 100%; margin: 0; order: 0; font-size: 1.1rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
