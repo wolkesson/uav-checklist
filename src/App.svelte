@@ -1,5 +1,6 @@
 <script lang="ts">
   import VersionTag from './lib/components/VersionTag.svelte'
+  import StorageBanner from './lib/components/StorageBanner.svelte'
   import { app, addChecklist } from './lib/store.svelte'
   import ChecklistList from './lib/components/ChecklistList.svelte'
   import ChecklistRunner from './lib/components/ChecklistRunner.svelte'
@@ -59,6 +60,7 @@
 </header>
 
 <main>
+  <StorageBanner />
   {#if view.name === 'print' && current}
     <PrintView checklist={current} onDone={() => go({ name: 'list' })} />
   {:else if (view.name === 'run' || view.name === 'edit') && current}

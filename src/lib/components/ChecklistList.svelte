@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { Play, Plus, SquarePen, Printer, Share, Trash2, Upload } from '@lucide/svelte'
-  import { app, removeChecklist, importChecklists } from '../store.svelte'
+  import { DatabaseBackup, Play, Plus, SquarePen, Printer, Share, Trash2, Upload } from '@lucide/svelte'
+  import { app, backup, backUpAll, removeChecklist, importChecklists } from '../store.svelte'
   import { download, parseFile, safeFilename } from '../io'
   import type { Checklist } from '../model'
   import { plainText } from '../markup'
@@ -26,13 +26,17 @@
     input.value = ''
   }
 
+  const lastBackupText = $derived(backup.last
+    ? new Date(backup.last).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+    : 'never')
+
   function askDelete(c: Checklist) {
     toDelete = c
     confirmOpen = true
   }
 </script>
 
-<!-- Title left, actions right (docs/brand.md). "Export all" is hidden for now; download(app.checklists, …) still works. -->
+<!-- Title left, actions right (docs/brand.md). Back up all is under the list. -->
 <div class="list-head">
   <h1>Checklists</h1>
   <div class="head-actions">
@@ -70,6 +74,14 @@
   </ul>
 {/if}
 
+<!-- Data lives in this browser only (ADR 0001): make backing up easy to find. Import restores a backup. -->
+{#if app.checklists.length}
+  <div class="backup">
+    <p class="muted small">Saved in this browser only. Last backup: {lastBackupText}. Import restores a backup.</p>
+    <button class="icon-text" onclick={backUpAll}><DatabaseBackup size={20} aria-hidden="true" />Back up all</button>
+  </div>
+{/if}
+
 <ConfirmDialog
   bind:open={confirmOpen}
   title={`Delete “${toDelete ? plainText(toDelete.title) : ''}”?`}
@@ -95,5 +107,7 @@
   .actions { flex: none; padding-right: 12px; }
   /* Narrow screens: tap the checklist to run it; no separate Run button. */
   @media (max-width: 520px) { .run-btn { display: none; } }
+  .backup { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 16px; }
+  .backup p { margin: 0; }
   .draft-tag { color: var(--draft-fg); font-weight: 700; }
 </style>

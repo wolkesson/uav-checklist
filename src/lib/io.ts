@@ -20,7 +20,12 @@ export function parseFile(text: string): Checklist[] {
 
 /** Triggers a download in the browser. No network involved. */
 export function download(checklists: Checklist[], filename: string): void {
-  const blob = new Blob([JSON.stringify(toFile(checklists), null, 2)], { type: 'application/json' })
+  downloadText(JSON.stringify(toFile(checklists), null, 2), filename)
+}
+
+/** Saves text as a file (e.g. saved data the app could not read, exactly as it was). */
+export function downloadText(text: string, filename: string): void {
+  const blob = new Blob([text], { type: 'application/json' })
   const url = URL.createObjectURL(blob)
   const a = Object.assign(document.createElement('a'), { href: url, download: filename })
   a.click()
@@ -28,3 +33,6 @@ export function download(checklists: Checklist[], filename: string): void {
 }
 
 export const safeFilename = (s: string) => (s.trim() || 'checklist').replace(/[^\w.-]+/g, '_') + '.json'
+
+/** Name for a backup of all checklists, e.g. uav-checklists-backup-2026-12-20.json. */
+export const backupFilename = (when = new Date()) => `uav-checklists-backup-${when.toISOString().slice(0, 10)}.json`

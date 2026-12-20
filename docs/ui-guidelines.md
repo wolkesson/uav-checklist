@@ -84,6 +84,17 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - Each checklist shows **Run** and **Edit**; less frequent actions (print / PDF / Word, export file,
   delete) are in its "⋯" menu, with their icons.
 - Tapping the checklist itself runs it. On narrow screens (≤ 520 px) that is the only Run control.
+- Under the list: *Saved in this browser only. Last backup: …* and **Back up all** (`DatabaseBackup`), one file
+  with every checklist; Import restores it.
+
+## Saved data
+- **Never lose data silently.** Problems with saved data show a red banner (`StorageBanner.svelte`, `TriangleAlert`)
+  above every view, with `role="alert"`, until they are solved:
+  - Saved data that can't be read (corrupt, or from a newer app version) is kept exactly as it was and nothing
+    is saved over it. The banner offers **Export saved data** (the raw text) and **Start over**, which asks
+    for confirmation before replacing it.
+  - A failed save (storage full, or blocked by the browser) says the latest changes are not saved, why, and
+    offers **Back up all checklists**. It goes away by itself after the next save that works.
 
 ## Menus and dropdowns
 - **Actions on an object that are used less often go in a "⋯" menu** (`MenuButton.svelte`, icon
@@ -167,6 +178,8 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Release / New draft | `CircleCheck` / `FilePlus` |
   | Print / print page | `Printer` |
   | Export file | `Share` |
+  | Back up all checklists | `DatabaseBackup` (with text) |
+  | Export saved data that can't be read | `Download` (with text) |
   | Delete | `Trash2` |
   | Add item / section, new checklist | `Plus` (with text) |
   | Import file | `Upload` (with text) |
