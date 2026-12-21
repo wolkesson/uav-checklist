@@ -533,6 +533,21 @@ try {
     await rows.first().locator('.row-grab').click()
     const fmtH = await phone.getByRole('toolbar', { name: 'Formatting' }).getByRole('button').first().evaluate((e) => e.getBoundingClientRect().height)
     if (fmtH < 44) fail(`formatting buttons should be 44 px on touch screens, are ${fmtH}`)
+    // iOS Safari zooms in on a focused field under 16 px and stays zoomed (width no longer fits):
+    // every text field is at least 16 px on touch screens: the row being edited and Checklist details.
+    const smallFields = (scope) => scope.locator('input:not([type=checkbox]):not([type=file]), textarea, select, [contenteditable]')
+      .evaluateAll((els) => els.filter((e) => e.getClientRects().length && parseFloat(getComputedStyle(e).fontSize) < 16)
+        .map((e) => `${e.tagName.toLowerCase()}[${e.getAttribute('aria-label') ?? e.closest('label')?.textContent.trim().slice(0, 20) ?? ''}] ${getComputedStyle(e).fontSize}`))
+    const rowSmall = await smallFields(phone.locator('main'))
+    if (rowSmall.length) fail(`fields under 16 px on a phone (iOS zooms in): ${rowSmall.join(', ')}`)
+    await phone.getByRole('button', { name: 'Checklist details', exact: true }).first().click()
+    const phoneDetails = phone.getByRole('dialog', { name: 'Checklist details' })
+    await phoneDetails.waitFor({ timeout: 3000 }).catch(() => fail('Checklist details did not open on a phone'))
+    const detailsSmall = await smallFields(phoneDetails)
+    if (detailsSmall.length) fail(`Checklist details fields under 16 px on a phone (iOS zooms in): ${detailsSmall.join(', ')}`)
+    await phone.keyboard.press('Escape')
+    await phoneDetails.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => fail('Checklist details did not close on a phone'))
+    if (!(await phone.locator('.active-editor').count())) await rows.first().locator('.row-grab').click()
     // …in a bar floating above the row, clear of iOS's Cut / Copy / Paste menu under the selection.
     const barBottom = await phone.getByRole('toolbar', { name: 'Formatting' }).evaluate((e) => e.getBoundingClientRect().bottom)
     const textTop = await phone.getByLabel('Item text').evaluate((e) => e.getBoundingClientRect().top)
@@ -734,7 +749,7 @@ try {
   if (blocked.length || blockedIos.length) fail(`the app tried to reach the network (blocked): ${[...blocked, ...blockedIos].join(', ')}`)
   await ctx.unrouteAll({ behavior: 'ignoreErrors' })
   await browser.close()
-  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, version label, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG; large logos stored at print size, photos as JPEG, old logos shrunk), print preview, PDF and Word export, Back button, data safety (unreadable or newer data kept, storage full warning, back up all and restore by import), app menu, light switch, home screen icons and iOS Add to Home Screen, CSP applied)')
+  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, version label, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG; large logos stored at print size, photos as JPEG, old logos shrunk), print preview, PDF and Word export, Back button, data safety (unreadable or newer data kept, storage full warning, back up all and restore by import), app menu, light switch, fields at least 16 px on phones (no iOS zoom), home screen icons and iOS Add to Home Screen, CSP applied)')
 } finally {
   server.kill()
 }
