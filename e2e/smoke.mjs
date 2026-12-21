@@ -564,11 +564,88 @@ try {
   await ios.unrouteAll({ behavior: 'ignoreErrors' })
   await ios.close()
 
+  // Data safety: saved data that can't be read is kept untouched, failed saves are shown,
+  // and all checklists can be backed up in one file (StorageBanner.svelte, persistence.ts).
+  const safe = await browser.newContext({ acceptDownloads: true, reducedMotion: 'reduce' })
+  const blockedSafe = await guardNetwork(safe, ownFiles)
+  await safe.route(`${BASE}**`, async (route) => {
+    const r = await route.fetch()
+    await route.fulfill({ response: r, headers: { ...r.headers(), 'content-security-policy': csp } })
+  })
+  {
+    const p = await safe.newPage()
+    p.on('pageerror', (e) => errors.push(e.message))
+    const KEY = 'uav-checklist:v1'
+    const banner = p.getByRole('alert').filter({ hasText: /saved checklists|not saved/ })
+    const downloaded = async (click) => {
+      const [dl] = await Promise.all([p.waitForEvent('download'), click()])
+      return { name: dl.suggestedFilename(), text: readFileSync(await dl.path(), 'utf8') }
+    }
+    await p.goto(BASE)
+    // Back up all: one file with every checklist, which Import reads; the date is remembered.
+    if (!(await p.getByText('Last backup: never').count())) fail('the list should say the checklists were never backed up')
+    const cards = await p.locator('.card').count()
+    const backup = await downloaded(() => p.getByRole('button', { name: 'Back up all' }).click())
+    if (!/^uav-checklists-backup-\d{4}-\d{2}-\d{2}\.json$/.test(backup.name)) fail(`backup file name: ${backup.name}`)
+    if (JSON.parse(backup.text).checklists.length !== cards) fail('the backup should hold every checklist')
+    if (await p.getByText('Last backup: never').count()) fail('the last backup date did not update')
+
+    // Corrupt data: a warning, nothing saved over it, exportable as it was, replaced only on confirm.
+    const broken = '{"schemaVersion":7,"checklists":[{"id":"a","tit'
+    await p.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, broken])
+    await p.reload()
+    await banner.waitFor({ timeout: 3000 }).catch(() => fail('unreadable saved data should show a warning'))
+    if (await p.locator('.card').count()) fail('unreadable data should not be replaced by the sample checklist')
+    await p.getByRole('button', { name: 'New checklist', exact: true }).click()
+    await p.keyboard.press('Escape')
+    await p.goBack()
+    if ((await p.evaluate((k) => localStorage.getItem(k), KEY)) !== broken) fail('unreadable saved data was overwritten')
+    const raw = await downloaded(() => p.getByRole('button', { name: 'Export saved data' }).click())
+    if (raw.text !== broken) fail('Export saved data should give the data exactly as it was saved')
+    await p.getByRole('button', { name: 'Start over' }).click()
+    const dlg = p.getByRole('dialog', { name: 'Start over?' })
+    await dlg.waitFor({ timeout: 3000 }).catch(() => fail('Start over should ask for confirmation'))
+    await p.keyboard.press('Escape')
+    if ((await p.evaluate((k) => localStorage.getItem(k), KEY)) !== broken) fail('cancelling Start over replaced the data')
+    await p.getByRole('button', { name: 'Start over' }).click()
+    await dlg.getByRole('button', { name: 'Replace saved data' }).click()
+    if (await banner.count()) fail('the warning should go after Start over')
+    if (JSON.parse(await p.evaluate((k) => localStorage.getItem(k), KEY)).checklists.length !== 1) fail('Start over should save what is open')
+
+    // Saved by a newer version: says so, keeps it.
+    const future = JSON.stringify({ schemaVersion: 999, checklists: [] })
+    await p.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, future])
+    await p.reload()
+    await banner.filter({ hasText: 'newer version' }).waitFor({ timeout: 3000 }).catch(() => fail('data from a newer version should say so'))
+    if ((await p.evaluate((k) => localStorage.getItem(k), KEY)) !== future) fail('data from a newer version was overwritten')
+
+    // Storage full: a warning that stays until a save works, with a backup button.
+    await p.evaluate((k) => localStorage.removeItem(k), KEY)
+    await p.reload()
+    await p.evaluate(() => {
+      window.__setItem = Storage.prototype.setItem
+      Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError') }
+    })
+    await p.getByRole('button', { name: 'New checklist', exact: true }).click()
+    await banner.filter({ hasText: 'Storage is full' }).waitFor({ timeout: 3000 }).catch(() => fail('a full storage should show a warning'))
+    await p.keyboard.press('Escape')
+    await p.goBack()
+    const rescue = await downloaded(() => banner.getByRole('button', { name: 'Back up all checklists' }).click())
+    if (JSON.parse(rescue.text).checklists.length !== (await p.locator('.card').count())) fail('the rescue backup should hold every checklist')
+    await p.evaluate(() => { Storage.prototype.setItem = window.__setItem })
+    await p.getByRole('button', { name: 'New checklist', exact: true }).click()
+    await p.keyboard.press('Escape')
+    if (await banner.count()) fail('the storage warning should go once saving works again')
+  }
+  await safe.unrouteAll({ behavior: 'ignoreErrors' })
+  await safe.close()
+  blocked.push(...blockedSafe)
+
   if (errors.length) fail('browser errors:\n  ' + errors.join('\n  '))
   if (blocked.length || blockedIos.length) fail(`the app tried to reach the network (blocked): ${[...blocked, ...blockedIos].join(', ')}`)
   await ctx.unrouteAll({ behavior: 'ignoreErrors' })
   await browser.close()
-  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, version label, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, home screen icons and iOS Add to Home Screen, CSP applied)')
+  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, version label, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, data safety (unreadable or newer data kept, storage full warning, back up all), light switch, home screen icons and iOS Add to Home Screen, CSP applied)')
 } finally {
   server.kill()
 }
