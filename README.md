@@ -8,7 +8,7 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
 
 <p align="center">
   <img src="docs/screenshots/run.webp" width="260" alt="Running a checklist on a phone: ticked rows are struck through, critical items are red, and a blue section groups conditional steps">
-  <img src="docs/screenshots/edit.webp" width="260" alt="Editing a row in place: the text and expected value become fields, with type, delete and done buttons below">
+  <img src="docs/screenshots/edit.webp" width="260" alt="Editing a row in place: the text and expected value become fields, with formatting, indent, move, delete and done buttons below">
   <img src="docs/screenshots/run-dark.webp" width="260" alt="The same checklist in the dark theme">
 </p>
 
