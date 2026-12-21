@@ -53,7 +53,8 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
   boxed sections in black, blue, green or red; striped rows; footer with effectivity and page number.
 - Paper size A5 (default), A4 or Letter, in one or two columns.
 - **Print**, **Export PDF** (a real PDF file) and **Export Word** (.docx with the same geometry, for further editing).
-- The logo can be SVG (stays sharp) or PNG / JPG / GIF.
+- The logo can be SVG (stays sharp) or PNG / JPG / GIF. Pictures are stored no larger than they can print
+  (sharp at 600 dpi), so a big logo doesn't fill up the browser's storage.
 
 <br clear="right">
 

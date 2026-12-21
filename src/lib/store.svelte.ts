@@ -4,6 +4,7 @@ import { LocalStorageRepository, lastBackup, markBackedUp, requestPersistentStor
 import { Persistence, type PersistStatus } from './persistence'
 import sample from '../../samples/quadcopter-basic.json'
 import { backupFilename, download, parseFile } from './io'
+import { shrinkLogo } from './image'
 
 /** Load and save state, shown by StorageBanner.svelte. */
 export const storage = $state<PersistStatus>({ unreadable: null, saveError: null })
@@ -15,6 +16,21 @@ export const app = $state({ checklists: persistence.start(() => parseFile(JSON.s
 $effect.root(() => {
   $effect(() => persistence.save($state.snapshot(app.checklists)))
 })
+
+/**
+ * Logos stored by older versions, or in imported files, can be far larger than they ever print.
+ * Shrinks them in the background (image.ts, shrinkLogo). The printout looks the same, so this is not
+ * an edit: no new draft, no date change, nothing to undo.
+ */
+async function shrinkLogos(ids: string[]) {
+  for (const id of ids) {
+    const before = app.checklists.find((c) => c.id === id)?.logo
+    const smaller = before && (await shrinkLogo(before))
+    const c = app.checklists.find((x) => x.id === id)
+    if (smaller && c && c.logo === before) c.logo = smaller
+  }
+}
+if (typeof document !== 'undefined') void shrinkLogos(app.checklists.map((c) => c.id))
 
 void requestPersistentStorage()
 
@@ -48,6 +64,7 @@ export function importChecklists(list: Checklist[]) {
     if (i >= 0) app.checklists[i] = c
     else app.checklists.push(c)
   }
+  void shrinkLogos(list.map((c) => c.id))
 }
 
 /** Call after every change to a checklist. A draft's revision date follows its edits. */

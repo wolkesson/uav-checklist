@@ -586,6 +586,74 @@ try {
   await ios.unrouteAll({ behavior: 'ignoreErrors' })
   await ios.close()
 
+  // Logo size (image.ts): a logo is stored no larger than it can print (40 x 10 mm at 600 dpi),
+  // photo-like logos as JPEG; logos stored by older versions are shrunk; PDF and Word still export.
+  {
+    const lctx = await browser.newContext({ acceptDownloads: true, reducedMotion: 'reduce' })
+    const blockedLogo = await guardNetwork(lctx, ownFiles)
+    await lctx.route(`${BASE}**`, async (route) => {
+      const r = await route.fetch()
+      await route.fulfill({ response: r, headers: { ...r.headers(), 'content-security-policy': csp } })
+    })
+    const p = await lctx.newPage()
+    p.on('pageerror', (e) => errors.push(e.message))
+    await p.goto(BASE)
+    // A big photo-like logo (gradient + noise) and a very wide flat one, drawn in the page.
+    const makeLogo = (w, h, photo) => p.evaluate(([w, h, photo]) => {
+      const c = Object.assign(document.createElement('canvas'), { width: w, height: h })
+      const g = c.getContext('2d')
+      if (photo) {
+        const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, '#0a3d91'); gr.addColorStop(1, '#f2a900')
+        g.fillStyle = gr; g.fillRect(0, 0, w, h)
+        for (let i = 0; i < 300; i++) { g.fillStyle = `hsla(${i * 7},70%,50%,.2)`; g.beginPath(); g.arc((i * 97) % w, (i * 53) % h, h / 6, 0, 7); g.fill() }
+      }
+      g.fillStyle = '#123'; g.font = `bold ${h * 0.6}px sans-serif`; g.fillText('Logo test', w * 0.05, h * 0.75)
+      return c.toDataURL('image/png')
+    }, [w, h, photo])
+    const size = (url) => p.evaluate(async (u) => { const i = new Image(); i.src = u; await i.decode(); return [i.naturalWidth, i.naturalHeight] }, url)
+    const storedLogo = () => p.evaluate(() => JSON.parse(localStorage.getItem('uav-checklist:v1')).checklists.find((c) => c.title === 'Logo size')?.logo)
+
+    await p.getByRole('button', { name: 'New checklist' }).click()
+    const dlg = p.getByRole('dialog', { name: 'Checklist details' })
+    await dlg.getByLabel('Title', { exact: true }).fill('Logo size')
+    const photo = await makeLogo(3000, 1000, true)
+    await dlg.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from(photo.split(',')[1], 'base64') })
+    await dlg.locator('.logo-pick img').waitFor({ timeout: 5000 })
+    await p.waitForTimeout(200)
+    let logo = await storedLogo()
+    const [pw, ph] = await size(logo)
+    if (pw > 945 || ph > 236) fail(`a large logo should be stored at most 945 x 236 px, is ${pw} x ${ph}`)
+    if (!logo.startsWith('data:image/jpeg')) fail('a photo-like logo should be stored as JPEG')
+    if (logo.length > photo.length / 4) fail(`the stored logo should be much smaller (${logo.length} vs ${photo.length} chars)`)
+    const wide = await makeLogo(4000, 300, false)
+    await dlg.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'wide.png', mimeType: 'image/png', buffer: Buffer.from(wide.split(',')[1], 'base64') })
+    await p.waitForFunction((before) => JSON.parse(localStorage.getItem('uav-checklist:v1')).checklists.find((c) => c.title === 'Logo size')?.logo !== before, logo)
+    logo = await storedLogo()
+    const [ww, wh] = await size(logo)
+    if (ww > 945 || !logo.startsWith('data:image/png')) fail(`a wide flat logo should be a PNG at most 945 px wide, is ${ww} x ${wh} ${logo.slice(0, 16)}`)
+    await p.keyboard.press('Escape')
+
+    // A logo stored by an older version (full size): shrunk in the background when the app opens.
+    await p.evaluate((big) => {
+      const d = JSON.parse(localStorage.getItem('uav-checklist:v1'))
+      d.checklists.find((c) => c.title === 'Logo size').logo = big
+      localStorage.setItem('uav-checklist:v1', JSON.stringify(d))
+    }, photo)
+    await p.reload()
+    await p.waitForFunction((n) => JSON.parse(localStorage.getItem('uav-checklist:v1')).checklists.find((c) => c.title === 'Logo size').logo.length < n / 4, photo.length, { timeout: 5000 })
+      .catch(() => fail('a large stored logo was not shrunk when the app opened'))
+
+    // PDF and Word still carry the (JPEG) logo.
+    await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('uav-checklist:v1')); return d.checklists.find((c) => c.title === 'Logo size').id })
+      .then((id) => p.goto(`${BASE}#/print/${id}`))
+    const [pdf] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Export PDF' }).click()])
+    if (!readFileSync(await pdf.path()).includes('/DCTDecode')) fail('the PDF should embed the JPEG logo')
+    const [word] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Export Word' }).click()])
+    if (!readFileSync(await word.path()).includes('word/media/')) fail('the Word file should contain the logo')
+    await lctx.unrouteAll({ behavior: 'ignoreErrors' })
+    await lctx.close()
+    blocked.push(...blockedLogo)
+  }
   // Data safety: saved data that can't be read is kept untouched, failed saves are shown,
   // and all checklists can be backed up in one file (StorageBanner.svelte, persistence.ts).
   const safe = await browser.newContext({ acceptDownloads: true, reducedMotion: 'reduce' })
@@ -681,7 +749,7 @@ try {
   if (blocked.length || blockedIos.length) fail(`the app tried to reach the network (blocked): ${[...blocked, ...blockedIos].join(', ')}`)
   await ctx.unrouteAll({ behavior: 'ignoreErrors' })
   await browser.close()
-  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, version label, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, data safety (unreadable or newer data kept, storage full warning, back up all and restore by import), app menu, light switch, fields at least 16 px on phones (no iOS zoom), home screen icons and iOS Add to Home Screen, CSP applied)')
+  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, version label, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG; large logos stored at print size, photos as JPEG, old logos shrunk), print preview, PDF and Word export, Back button, data safety (unreadable or newer data kept, storage full warning, back up all and restore by import), app menu, light switch, fields at least 16 px on phones (no iOS zoom), home screen icons and iOS Add to Home Screen, CSP applied)')
 } finally {
   server.kill()
 }
