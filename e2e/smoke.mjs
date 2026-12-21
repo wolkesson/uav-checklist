@@ -497,6 +497,12 @@ try {
   if (!touch.ok() || touch.headers()['content-type'] !== 'image/png' || touchPng.readUInt32BE(16) !== 180 || touchPng.readUInt32BE(20) !== 180) fail('apple-touch-icon is not a 180 x 180 PNG')
   const manifest = await (await page.request.get(new URL(await page.locator('link[rel="manifest"]').getAttribute('href'), BASE).href)).json()
   for (const size of ['192x192', '512x512']) if (!manifest.icons.some((i) => i.sizes === size && i.type === 'image/png')) fail(`manifest has no ${size} PNG icon`)
+  // App menu (☰ in the header): New, Import, Back up; the light switch stays outside it.
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  const menuNames = await page.getByRole('menu', { name: 'Menu' }).getByRole('menuitem').allTextContents()
+  if (menuNames.join('|') !== 'New checklist|Import checklists|Back up all checklists') fail(`app menu items: ${menuNames.join('|')}`)
+  await page.keyboard.press('Escape')
+  if (!(await page.locator('header').getByRole('button', { name: /^Switch to (dark|light) mode$/ }).count())) fail('the light switch should stay in the header')
   if (await page.getByRole('button', { name: 'Add to Home Screen' }).count()) fail('Add to Home Screen should only show on iOS')
 
   // iPhone (not installed): the header offers the steps to add the app to the home screen.
@@ -509,7 +515,8 @@ try {
   const phone = await ios.newPage()
   phone.on('pageerror', (e) => errors.push(e.message))
   await phone.goto(BASE)
-  await phone.getByRole('button', { name: 'Add to Home Screen' }).click({ timeout: 5000 }).catch(() => fail('no Add to Home Screen button on iPhone'))
+  await phone.getByRole('button', { name: 'Menu', exact: true }).click()
+  await phone.getByRole('menuitem', { name: 'Add to Home Screen' }).click({ timeout: 5000 }).catch(() => fail('no Add to Home Screen in the menu on iPhone'))
   const addDialog = phone.getByRole('dialog', { name: 'Add to Home Screen' })
   await addDialog.waitFor({ timeout: 3000 }).catch(() => fail('Add to Home Screen steps did not open'))
   await addDialog.getByRole('button', { name: 'OK' }).click()
@@ -579,11 +586,102 @@ try {
   await ios.unrouteAll({ behavior: 'ignoreErrors' })
   await ios.close()
 
+  // Data safety: saved data that can't be read is kept untouched, failed saves are shown,
+  // and all checklists can be backed up in one file (StorageBanner.svelte, persistence.ts).
+  const safe = await browser.newContext({ acceptDownloads: true, reducedMotion: 'reduce' })
+  const blockedSafe = await guardNetwork(safe, ownFiles)
+  await safe.route(`${BASE}**`, async (route) => {
+    const r = await route.fetch()
+    await route.fulfill({ response: r, headers: { ...r.headers(), 'content-security-policy': csp } })
+  })
+  {
+    const p = await safe.newPage()
+    p.on('pageerror', (e) => errors.push(e.message))
+    const KEY = 'uav-checklist:v1'
+    const banner = p.getByRole('alert').filter({ hasText: /saved checklists|not saved/ })
+    const downloaded = async (click) => {
+      const [dl] = await Promise.all([p.waitForEvent('download'), click()])
+      return { name: dl.suggestedFilename(), text: readFileSync(await dl.path(), 'utf8') }
+    }
+    await p.goto(BASE)
+    // Back up all: one file with every checklist, which Import reads; the date is remembered.
+    if (!(await p.getByText('Last backup: never').count())) fail('the list should say the checklists were never backed up')
+    const cards = await p.locator('.card').count()
+    const backup = await downloaded(async () => {
+      await p.getByRole('button', { name: 'Menu', exact: true }).click()
+      await p.getByRole('menuitem', { name: 'Back up all checklists' }).click()
+    })
+    if (!/^uav-checklists-backup-\d{4}-\d{2}-\d{2}\.json$/.test(backup.name)) fail(`backup file name: ${backup.name}`)
+    if (JSON.parse(backup.text).checklists.length !== cards) fail('the backup should hold every checklist')
+    if (await p.getByText('Last backup: never').count()) fail('the last backup date did not update')
+    // Import (app menu) restores a backup: a deleted checklist comes back.
+    await p.evaluate((k) => { const d = JSON.parse(localStorage.getItem(k)); d.checklists = []; localStorage.setItem(k, JSON.stringify(d)) }, KEY)
+    await p.reload()
+    await p.getByRole('button', { name: 'Menu', exact: true }).click()
+    const [chooser] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('menuitem', { name: 'Import checklists' }).click()])
+    await chooser.setFiles({ name: backup.name, mimeType: 'application/json', buffer: Buffer.from(backup.text) })
+    await p.locator('.card').nth(cards - 1).waitFor({ timeout: 3000 }).catch(() => fail('importing the backup did not restore the checklists'))
+    await p.getByRole('button', { name: 'Menu', exact: true }).click()
+    const [bad] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('menuitem', { name: 'Import checklists' }).click()])
+    await bad.setFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"foo":1}') })
+    await p.getByRole('alert').filter({ hasText: 'Not a UAV checklist file' }).waitFor({ timeout: 3000 }).catch(() => fail('a bad import file should say why'))
+
+    // Corrupt data: a warning, nothing saved over it, exportable as it was, replaced only on confirm.
+    const broken = '{"schemaVersion":7,"checklists":[{"id":"a","tit'
+    await p.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, broken])
+    await p.reload()
+    await banner.waitFor({ timeout: 3000 }).catch(() => fail('unreadable saved data should show a warning'))
+    if (await p.locator('.card').count()) fail('unreadable data should not be replaced by the sample checklist')
+    await p.getByRole('button', { name: 'New checklist', exact: true }).click()
+    await p.keyboard.press('Escape')
+    await p.goBack()
+    if ((await p.evaluate((k) => localStorage.getItem(k), KEY)) !== broken) fail('unreadable saved data was overwritten')
+    const raw = await downloaded(() => p.getByRole('button', { name: 'Export saved data' }).click())
+    if (raw.text !== broken) fail('Export saved data should give the data exactly as it was saved')
+    await p.getByRole('button', { name: 'Start over' }).click()
+    const dlg = p.getByRole('dialog', { name: 'Start over?' })
+    await dlg.waitFor({ timeout: 3000 }).catch(() => fail('Start over should ask for confirmation'))
+    await p.keyboard.press('Escape')
+    if ((await p.evaluate((k) => localStorage.getItem(k), KEY)) !== broken) fail('cancelling Start over replaced the data')
+    await p.getByRole('button', { name: 'Start over' }).click()
+    await dlg.getByRole('button', { name: 'Replace saved data' }).click()
+    if (await banner.count()) fail('the warning should go after Start over')
+    if (JSON.parse(await p.evaluate((k) => localStorage.getItem(k), KEY)).checklists.length !== 1) fail('Start over should save what is open')
+
+    // Saved by a newer version: says so, keeps it.
+    const future = JSON.stringify({ schemaVersion: 999, checklists: [] })
+    await p.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, future])
+    await p.reload()
+    await banner.filter({ hasText: 'newer version' }).waitFor({ timeout: 3000 }).catch(() => fail('data from a newer version should say so'))
+    if ((await p.evaluate((k) => localStorage.getItem(k), KEY)) !== future) fail('data from a newer version was overwritten')
+
+    // Storage full: a warning that stays until a save works, with a backup button.
+    await p.evaluate((k) => localStorage.removeItem(k), KEY)
+    await p.reload()
+    await p.evaluate(() => {
+      window.__setItem = Storage.prototype.setItem
+      Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError') }
+    })
+    await p.getByRole('button', { name: 'New checklist', exact: true }).click()
+    await banner.filter({ hasText: 'Storage is full' }).waitFor({ timeout: 3000 }).catch(() => fail('a full storage should show a warning'))
+    await p.keyboard.press('Escape')
+    await p.goBack()
+    const rescue = await downloaded(() => banner.getByRole('button', { name: 'Back up all checklists' }).click())
+    if (JSON.parse(rescue.text).checklists.length !== (await p.locator('.card').count())) fail('the rescue backup should hold every checklist')
+    await p.evaluate(() => { Storage.prototype.setItem = window.__setItem })
+    await p.getByRole('button', { name: 'New checklist', exact: true }).click()
+    await p.keyboard.press('Escape')
+    if (await banner.count()) fail('the storage warning should go once saving works again')
+  }
+  await safe.unrouteAll({ behavior: 'ignoreErrors' })
+  await safe.close()
+  blocked.push(...blockedSafe)
+
   if (errors.length) fail('browser errors:\n  ' + errors.join('\n  '))
   if (blocked.length || blockedIos.length) fail(`the app tried to reach the network (blocked): ${[...blocked, ...blockedIos].join(', ')}`)
   await ctx.unrouteAll({ behavior: 'ignoreErrors' })
   await browser.close()
-  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, version label, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, light switch, fields at least 16 px on phones (no iOS zoom), home screen icons and iOS Add to Home Screen, CSP applied)')
+  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, version label, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG), print preview, PDF and Word export, Back button, data safety (unreadable or newer data kept, storage full warning, back up all and restore by import), app menu, light switch, fields at least 16 px on phones (no iOS zoom), home screen icons and iOS Add to Home Screen, CSP applied)')
 } finally {
   server.kill()
 }

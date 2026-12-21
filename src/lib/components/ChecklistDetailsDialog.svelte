@@ -111,9 +111,6 @@
         <button type="button" class="rev-btn release" onclick={onRelease}><CircleCheck size={18} aria-hidden="true" />Release</button>
       {/if}
     </div>
-    <p class="muted small">Formatting in any text: <code>*italic*</code>, <code>**bold**</code>, <code>__underline__</code>,
-      a button <code>[Land]</code>, screen text <code>{'{'}Settings{'}'}</code>, a menu path <code>[Maps &gt; Elevation Database &gt; Download]</code>.
-      A row's text and value are edited as you see them: the buttons under the text and Ctrl+B / I / U, Ctrl+K (button) and Ctrl+Shift+K (menu path: put the cursor anywhere in <code>Maps &gt; Download</code>) apply them, and show which are on at the cursor.</p>
 
     <div class="buttons">
       <button type="button" class="primary" onclick={() => (open = false)}>Close</button>
@@ -134,7 +131,6 @@
   input { min-height: 40px; }
   input:disabled, textarea:disabled { background: var(--card); color: var(--fg); opacity: .75; }
   .error { color: var(--danger); margin: 0; }
-  code { font-size: .85em; }
   .buttons { display: flex; justify-content: flex-end; }
   .buttons button { min-height: 40px; padding: 6px 18px; font-weight: 600; }
 

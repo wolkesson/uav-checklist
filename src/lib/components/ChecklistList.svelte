@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { Play, Plus, SquarePen, Printer, Share, Trash2, Upload } from '@lucide/svelte'
-  import { app, removeChecklist, importChecklists } from '../store.svelte'
-  import { download, parseFile, safeFilename } from '../io'
+  import { Play, Plus, SquarePen, Printer, Share, Trash2 } from '@lucide/svelte'
+  import { app, backup, removeChecklist } from '../store.svelte'
+  import { download, safeFilename } from '../io'
   import type { Checklist } from '../model'
   import { plainText } from '../markup'
   import Markup from './Markup.svelte'
@@ -9,22 +9,17 @@
   import ConfirmDialog from './ConfirmDialog.svelte'
   import MenuButton from './MenuButton.svelte'
 
-  let { onNew, onEdit, onRun, onPrint }:
-    { onNew: () => void; onEdit: (id: string) => void; onRun: (id: string) => void; onPrint: (id: string) => void } = $props()
-  let error = $state('')
+  let { onNew, onEdit, onRun, onPrint, importError = '' }: {
+    onNew: () => void; onEdit: (id: string) => void; onRun: (id: string) => void; onPrint: (id: string) => void
+    /** Why the last import (from the app menu) failed, if it did. */
+    importError?: string
+  } = $props()
   let toDelete = $state<Checklist | null>(null)
   let confirmOpen = $state(false)
 
-  async function onImport(e: Event) {
-    const input = e.currentTarget as HTMLInputElement
-    error = ''
-    try {
-      for (const f of input.files ?? []) importChecklists(parseFile(await f.text()))
-    } catch (err) {
-      error = (err as Error).message
-    }
-    input.value = ''
-  }
+  const lastBackupText = $derived(backup.last
+    ? new Date(backup.last).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+    : 'never')
 
   function askDelete(c: Checklist) {
     toDelete = c
@@ -32,18 +27,12 @@
   }
 </script>
 
-<!-- Title left, actions right (docs/brand.md). "Export all" is hidden for now; download(app.checklists, …) still works. -->
+<!-- Title left, a quick New checklist (+) right. Import, back up and the rest are in the app menu (☰). -->
 <div class="list-head">
   <h1>Checklists</h1>
-  <div class="head-actions">
-    <label class="button icon-text">
-      <Upload size={20} aria-hidden="true" />Import
-      <input type="file" accept=".json,application/json" multiple hidden onchange={onImport} />
-    </label>
-    <button class="primary icon-text" onclick={onNew}><Plus size={20} aria-hidden="true" />New checklist</button>
-  </div>
+  <IconButton icon={Plus} label="New checklist" variant="primary" tipAlign="end" onclick={onNew} />
 </div>
-{#if error}<p class="error" role="alert">{error}</p>{/if}
+{#if importError}<p class="error" role="alert">{importError}</p>{/if}
 
 {#if app.checklists.length === 0}
   <p class="muted">No checklists yet. Create one or import a file.</p>
@@ -70,6 +59,13 @@
   </ul>
 {/if}
 
+<!-- Data lives in this browser only (ADR 0001): make backing up easy to find. Import restores a backup. -->
+{#if app.checklists.length}
+  <div class="backup">
+    <p class="muted small">Saved in this browser only. Last backup: {lastBackupText}. Back up and import from the menu.</p>
+  </div>
+{/if}
+
 <ConfirmDialog
   bind:open={confirmOpen}
   title={`Delete “${toDelete ? plainText(toDelete.title) : ''}”?`}
@@ -81,9 +77,6 @@
 <style>
   .list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 16px; }
   .list-head h1 { flex: 1; margin: 0; font-size: 1.5rem; letter-spacing: -.01em; }
-  .head-actions { display: flex; gap: 8px; }
-  .icon-text { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px; font-weight: 600; border-radius: 8px; }
-  .button.icon-text:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
   .card { flex-wrap: nowrap; padding: 0; }
   .card-main {
     flex: 1; min-width: 0; display: grid; gap: 2px; text-align: left;
@@ -95,5 +88,7 @@
   .actions { flex: none; padding-right: 12px; }
   /* Narrow screens: tap the checklist to run it; no separate Run button. */
   @media (max-width: 520px) { .run-btn { display: none; } }
+  .backup { margin-top: 16px; }
+  .backup p { margin: 0; }
   .draft-tag { color: var(--draft-fg); font-weight: 700; }
 </style>

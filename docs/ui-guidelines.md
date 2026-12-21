@@ -79,11 +79,25 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   (`ConfirmDialog`), since a delete button is easy to hit by mistake.
 
 ## Checklist list
-- The page starts with the title **Checklists** on the left and **Import** (`Upload`) and
-  **New checklist** (`Plus`, primary) on the right, both icon plus text.
+- The header holds the light switch and the **app menu** (☰, `Menu`, last): **New checklist**, **Import checklists**,
+  **Back up all checklists** and, on iOS in a browser tab, **Add to Home Screen**. Actions that aren't about one
+  checklist go in this menu, not as separate buttons; the light switch stays outside it.
+- The page starts with the title **Checklists** on the left and a quick **New checklist** button on the right
+  (`Plus`, icon only, primary).
 - Each checklist shows **Run** and **Edit**; less frequent actions (print / PDF / Word, export file,
   delete) are in its "⋯" menu, with their icons.
 - Tapping the checklist itself runs it. On narrow screens (≤ 520 px) that is the only Run control.
+- Under the list: *Saved in this browser only. Last backup: …*. **Back up all checklists** (app menu) saves one file
+  with every checklist; Import restores it.
+
+## Saved data
+- **Never lose data silently.** Problems with saved data show a red banner (`StorageBanner.svelte`, `TriangleAlert`)
+  above every view, with `role="alert"`, until they are solved:
+  - Saved data that can't be read (corrupt, or from a newer app version) is kept exactly as it was and nothing
+    is saved over it. The banner offers **Export saved data** (the raw text) and **Start over**, which asks
+    for confirmation before replacing it.
+  - A failed save (storage full, or blocked by the browser) says the latest changes are not saved, why, and
+    offers **Back up all checklists**. It goes away by itself after the next save that works.
 
 ## Menus and dropdowns
 - **Actions on an object that are used less often go in a "⋯" menu** (`MenuButton.svelte`, icon
@@ -170,9 +184,13 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Release / New draft | `CircleCheck` / `FilePlus` |
   | Print / print page | `Printer` |
   | Export file | `Share` |
+  | Back up all checklists | `DatabaseBackup` (app menu; with text in the storage warning) |
+  | Export saved data that can't be read | `Download` (with text) |
   | Delete | `Trash2` |
-  | Add item / section, new checklist | `Plus` (with text) |
-  | Import file | `Upload` (with text) |
+  | Add item / section | `Plus` (with text) |
+  | New checklist | `Plus` (icon only, primary, after the list title; with text in the app menu) |
+  | App menu (header) | `Menu` |
+  | Import checklists (app menu) | `Upload` |
   | Upload / change logo | `ImageUp` (with text, in the logo upload area) |
   | Export PDF | `FileDown` (with text) |
   | Export Word | `FileText` (with text) |
@@ -183,7 +201,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Edit version and date | `Pen` |
   | Warning in dialogs | `TriangleAlert` |
   | Switch to dark / light mode | `Moon` / `Sun` |
-  | Add to Home Screen (iOS only, header) | `SquarePlus` |
+  | Add to Home Screen (iOS only, app menu) | `SquarePlus` |
   | Abort note (when running) | `OctagonX` |
   | Warning note (when running) | `TriangleAlert` |
   | Indent under the row above / Remove indent (frameless, under the tick box) | `ListIndentIncrease` / `ListIndentDecrease` |
