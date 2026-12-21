@@ -203,13 +203,13 @@ function drawBox(page: PDFPage, s: ChecklistSection, sl: SectionLayout, from: nu
 }
 
 async function embedLogo(doc: PDFDocument, logo: string): Promise<PDFImage | null> {
-  // PDF cannot embed SVG: SVG logos are drawn to a PNG first (high enough for print, 240 px for 10 mm).
+  // PDF cannot embed SVG: SVG logos are drawn to a PNG first, filling the logo box at 600 dpi (LOGO_PX).
   const dataUrl = await logoToPng(logo)
   const [meta, b64] = dataUrl.split(',')
   const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0))
   if (meta.includes('png')) return doc.embedPng(bytes)
   if (meta.includes('jpeg') || meta.includes('jpg')) return doc.embedJpg(bytes)
-  return null // logos are stored as SVG or PNG; other formats are skipped
+  return null // logos are stored as SVG, PNG or JPEG; other formats are skipped
 }
 
 export async function buildPdf(c: Checklist): Promise<Uint8Array> {
