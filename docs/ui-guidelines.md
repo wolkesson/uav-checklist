@@ -149,6 +149,9 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   light and dark themes. Prefer high contrast: screens are read in sunlight.
 - Everything works with the keyboard alone, with a visible focus ring.
 - Respect `prefers-reduced-motion`; no motion is required to understand anything.
+- **Text fields are at least 16 px on touch screens** (`app.css`): iOS Safari zooms the page in when a smaller
+  field gets focus and doesn't zoom back, so the width no longer fits. Never block pinch zoom instead
+  (no `maximum-scale` / `user-scalable=no` in the viewport tag).
 
 ## Icons
 - Use **Lucide** (`@lucide/svelte`) only, 20 px in buttons, default 2 px stroke. One exception, chosen by the owner:
