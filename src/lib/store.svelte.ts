@@ -1,21 +1,20 @@
 import { draftEdited } from './revision'
 import { newChecklist, type Checklist } from './model'
-import { LocalStorageRepository, type ChecklistRepository } from './storage'
+import { LocalStorageRepository, lastBackup, markBackedUp, requestPersistentStorage } from './storage'
+import { Persistence, type PersistStatus } from './persistence'
 import sample from '../../samples/quadcopter-basic.json'
-import { parseFile } from './io'
+import { backupFilename, download, parseFile } from './io'
 import { shrinkLogo } from './image'
 
-const repo: ChecklistRepository = new LocalStorageRepository()
+/** Load and save state, shown by StorageBanner.svelte. */
+export const storage = $state<PersistStatus>({ unreadable: null, saveError: null })
 
-function initial(): Checklist[] {
-  const saved = repo.load()
-  return saved.length ? saved : parseFile(JSON.stringify(sample))
-}
+const persistence = new Persistence(new LocalStorageRepository(), (s) => Object.assign(storage, s))
 
-export const app = $state({ checklists: initial() })
+export const app = $state({ checklists: persistence.start(() => parseFile(JSON.stringify(sample))) })
 
 $effect.root(() => {
-  $effect(() => repo.save($state.snapshot(app.checklists)))
+  $effect(() => persistence.save($state.snapshot(app.checklists)))
 })
 
 /**
@@ -32,6 +31,22 @@ async function shrinkLogos(ids: string[]) {
   }
 }
 if (typeof document !== 'undefined') void shrinkLogos(app.checklists.map((c) => c.id))
+
+void requestPersistentStorage()
+
+/** When all checklists were last backed up (ISO date), or null. */
+export const backup = $state({ last: lastBackup() })
+
+/** Downloads one file with every checklist; Import restores it. */
+export function backUpAll() {
+  download($state.snapshot(app.checklists), backupFilename())
+  backup.last = markBackedUp()
+}
+
+/** Start over after the saved data could not be loaded: the next save replaces it. */
+export function discardUnreadable() {
+  persistence.discardUnreadable($state.snapshot(app.checklists))
+}
 
 export function addChecklist(): Checklist {
   const c = newChecklist()

@@ -23,7 +23,12 @@ free web app and later run as a standalone app in an airgapped environment.
 
 ## Consequences
 
-- Data is per browser/device. Users must export to back up or move lists. Sync is a later, opt-in feature.
+- Data is per browser/device. Users must export to back up or move lists (**Back up all** saves every checklist
+  in one file). Sync is a later, opt-in feature.
+- Saved data is never lost silently (`src/lib/persistence.ts`): data that can't be loaded (corrupt, or saved
+  by a newer version) is kept untouched until the user exports it or starts over, and failed saves (storage
+  full) are shown. The installed app asks the browser for persistent storage, so it isn't cleared when disk
+  space runs low.
 - Any feature that needs the network (maps, weather, NOTAMs) must be optional and degrade gracefully offline.
 - Changing the data model means bumping `SCHEMA_VERSION` and adding a migration plus a test.
 

@@ -8,7 +8,7 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
 
 <p align="center">
   <img src="docs/screenshots/run.webp" width="260" alt="Running a checklist on a phone: ticked rows are struck through, critical items are red, and a blue section groups conditional steps">
-  <img src="docs/screenshots/edit.webp" width="260" alt="Editing a row in place: the text and expected value become fields, with type, delete and done buttons below">
+  <img src="docs/screenshots/edit.webp" width="260" alt="Editing a row in place: the text and expected value become fields, with formatting, indent, move, delete and done buttons below">
   <img src="docs/screenshots/run-dark.webp" width="260" alt="The same checklist in the dark theme">
 </p>
 
@@ -61,6 +61,10 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
 ### Your data stays with you
 - No account, no server and no tracking. Checklists are saved automatically in the browser on your device.
 - Import and export checklists as JSON files to share them or move them between devices.
+- **Back up all checklists** (in the ☰ menu) saves every checklist in one file, and the list shows when you
+  last did; **Import checklists** restores it. Nothing is lost silently: if saved checklists can't be read (for example, saved by a
+  newer version of the app) they are kept untouched and can be exported, and if the browser's storage is
+  full the app says so and offers a backup. The installed app asks the browser to keep its storage.
 - **The app never connects to the internet.** It loads only its own files from where it was opened, and
   nothing else: no analytics, no update checks, no fonts or libraries from other servers. Automated checks
   in every build enforce this (see *No network access* below).
@@ -105,6 +109,7 @@ npm run build:single  # the whole app in one file: dist-single/uav-checklist.htm
 ```
 src/lib/model.ts        data model, schema version, migrations
 src/lib/storage.ts      persistence interface + localStorage implementation
+src/lib/persistence.ts  load / save without data loss (unreadable data kept, failed saves reported)
 src/lib/io.ts           import / export files
 src/lib/store.svelte.ts app state
 src/lib/components/     list, runner (also the editor), dialogs
