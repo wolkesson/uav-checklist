@@ -1,4 +1,6 @@
 :root {
+  /* Page colours, kept for page-coloured parts inside the header (the app menu). */
+  --page-fg: var(--fg); --page-card: var(--card); --page-border: var(--border);
   /* Q1 "Hi-vis" theme (docs/ui-guidelines.md, "Colour"): warm graphite and concrete with safety
      yellow. Dark uses the same yellow on a warm near-black. Item colours follow the common
      convention: red = emergency / abort, yellow = warning / caution, green = procedure,
@@ -61,6 +63,8 @@ button.link { background: none; border: none; padding: 0; }
 .brand .wordmark { font-weight: 700; font-size: 1rem; letter-spacing: .14em; text-transform: uppercase; }
 .brand:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 6px; }
 header.app-header .spacer { flex: 1; }
+/* The app menu opens from the header but is drawn in page colours (the header re-points --fg etc.). */
+header.app-header .menu { --fg: var(--page-fg); --card: var(--page-card); --border: var(--page-border); color: var(--fg); }
 input, textarea { background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; width: 100%; }
 input[type=checkbox] { width: auto; accent-color: var(--done); }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }

@@ -60,8 +60,8 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
 ### Your data stays with you
 - No account, no server and no tracking. Checklists are saved automatically in the browser on your device.
 - Import and export checklists as JSON files to share them or move them between devices.
-- **Back up all** (under the list) saves every checklist in one file, and the list shows when you last did;
-  Import restores it. Nothing is lost silently: if saved checklists can't be read (for example, saved by a
+- **Back up all checklists** (in the ☰ menu) saves every checklist in one file, and the list shows when you
+  last did; **Import checklists** restores it. Nothing is lost silently: if saved checklists can't be read (for example, saved by a
   newer version of the app) they are kept untouched and can be exported, and if the browser's storage is
   full the app says so and offers a backup. The installed app asks the browser to keep its storage.
 - **The app never connects to the internet.** It loads only its own files from where it was opened, and
