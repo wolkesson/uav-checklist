@@ -24,6 +24,7 @@
     items,
     id = undefined,
     plain = false,
+    icon: Icon = Ellipsis,
   }: {
     /** Accessible name and tooltip, e.g. "Section actions". */
     label: string
@@ -32,6 +33,8 @@
     id?: string
     /** No frame, like IconButton's plain variant; for a tool in an edit row. */
     plain?: boolean
+    /** The button's icon: "⋯" for an object's actions, `Menu` for the app menu. */
+    icon?: MenuItem['icon']
   } = $props()
 
   const uid = $props.id()
@@ -92,7 +95,7 @@
     onclick={() => (open ? close() : show())}
     onkeydown={onButtonKey}
   >
-    <Ellipsis size={20} aria-hidden="true" />
+    <Icon size={20} aria-hidden="true" />
   </button>
 
   {#if open}

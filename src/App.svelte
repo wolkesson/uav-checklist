@@ -1,13 +1,15 @@
 <script lang="ts">
   import VersionTag from './lib/components/VersionTag.svelte'
   import StorageBanner from './lib/components/StorageBanner.svelte'
-  import { app, addChecklist } from './lib/store.svelte'
+  import { app, addChecklist, backUpAll, importChecklists } from './lib/store.svelte'
+  import { parseFile } from './lib/io'
+  import MenuButton, { type MenuItem } from './lib/components/MenuButton.svelte'
   import ChecklistList from './lib/components/ChecklistList.svelte'
   import ChecklistRunner from './lib/components/ChecklistRunner.svelte'
   import PrintView from './lib/print/PrintView.svelte'
   import { formatHash, parseHash, type View } from './lib/route'
   import IconButton from './lib/components/IconButton.svelte'
-  import { Moon, SquarePlus, Sun } from '@lucide/svelte'
+  import { DatabaseBackup, Menu, Moon, Plus, SquarePlus, Sun, Upload } from '@lucide/svelte'
   import AddToHomeDialog from './lib/components/AddToHomeDialog.svelte'
   import { canAddToHomeScreen } from './lib/install'
   import { theme, toggleTheme } from './lib/theme.svelte'
@@ -34,6 +36,31 @@
     const v = view
     return v.name === 'list' ? undefined : app.checklists.find((c) => c.id === v.id)
   })
+  // App menu (☰ in the header): the actions that aren't about one checklist (docs/ui-guidelines.md).
+  let importInput: HTMLInputElement | undefined = $state()
+  let importError = $state('')
+  function newChecklist() {
+    freshId = addChecklist().id
+    go({ name: 'edit', id: freshId })
+  }
+  async function onImport(e: Event) {
+    const input = e.currentTarget as HTMLInputElement
+    importError = ''
+    try {
+      for (const f of input.files ?? []) importChecklists(parseFile(await f.text()))
+    } catch (err) {
+      importError = (err as Error).message
+    }
+    input.value = ''
+    if (view.name !== 'list') go({ name: 'list' }) // show what was imported (or why not)
+  }
+  const menuItems: MenuItem[] = [
+    { label: 'New checklist', icon: Plus, onselect: newChecklist },
+    { label: 'Import checklists', icon: Upload, onselect: () => importInput?.click() },
+    { label: 'Back up all checklists', icon: DatabaseBackup, onselect: backUpAll },
+    ...(showAddToHome ? [{ label: 'Add to Home Screen', icon: SquarePlus, onselect: () => (addToHomeOpen = true) }] : []),
+  ]
+
   function go(v: View) {
     if (v.name === 'list') freshId = null
     if (v.name === 'list') {
@@ -51,12 +78,12 @@
     <span class="wordmark">UAV Checklist</span>
   </a>
   <span class="spacer"></span>
-  {#if showAddToHome}
-    <IconButton icon={SquarePlus} label="Add to Home Screen" tipAlign="end" onclick={() => (addToHomeOpen = true)} />
-  {/if}
-  <!-- Light switch: the system setting is the default (theme.svelte.ts). -->
+  <!-- Light switch: the system setting is the default (theme.svelte.ts). Kept outside the menu. -->
   <IconButton icon={theme.current === 'dark' ? Sun : Moon} tipAlign="end"
     label={theme.current === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} onclick={toggleTheme} />
+  <MenuButton label="Menu" icon={Menu} items={menuItems} />
+  <input bind:this={importInput} type="file" accept=".json,application/json" multiple hidden onchange={onImport}
+    aria-label="Import checklists" />
 </header>
 
 <main>
@@ -71,7 +98,8 @@
       onPrint={() => go({ name: 'print', id: current.id })} />
   {:else}
     <ChecklistList
-      onNew={() => { freshId = addChecklist().id; go({ name: 'edit', id: freshId }) }}
+      {importError}
+      onNew={newChecklist}
       onEdit={(id) => go({ name: 'edit', id })}
       onRun={(id) => go({ name: 'run', id })}
       onPrint={(id) => go({ name: 'print', id })}
