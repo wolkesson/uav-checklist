@@ -77,7 +77,7 @@
       <label>Class <input bind:value={c.safetyClass} disabled={locked} placeholder="e.g. K2" /></label>
     </div>
     <label>Description <textarea bind:value={c.description} disabled={locked} rows="2"></textarea></label>
-    <label>Effectivity (printed footer) <input bind:value={c.effectivity} disabled={locked} placeholder="e.g. Effectivity: DJI Mavic 3 App 1.13.9" /></label>
+    <label>Additional footer <input bind:value={c.effectivity} disabled={locked} placeholder="e.g. Effectivity: DJI Mavic 3 App 1.13.9" /></label>
 
     <div class="logo-col">
       <span class="label" id="{uid}-logo">Logo (printed header)</span>

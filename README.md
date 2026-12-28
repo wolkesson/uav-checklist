@@ -50,7 +50,7 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
 <img src="docs/screenshots/print.webp" width="520" align="right" alt="Print preview of an A5 page in two columns, with coloured section boxes for procedures and emergencies">
 
 - A printed layout that matches a classic Word checklist: header with your logo, title, date and revision;
-  boxed sections in black, blue, green or red; striped rows; footer with effectivity and page number. The class (safety
+  boxed sections in black, blue, green or red; striped rows; footer with your own text (such as effectivity) and page number. The class (safety
   classification, such as K2) is printed too, if set.
 - Paper size A5 (default), A4 or Letter, in one or two columns.
 - **Print**, **Export PDF** (a real PDF file) and **Export Word** (.docx with the same geometry, for further editing).

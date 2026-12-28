@@ -73,7 +73,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   **Alt + Arrow Up / Down** moves the row.
   A row left empty is removed.
 - **Tap a section heading** to edit its title and box style; its ⋯ menu moves it, the red button deletes it.
-- Title, aircraft, description, effectivity, logo and revision are in **Checklist details** (⋯ menu,
+- Title, aircraft, description, class, additional footer, logo and revision are in **Checklist details** (⋯ menu,
   or tap the title in edit mode). A new checklist opens with this dialog.
 - Every change can be undone (Undo, this session). Deleting an item or a section still always asks
   (`ConfirmDialog`), since a delete button is easy to hit by mistake.
