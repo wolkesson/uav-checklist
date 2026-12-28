@@ -28,11 +28,18 @@ describe('LocalStorageRepository', () => {
     const s = new MemoryStorage()
     const repo = new LocalStorageRepository(() => s)
     const c = newChecklist('A')
-    expect(repo.save([c])).toEqual({ ok: true })
+    expect(repo.save({ checklists: [c] })).toEqual({ ok: true })
     expect(repo.load()).toEqual({ ok: true, checklists: [c] })
   })
   it('loads nothing saved as an empty list', () => {
     expect(new LocalStorageRepository(() => new MemoryStorage()).load()).toEqual({ ok: true, checklists: [] })
+  })
+  it('round-trips the logo and the logos still to choose from', () => {
+    const s = new MemoryStorage()
+    const repo = new LocalStorageRepository(() => s)
+    const data = { checklists: [newChecklist('A')], logo: 'data:x', logoChoices: [{ logo: 'data:y', usedBy: ['B'] }] }
+    repo.save(data)
+    expect(repo.load()).toEqual({ ok: true, ...data })
   })
   it('reports corrupt data and hands back the raw text', () => {
     const s = new MemoryStorage()
@@ -63,12 +70,12 @@ describe('LocalStorageRepository', () => {
   })
   it('reports a full storage instead of throwing', () => {
     const repo = new LocalStorageRepository(() => new MemoryStorage(10))
-    expect(repo.save([newChecklist('A')])).toMatchObject({ ok: false, reason: 'quota' })
+    expect(repo.save({ checklists: [newChecklist('A')] })).toMatchObject({ ok: false, reason: 'quota' })
   })
   it('handles a browser that blocks storage', () => {
     const repo = new LocalStorageRepository(blocked)
     expect(repo.load()).toEqual({ ok: true, checklists: [] })
-    expect(repo.save([])).toMatchObject({ ok: false, reason: 'unavailable' })
+    expect(repo.save({ checklists: [] })).toMatchObject({ ok: false, reason: 'unavailable' })
   })
   it('recognises quota errors from different browsers', () => {
     expect(isQuotaError(Object.assign(new Error(''), { name: 'QuotaExceededError' }))).toBe(true)
@@ -85,13 +92,13 @@ describe('Persistence: never overwrite what could not be loaded', () => {
     const p = new Persistence(new LocalStorageRepository(typeof s === 'function' ? s : () => s), (st) => statuses.push(st))
     return { p, statuses }
   }
-  const sample = () => [newChecklist('Sample')]
+  const sample = () => ({ checklists: [newChecklist('Sample')] })
 
   it('starts with the sample only when nothing was saved', () => {
     const s = new MemoryStorage()
-    expect(setup(s).p.start(sample)[0].title).toBe('Sample')
+    expect(setup(s).p.start(sample).checklists[0].title).toBe('Sample')
     s.setItem(STORAGE_KEY, saved([newChecklist('Mine')]))
-    expect(setup(s).p.start(sample)[0].title).toBe('Mine')
+    expect(setup(s).p.start(sample).checklists[0].title).toBe('Mine')
   })
 
   for (const [name, raw] of [
@@ -102,36 +109,42 @@ describe('Persistence: never overwrite what could not be loaded', () => {
       const s = new MemoryStorage()
       s.setItem(STORAGE_KEY, raw)
       const { p, statuses } = setup(s)
-      expect(p.start(sample)).toEqual([]) // not the sample: that would be saved over the data
+      expect(p.start(sample)).toEqual({ checklists: [] }) // not the sample: that would be saved over the data
       expect(statuses.at(-1)?.unreadable?.raw).toBe(raw)
-      p.save([newChecklist('New')])
+      p.save({ checklists: [newChecklist('New')] })
       expect(s.getItem(STORAGE_KEY)).toBe(raw)
       const fresh = [newChecklist('Fresh')]
-      p.discardUnreadable(fresh)
+      p.discardUnreadable({ checklists: fresh })
       expect(statuses.at(-1)?.unreadable).toBeNull()
       expect(JSON.parse(s.getItem(STORAGE_KEY)!).checklists).toEqual(fresh)
     })
   }
+
+  it('keeps the logo when every checklist was deleted', () => {
+    const s = new MemoryStorage()
+    s.setItem(STORAGE_KEY, JSON.stringify({ schemaVersion: SCHEMA_VERSION, logo: 'data:x', checklists: [] }))
+    expect(setup(s).p.start(sample)).toMatchObject({ logo: 'data:x', checklists: [{ title: 'Sample' }] })
+  })
 
   it('reports a failed save and clears it when saving works again', () => {
     const s = new MemoryStorage(Infinity)
     const { p, statuses } = setup(s)
     p.start(sample)
     s.quota = 10
-    p.save([newChecklist('Too big')])
+    p.save({ checklists: [newChecklist('Too big')] })
     expect(p.status.saveError?.reason).toBe('quota')
     const reports = statuses.length
-    p.save([newChecklist('Still too big')])
+    p.save({ checklists: [newChecklist('Still too big')] })
     expect(statuses.length).toBe(reports) // reported once, not on every keystroke
     s.quota = Infinity
-    p.save([newChecklist('Fits')])
+    p.save({ checklists: [newChecklist('Fits')] })
     expect(p.status.saveError).toBeNull()
   })
 
   it('reports blocked storage on the first save', () => {
     const { p } = setup(blocked)
-    expect(p.start(sample)[0].title).toBe('Sample')
-    p.save([])
+    expect(p.start(sample).checklists[0].title).toBe('Sample')
+    p.save({ checklists: [] })
     expect(p.status.saveError?.reason).toBe('unavailable')
   })
 })
@@ -139,7 +152,7 @@ describe('Persistence: never overwrite what could not be loaded', () => {
 describe('backup of all checklists', () => {
   it('is restored by Import, every checklist included', () => {
     const all = [newChecklist('A'), newChecklist('B'), newChecklist('C')]
-    expect(parseFile(JSON.stringify(toFile(all)))).toEqual(all)
+    expect(parseFile(JSON.stringify(toFile({ checklists: all }))).checklists).toEqual(all)
   })
   it('is named by date', () => {
     expect(backupFilename(new Date('2026-12-20T10:00:00Z'))).toBe('uav-checklists-backup-2026-12-20.json')

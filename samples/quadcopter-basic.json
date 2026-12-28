@@ -1,18 +1,17 @@
 {
   "kind": "uav-checklist",
-  "schemaVersion": 7,
+  "schemaVersion": 8,
   "exportedAt": "2026-11-28T00:00:00Z",
   "checklists": [
     {
       "id": "sample-quadcopter-basic",
       "title": "Basic quadcopter flight (example)",
       "aircraft": "Generic multirotor",
-      "description": "Example only, showing every feature: section colours, item types, notes, formatting and an SVG logo. Replace with your aircraft manufacturer's procedures and your local regulations.",
+      "description": "Example only, showing every feature: section colours, item types, notes and formatting. Replace with your aircraft manufacturer's procedures and your local regulations.",
       "revision": 2,
       "revisionDate": "2026-11-28",
       "status": "released",
       "effectivity": "Effectivity: example only, not for operational use",
-      "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMDAiIGhlaWdodD0iODAiIHZpZXdCb3g9IjAgMCAyMDAgODAiPjxyZWN0IHg9IjMiIHk9IjMiIHdpZHRoPSIxOTQiIGhlaWdodD0iNzQiIHJ4PSIxMCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMjQyMjFmIiBzdHJva2Utd2lkdGg9IjQiIHN0cm9rZS1kYXNoYXJyYXk9IjEyIDgiLz48dGV4dCB4PSIxMDAiIHk9IjUyIiB0ZXh0LWFuY2hvcj0ibWlkZGxlIiBmb250LWZhbWlseT0iQXJpYWwsIEhlbHZldGljYSwgc2Fucy1zZXJpZiIgZm9udC1zaXplPSIzMCIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iIzI0MjIxZiI+TE9HTzwvdGV4dD48L3N2Zz4=",
       "print": {
         "paper": "A5",
         "columns": 2

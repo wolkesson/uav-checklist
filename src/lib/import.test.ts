@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { LIMITS } from './import'
 import { mergeImported, parseFile, readChecklistFile, toFile } from './io'
 import { cleanCss, cleanSvg, svgToDataUrl } from './image'
-import { newChecklist, newItem, newSection, SCHEMA_VERSION, type Checklist } from './model'
+import { mergeLogos, migrate, newChecklist, newItem, newSection, SCHEMA_VERSION, type Checklist } from './model'
 import { LocalStorageRepository } from './storage'
 import sample from '../../samples/quadcopter-basic.json'
 
@@ -14,7 +14,7 @@ const svg = (body: string, attrs = '') => `<svg ${NS} width="200" height="50" ${
 /** A checklist that uses every field of the model. */
 const full = (id = 'full'): Checklist => ({
   id, title: 'Full', aircraft: 'Quad', description: 'All fields', revision: 3, revisionDate: '2026-02-28',
-  status: 'released', revisionDatePinned: true, effectivity: 'App 1.2', logo: PNG, print: { paper: 'Letter', columns: 1 },
+  status: 'released', revisionDatePinned: true, effectivity: 'App 1.2', print: { paper: 'Letter', columns: 1 },
   updatedAt: '2026-02-28T10:00:00.000Z',
   sections: [
     { id: 's1', title: 'Pre-flight', style: 'emergency', items: [
@@ -28,28 +28,29 @@ const full = (id = 'full'): Checklist => ({
 const file = (checklists: unknown[], schemaVersion: unknown = SCHEMA_VERSION) =>
   JSON.stringify({ kind: 'uav-checklist', schemaVersion, exportedAt: '', checklists })
 const changed = (change: (c: any) => void) => { const c = full(); change(c); return file([c]) }
-const withLogo = (logo: string) => parseFile(file([{ ...full(), logo }]))[0].logo!
+/** The app logo from a file: v7 had it in the checklist, v8 has it once in the file. */
+const withLogo = (logo: string) => parseFile(file([{ ...full(), logo }], 7)).logo!
 const logoText = (source: string) => atob(withLogo(svgToDataUrl(source)).split(',')[1])
 
 describe('valid files', () => {
   it('keeps every field of the model', () => {
-    expect(parseFile(file([full()]))).toEqual([full()])
+    expect(parseFile(file([full()])).checklists).toEqual([full()])
   })
   it('reads the sample unchanged', () => {
-    expect(parseFile(JSON.stringify(sample))).toEqual(sample.checklists)
+    expect(parseFile(JSON.stringify(sample)).checklists).toEqual(sample.checklists)
   })
   it('accepts fields left out or empty by the app and by early versions', () => {
-    const [c] = parseFile(changed((c) => { c.revision = null; c.revisionDate = ''; delete c.updatedAt; delete c.print; delete c.status }))
+    const [c] = parseFile(changed((c) => { c.revision = null; c.revisionDate = ''; delete c.updatedAt; delete c.print; delete c.status })).checklists
     expect(c).toMatchObject({ revision: 0, updatedAt: '' })
     expect(c).not.toHaveProperty('revisionDate')
     expect(c).not.toHaveProperty('status')
   })
   it('accepts the largest version and any year the details dialog can save', () => {
-    const [c] = parseFile(changed((c) => { c.revision = Number.MAX_SAFE_INTEGER; c.revisionDate = '0026-11-20' }))
+    const [c] = parseFile(changed((c) => { c.revision = Number.MAX_SAFE_INTEGER; c.revisionDate = '0026-11-20' })).checklists
     expect([c.revision, c.revisionDate]).toEqual([Number.MAX_SAFE_INTEGER, '0026-11-20'])
   })
   it('allows the same section and item ids in different checklists (a copied list)', () => {
-    expect(parseFile(file([full('a'), full('b')]))).toHaveLength(2)
+    expect(parseFile(file([full('a'), full('b')])).checklists).toHaveLength(2)
   })
 })
 
@@ -58,19 +59,20 @@ describe('every schema version', () => {
   const old = (i: object, extra: object = {}) => ({ id: 'a', title: 'Old', revision: 2, updatedAt: '2025-03-04T10:00:00Z', sections: [{ id: 's', title: 'S', items: [{ ...item, ...i }] }], ...extra })
   const cases: [number, object, object][] = [
     [1, old({ critical: true }), { status: 'released', revisionDate: '2025-03-04', sections: [{ items: [{ kind: 'check', type: 'critical' }] }] }],
-    [2, old({ highlight: 'abort', level: 1 }, { logo: PNG, print: { paper: 'A5', columns: 2 } }), { logo: PNG, sections: [{ items: [{ kind: 'note', type: 'abort', indent: 1 }] }] }],
+    [2, old({ highlight: 'abort', level: 1 }, { logo: PNG, print: { paper: 'A5', columns: 2 } }), { sections: [{ items: [{ kind: 'note', type: 'abort', indent: 1 }] }] }],
     [3, old({ type: 'bullet' }), { status: 'released', sections: [{ items: [{ indent: 1 }] }] }],
     [4, old({ type: 'abort' }, { status: 'draft' }), { status: 'draft', sections: [{ items: [{ kind: 'note', type: 'abort' }] }] }],
     [5, old({ kind: 'note', type: 'warning' }, { status: 'released' }), { sections: [{ items: [{ type: 'caution' }] }] }],
-    [6, old({ type: 'bullet' }, { status: 'draft', logo: JPEG }), { logo: JPEG, sections: [{ items: [{ indent: 1 }] }] }],
+    [6, old({ type: 'bullet' }, { status: 'draft', logo: JPEG }), { sections: [{ items: [{ indent: 1 }] }] }],
     [7, old({ kind: 'note', type: 'warning' }, { status: 'draft' }), { sections: [{ items: [{ type: 'warning' }] }] }],
+    [8, old({ kind: 'note', type: 'warning' }, { status: 'draft' }), { sections: [{ items: [{ type: 'warning' }] }] }],
   ]
   it('is covered here', () => expect(cases.map(([v]) => v)).toEqual(Array.from({ length: SCHEMA_VERSION }, (_, i) => i + 1)))
   it.each(cases)('imports schema v%i', (version, checklist, expected) => {
-    expect(parseFile(file([checklist], version))[0]).toMatchObject({ title: 'Old', revision: 2, ...expected })
+    expect(parseFile(file([checklist], version)).checklists[0]).toMatchObject({ title: 'Old', revision: 2, ...expected })
   })
   it('gives readable errors for broken old files too', () => {
-    for (const v of [1, 2, 3, 4, 5, 6, 7]) {
+    for (const v of [1, 2, 3, 4, 5, 6, 7, 8]) {
       expect(() => parseFile(file([{ id: 'a', title: 'T', sections: 5 }], v))).toThrow('Checklist 1 ("T"): "sections" must be a list, but is 5.')
       expect(() => parseFile(file([{ id: 'a', title: 'T', updatedAt: 5, sections: [] }], v))).toThrow(/"updatedAt" must be a date and time/)
       expect(() => parseFile(file([null], v))).toThrow('Checklist 1 is not a checklist.')
@@ -144,7 +146,7 @@ describe('unknown fields', () => {
   it('are dropped at every level, and are no error', () => {
     const text = changed((c) => { c.extra = 1; c.print.extra = 1; c.sections[0].extra = 1; c.sections[0].items[0].extra = { a: 1 } })
       .replace('"id":"full"', '"id":"full","__proto__":{"status":"draft"}')
-    expect(parseFile(text)).toEqual([full()])
+    expect(parseFile(text).checklists).toEqual([full()])
   })
 })
 
@@ -167,17 +169,17 @@ describe('limits', () => {
     expect(LIMITS.sections).toBeGreaterThan(fits({ ...newSection(), items: [] }))
     expect(LIMITS.items).toBeGreaterThan(fits(newItem()))
     // Text that takes the most bytes, and lists that grow the most from indenting.
-    const bytes = (lists: Checklist[]) => new TextEncoder().encode(JSON.stringify(toFile(lists), null, 2)).length / JSON.stringify(lists).length * quota
+    const bytes = (lists: Checklist[]) => new TextEncoder().encode(JSON.stringify(toFile({ checklists: lists }), null, 2)).length / JSON.stringify(lists).length * quota
     const items = Array.from({ length: 1000 }, () => newItem())
     expect(bytes([{ ...newChecklist('漢'.repeat(100_000)) }])).toBeLessThan(LIMITS.fileBytes)
     expect(bytes([{ ...newChecklist(), sections: [{ id: 's', title: '', items }] }])).toBeLessThan(LIMITS.fileBytes)
   })
   it('restores a large backup unchanged', () => {
     const lists = Array.from({ length: 300 }, (_, n) => ({
-      ...newChecklist(`List ${n}`), logo: PNG,
+      ...newChecklist(`List ${n}`),
       sections: Array.from({ length: 5 }, () => ({ ...newSection('S'), items: Array.from({ length: 20 }, () => newItem('Check å 漢')) })),
     }))
-    expect(parseFile(JSON.stringify(toFile(lists), null, 2))).toEqual(lists)
+    expect(parseFile(JSON.stringify(toFile({ checklists: lists }), null, 2)).checklists).toEqual(lists)
   })
 })
 
@@ -194,10 +196,10 @@ describe('merging an import', () => {
 describe('data already in the browser', () => {
   it('still loads when a file with the same content would be refused, with nothing dropped', () => {
     const odd = [{
-      id: 'a', title: 'Odd', extra: 1, revision: -1.5, status: 'x', logo: 'data:image/gif;base64,R0lG', print: { paper: 'A3', columns: 9 },
+      id: 'a', title: 'Odd', extra: 1, revision: -1.5, status: 'x', print: { paper: 'A3', columns: 9 },
       sections: [{ title: 'No id', items: [{ id: 'i', text: 'x', kind: 'todo' }, { id: 'i', text: 'same id' }] }],
     }]
-    expect(() => parseFile(file(odd))).toThrow()
+    expect(() => parseFile(file(odd, 7))).toThrow()
     const raw = JSON.stringify({ schemaVersion: SCHEMA_VERSION, checklists: odd })
     const repo = new LocalStorageRepository(() => ({ getItem: () => raw }) as unknown as Storage)
     expect(repo.load()).toEqual({ ok: true, checklists: odd })
@@ -217,7 +219,7 @@ describe('logos in imported files', () => {
     expect(() => withLogo(logo)).toThrow('Checklist 1 ("Full"): the logo can\'t be used')
   })
   it('refuses a logo that is not text', () => {
-    expect(() => parseFile(changed((c) => (c.logo = { url: PNG })))).toThrow(/the logo can't be used/)
+    expect(() => parseFile(file([{ ...full(), logo: { url: PNG } }], 7))).toThrow(/the logo can't be used/)
   })
   it('cleans SVG logos, and leaves a clean one unchanged', () => {
     const out = logoText(svg('<script>alert(1)</script><rect id="r" width="9" height="9" fill="red" onclick="alert(2)"/>', 'onload="alert(3)"'))
@@ -279,5 +281,59 @@ describe('cleanSvg: nothing may refer to another host', () => {
   it('keeps the other rules of a style sheet it has to clean', () => {
     expect(cleanCss('@import "http://a.example/x";.a{fill:red}.b{fill:url(http://a.example/y)}')).toBe('.a{fill:red}.b{fill:none}')
     expect(cleanCss('@namespace url(http://www.w3.org/2000/svg);.a{fill:red}')).toBe('.a{fill:red}')
+  })
+})
+
+describe('one logo for the app (schema v8)', () => {
+  const list = (title: string, logo?: string) => ({ ...full(title), title, logo })
+  const SAMPLE_LOGO = svgToDataUrl(svg('<rect stroke-dasharray="12 8"/><text>LOGO</text>'))
+
+  it('moves the logo out of the checklists when they share one', () => {
+    const data = migrate({ schemaVersion: 7, checklists: [list('A', PNG), list('B'), list('C', PNG)] })
+    expect(data.logo).toBe(PNG)
+    expect(data).not.toHaveProperty('logoChoices')
+    for (const c of data.checklists) expect(c).not.toHaveProperty('logo')
+  })
+  it('keeps all of several logos to choose from, and picks none itself', () => {
+    const data = migrate({ schemaVersion: 7, checklists: [list('A', PNG), list('B', JPEG), list('C', PNG)] })
+    expect(data.logo).toBeUndefined()
+    expect(data.logoChoices).toEqual([{ logo: PNG, usedBy: ['A', 'C'] }, { logo: JPEG, usedBy: ['B'] }])
+  })
+  it('ignores the placeholder logo of the old sample checklist', () => {
+    expect(migrate({ schemaVersion: 7, checklists: [list('Sample', SAMPLE_LOGO), list('A', PNG)] })).toMatchObject({ logo: PNG })
+    expect(migrate({ schemaVersion: 7, checklists: [list('Sample', SAMPLE_LOGO)] })).not.toHaveProperty('logo')
+  })
+  it('takes no notice of a logo that is not text in saved data', () => {
+    expect(migrate({ schemaVersion: 7, checklists: [{ ...full(), logo: 5 }] })).toEqual({ checklists: [full()] })
+  })
+
+  it('exports and imports the logo and open choices', () => {
+    const data = { checklists: [full()], logo: PNG, logoChoices: [{ logo: JPEG, usedBy: ['B'] }] }
+    expect(parseFile(JSON.stringify(toFile(data)))).toEqual(data)
+  })
+  it('checks and cleans the logos of a v8 file', () => {
+    const v8 = (extra: object) => () => parseFile(JSON.stringify({ ...toFile({ checklists: [full()] }), ...extra }))
+    expect(v8({ logo: 'https://example.com/x.png' })).toThrow("File: the logo can't be used")
+    expect(v8({ logoChoices: 'x' })).toThrow('File: "logoChoices" must be a list of logos')
+    expect(v8({ logoChoices: [{ logo: 'x', usedBy: [] }] })).toThrow("File, logo choice 1: the logo can't be used")
+    expect(v8({ logoChoices: [{ logo: PNG, usedBy: [1] }] })).toThrow('"usedBy" must be text')
+    expect(atob(v8({ logo: svgToDataUrl(svg('<script>x</script>')) })().logo!.split(',')[1])).not.toContain('script')
+  })
+
+  const from = (logo?: string, logoChoices?: { logo: string; usedBy: string[] }[]) => ({ checklists: [full('X')], logo, logoChoices })
+  it('an import gives the app a logo only when it has none', () => {
+    expect(mergeLogos({}, from(PNG))).toEqual({ logo: PNG })
+    expect(mergeLogos({ logo: PNG }, from())).toEqual({ logo: PNG })
+    expect(mergeLogos({ logo: PNG }, from(PNG))).toEqual({ logo: PNG })
+  })
+  it('another logo in an import is a choice; the current one stays', () => {
+    const once = mergeLogos({ logo: PNG }, from(JPEG))
+    expect(once).toEqual({ logo: PNG, logoChoices: [{ logo: JPEG, usedBy: ['Full'] }] })
+    expect(mergeLogos(once, from(JPEG))).toEqual(once)
+  })
+  it('an import while a choice is open adds to it', () => {
+    const choices = [{ logo: PNG, usedBy: ['A'] }, { logo: JPEG, usedBy: ['B'] }]
+    expect(mergeLogos({ logoChoices: choices }, from(PNG)).logoChoices).toEqual([{ logo: PNG, usedBy: ['A', 'Full'] }, choices[1]])
+    expect(mergeLogos({}, from(undefined, choices))).toEqual({ logoChoices: choices })
   })
 })

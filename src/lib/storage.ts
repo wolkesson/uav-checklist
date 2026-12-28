@@ -1,4 +1,4 @@
-import { SCHEMA_VERSION, migrate, type Checklist } from './model'
+import { SCHEMA_VERSION, migrate, type AppData } from './model'
 
 /**
  * All persistence goes through this interface so the backing store can change
@@ -9,11 +9,11 @@ import { SCHEMA_VERSION, migrate, type Checklist } from './model'
  */
 export interface ChecklistRepository {
   load(): LoadResult
-  save(checklists: Checklist[]): SaveResult
+  save(data: AppData): SaveResult
 }
 
 export type LoadResult =
-  | { ok: true; checklists: Checklist[] }
+  | ({ ok: true } & AppData)
   /** corrupt: not readable. newer: saved by a newer app version (higher schemaVersion). */
   | { ok: false; reason: 'corrupt' | 'newer'; message: string; raw: string }
 
@@ -36,7 +36,7 @@ export class LocalStorageRepository implements ChecklistRepository {
       return { ok: true, checklists: [] } // no storage at all: the first save reports it
     }
     if (!raw) return { ok: true, checklists: [] }
-    let data: { schemaVersion?: unknown; checklists?: unknown }
+    let data: { schemaVersion?: unknown; checklists?: unknown; logo?: unknown; logoChoices?: unknown }
     try {
       data = JSON.parse(raw)
       if (typeof data !== 'object' || data === null) throw new Error('not an object')
@@ -52,15 +52,15 @@ export class LocalStorageRepository implements ChecklistRepository {
       return { ok: false, reason: 'corrupt', message: 'The saved checklists could not be read.', raw }
     }
     try {
-      return { ok: true, checklists: migrate({ schemaVersion: version, checklists: data.checklists }) }
+      return { ok: true, ...migrate({ ...data, schemaVersion: version, checklists: data.checklists }) }
     } catch (e) {
       console.error('Could not load saved checklists', e)
       return { ok: false, reason: 'corrupt', message: 'The saved checklists could not be read.', raw }
     }
   }
 
-  save(checklists: Checklist[]): SaveResult {
-    const text = JSON.stringify({ schemaVersion: SCHEMA_VERSION, checklists })
+  save({ checklists, logo, logoChoices }: AppData): SaveResult {
+    const text = JSON.stringify({ schemaVersion: SCHEMA_VERSION, logo, logoChoices, checklists })
     try {
       this.storage().setItem(STORAGE_KEY, text)
       return { ok: true }

@@ -196,3 +196,25 @@ anywhere. Import used to check little more than ids and titles, and took logos a
 **Consequences:** A new field in the data model needs a check in `import.ts`, or it would be lost on import;
 leaving it out does not compile. A new logo format must be added to `importedLogo()`.
 Validation shows that a file is well-formed, not who made it or that its content is right.
+
+---
+
+# ADR 0008: One logo for the whole app
+
+Date: 2026-12-28 · Status: Accepted. Replaces "the logo is stored inside each checklist" in ADR 0002.
+
+**Context:** The logo belongs to the organisation, not to a checklist or one of its revisions. Each checklist kept
+its own copy, which could differ and took most of the browser's storage. With a revision history, every revision
+would have carried one too.
+
+**Decision:**
+- The app stores one logo (`logo` next to `checklists`, schema v8). It is set in the app menu, printed on every
+  checklist and can be changed when a checklist is released: it is not part of the revision.
+- Exported files and backups contain it. **An import never replaces the user's logo without asking**; only an app
+  without a logo takes the one in the file.
+- Older data: a logo shared by all checklists that have one moves to the app. If there were several, they are kept
+  (`logoChoices`) and printouts have none until the user chooses, as the wrong organisation's logo on a printout is
+  worse than none. The placeholder logo of the old sample checklist is dropped.
+
+**Consequences:** An old revision prints with today's logo. Lists for several organisations with different logos need
+separate browsers or profiles. Older app versions can't read v8 files and say that the app needs an update.

@@ -44,15 +44,15 @@ describe('revision handling', () => {
     expect(revisionText(released())).toBe('2026-01-10, v4')
   })
   it('migrates older files: existing checklists become released', () => {
-    const file = { ...toFile([newChecklist('Old')]), schemaVersion: 3 }
+    const file = { ...toFile({ checklists: [newChecklist('Old')] }), schemaVersion: 3 }
     delete (file.checklists[0] as Partial<Checklist>).status
-    expect(parseFile(JSON.stringify(file))[0].status).toBe('released')
+    expect(parseFile(JSON.stringify(file)).checklists[0].status).toBe('released')
   })
   it('migration gives a released checklist without a date its last-changed date', () => {
     const c = { ...newChecklist('Old'), updatedAt: '2026-03-04T10:00:00.000Z' } as Partial<Checklist>
     delete c.status
     delete c.revisionDate
-    const file = { ...toFile([c as Checklist]), schemaVersion: 3 }
-    expect(parseFile(JSON.stringify(file))[0].revisionDate).toBe('2026-03-04')
+    const file = { ...toFile({ checklists: [c as Checklist] }), schemaVersion: 3 }
+    expect(parseFile(JSON.stringify(file)).checklists[0].revisionDate).toBe('2026-03-04')
   })
 })
