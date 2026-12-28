@@ -19,6 +19,8 @@
 - Bump `version` in `package.json` for user-visible changes. Releases are made by
   creating a `vX.Y.Z` release on github.com or pushing a `vX.Y.Z` tag after merge; either way the
   release workflow builds the offline zip and attaches it. The tag must match `package.json`.
+- Customers verify the release files (ADR 0006): never replace files in a complete release, and keep
+  `npm run package:offline` reproducible. Actions are pinned to full commit SHAs with the version as a comment.
 
 ## Node version
 - One Node major everywhere: `.node-version` (read by CI), the Cloudflare `NODE_VERSION`
