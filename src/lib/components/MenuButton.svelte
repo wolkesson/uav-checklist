@@ -84,7 +84,7 @@
 <div class="menu-button" bind:this={wrapper}>
   <button
     type="button"
-    class="trigger has-tip tip-end" class:plain
+    class={["trigger", "has-tip", "tip-end", { plain }]}
     bind:this={button}
     data-menu-id={id}
     aria-label={label}
@@ -101,7 +101,7 @@
   {#if open}
     <div class="menu" id={`${uid}-menu`} role="menu" aria-label={label} tabindex="-1" bind:this={menu} onkeydown={onMenuKey}>
       {#each items as item (item.label)}
-        <button type="button" role="menuitem" class:danger={item.danger} disabled={item.disabled} onclick={() => run(item)}>
+        <button type="button" role="menuitem" class={{ danger: item.danger }} disabled={item.disabled} onclick={() => run(item)}>
           {#if item.icon}<item.icon size={18} aria-hidden="true" />{/if}{item.label}
         </button>
       {/each}

@@ -78,7 +78,7 @@
 
     <div class="logo-col">
       <span class="label" id="{uid}-logo">Logo (printed header)</span>
-      <div class="logo-drop" class:has-logo={!!c.logo}
+      <div class={["logo-drop", { "has-logo": !!c.logo }]}
         style:width="{LOGO_MAX.width * LOGO_PREVIEW_SCALE}px" style:height="{LOGO_MAX.height * LOGO_PREVIEW_SCALE}px">
         <button type="button" class="logo-pick" disabled={locked} aria-labelledby="{uid}-logo {uid}-logo-action" onclick={() => logoInput?.click()}>
           {#if c.logo}
@@ -99,7 +99,7 @@
     </div>
 
     <div class="label">Revision</div>
-    <div class="rev-line" class:released={locked} role="group" aria-label="Revision">
+    <div class={["rev-line", { released: locked }]} role="group" aria-label="Revision">
       <span class="badge">
         {#if locked}<Lock size={14} aria-hidden="true" />Released{:else}<LockOpen size={14} aria-hidden="true" />Draft{/if}
       </span>

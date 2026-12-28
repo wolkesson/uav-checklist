@@ -75,7 +75,7 @@
       aria-activedescendant={`${uid}-opt-${active}`} bind:this={list} onkeydown={onListKey}>
       {#each options as o, i (o.value)}
         {#if i === 0 || options[i - 1].group !== o.group}<li class="group" role="presentation">{o.group}</li>{/if}
-        <li id={`${uid}-opt-${i}`} role="option" aria-selected={o.value === value} class:active={i === active}
+        <li id={`${uid}-opt-${i}`} role="option" aria-selected={o.value === value} class={{ active: i === active }}
           onpointerenter={() => (active = i)} onclick={() => choose(i)} onkeydown={() => {}}>
           {@render marker(o.value)}
           <span class="name">{o.label}</span>

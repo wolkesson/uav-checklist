@@ -91,7 +91,7 @@
     onclick={() => (open ? close() : show())}
     onkeydown={onButtonKey}
   >
-    <span class="swatch" class:outlined={!current.color} class:dashed={current.dashed} style:--swatch={current.color} aria-hidden="true"></span>
+    <span class={["swatch", { outlined: !current.color, dashed: current.dashed }]} style:--swatch={current.color} aria-hidden="true"></span>
     <span class="name">{current.label}</span>
     <ChevronDown size={18} aria-hidden="true" />
   </button>
@@ -112,12 +112,12 @@
           id={`${uid}-opt-${i}`}
           role="option"
           aria-selected={o.value === value}
-          class:active={i === active}
+          class={{ active: i === active }}
           onpointerenter={() => (active = i)}
           onclick={() => choose(i)}
           onkeydown={() => {}}
         >
-          <span class="swatch" class:outlined={!o.color} class:dashed={o.dashed} style:--swatch={o.color} aria-hidden="true"></span>
+          <span class={["swatch", { outlined: !o.color, dashed: o.dashed }]} style:--swatch={o.color} aria-hidden="true"></span>
           <span class="name">{o.label}</span>
           {#if o.value === value}<Check size={18} aria-hidden="true" />{/if}
         </li>
