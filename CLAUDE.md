@@ -19,6 +19,8 @@
 - Bump `version` in `package.json` for user-visible changes. Releases are made by
   creating a `vX.Y.Z` release on github.com or pushing a `vX.Y.Z` tag after merge; either way the
   release workflow builds the offline zip and attaches it. The tag must match `package.json`.
+- Customers verify the release files (ADR 0006): never replace files in a complete release, and keep
+  `npm run package:offline` reproducible. Actions are pinned to full commit SHAs with the version as a comment.
 
 ## Node version
 - One Node major everywhere: `.node-version` (read by CI), the Cloudflare `NODE_VERSION`
@@ -54,7 +56,7 @@
   Don't add allowlist entries to get a gate green; ask the owner.
 - Data model in `src/lib/model.ts`. Changing it means bumping `SCHEMA_VERSION`,
   adding a migration in `upgrade()` and a test that old files still load.
-- Imported files are untrusted (ADR 0006): `src/lib/import.ts` validates them strictly and drops unknown
+- Imported files are untrusted (ADR 0007): `src/lib/import.ts` validates them strictly and drops unknown
   fields, so a new model field needs a check there. Saved data loads through the lenient `migrate()`;
   never add import rules to it.
 - Print layout in `src/lib/print/`; Word export (`docx.ts`) must follow the same
