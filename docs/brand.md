@@ -109,7 +109,7 @@ bar or box, so a black-and-white copy still shows it.
 | `--edit-bg` | Row or heading being edited | `#fff2c4` | `#262420` |
 | `--danger` | Error text | `#c92a2a` | `#ff6b6b` |
 | `--danger-solid` | Destructive button fill (white text) | `#c92a2a` | `#c92a2a` |
-| `--done` | Tick mark (ticked rows dim to `--muted`) | `#237a36` | `#5ccf7a` |
+| `--done` | Tick mark (ticked rows dim to 70 % `--muted`) | `#237a36` | `#5ccf7a` |
 | `--critical` | Critical item: text and tick box | `#c00000` | `#ff6b6b` |
 | `--abort` | Abort text and icon | `#c92a2a` | `#ff6b6b` |
 | `--tip-bg` | Tooltip background | `#24221f` | `#f2efe8` |
@@ -179,7 +179,8 @@ So these don't come back as new ideas without a new reason:
   (notes in a row and wrapped rows run together). **Lines between items, no leader** was chosen.
   Print, PDF and Word are unchanged.
 - **Ticked rows (Dec 2026).** Strike-through (and green text) was dropped: it reads as skipped. A ticked
-  row shows the tick mark and dims its text and value to `--muted`.
+  row shows the tick mark and dims its text and value to 70 % `--muted` (about 3:1 contrast in light,
+  4:1 in dark: below AA for text, chosen so done rows clearly step back).
 
 ## Open
 
