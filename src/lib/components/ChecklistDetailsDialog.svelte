@@ -80,7 +80,7 @@
     <label>Additional footer <input bind:value={c.effectivity} disabled={locked} placeholder="e.g. Effectivity: DJI Mavic 3 App 1.13.9" /></label>
 
     <div class="logo-col">
-      <span class="label" id="{uid}-logo">Logo (printed header)</span>
+      <span class="label" id="{uid}-logo">Logo</span>
       <div class={["logo-drop", { "has-logo": !!c.logo }]}
         style:width="{LOGO_MAX.width * LOGO_PREVIEW_SCALE}px" style:height="{LOGO_MAX.height * LOGO_PREVIEW_SCALE}px">
         <button type="button" class="logo-pick" disabled={locked} aria-labelledby="{uid}-logo {uid}-logo-action" onclick={() => logoInput?.click()}>

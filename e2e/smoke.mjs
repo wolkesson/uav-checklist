@@ -95,7 +95,7 @@ try {
   const details = page.getByRole('dialog', { name: 'Checklist details' })
   await details.waitFor({ timeout: 3000 }).catch(() => fail('a new checklist should open its details'))
   await details.getByLabel('Title', { exact: true }).fill('Smoke test')
-  const logoBtn = (action) => details.getByRole('button', { name: `Logo (printed header) ${action}` })
+  const logoBtn = (action) => details.getByRole('button', { name: `Logo ${action}` })
   if (!(await logoBtn('Click to upload').count())) fail('logo upload area missing')
   await details.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG })
   await details.locator('.logo-pick img').waitFor({ timeout: 5000 }).catch(() => fail('logo upload did not show the logo'))
