@@ -296,7 +296,7 @@
 {#snippet content(item: ChecklistItem)}
   <span class="text">{#if item.type === 'caution' || item.type === 'warning' || item.type === 'abort'}<span class="visually-hidden">{item.type}: </span>{/if}{#if editing && !item.text.trim()}<span class="placeholder">Empty item</span>{:else}<Markup text={item.text} />{/if}{#if item.type === 'critical'}<span class="visually-hidden"> (critical)</span>{/if}</span>
   {#if item.expected?.trim()}
-    <span class="dots"></span>
+    <span class="spacer"></span>
     <span class="expected"><Markup text={item.expected} /></span>
   {/if}
 {/snippet}
@@ -373,7 +373,7 @@
               <RichText bind:this={richText} class="e-text" value={item.text} label="Item text" placeholder="New item"
                 onchange={(md) => { typed(); item.text = md; touch(c) }} onstate={(st) => (fmt = st)} onfocus={() => { inValue = false; revealSoon() }}
                 onkeydown={(e) => rowKey(e, s, item)} />
-              <span class="dots"></span>
+              <span class="spacer"></span>
               <!-- Sized to the value, as in Run, so the text wraps where it does when running. -->
               <RichText bind:this={richValue} class="e-expected" value={item.expected ?? ''} label="Expected value" placeholder="Expected" noBold
                 onchange={(md) => { typed(); item.expected = md; touch(c) }} onstate={(st) => (fmt = st)} onfocus={() => { inValue = true; revealSoon() }}
@@ -576,9 +576,9 @@
     background: transparent; padding: 3px 5px; font: inherit; color: inherit; min-height: 0;
   }
   .active-editor :global(.rich:focus) { outline: none; border-bottom: 2px solid var(--focus); margin-bottom: -5px; }
-  /* One line, as in Run: [mark][text][dots, their 12 px minimum][value sized to itself, at most half]. */
+  /* One line, as in Run: [mark][text][12 px space][value sized to itself, at most half]. */
   .active-editor :global(.rich.e-text) { flex: 1 1 0; line-height: 1.35; display: block; }
-  .active-editor .dots { flex: 0 0 12px; align-self: flex-start; height: 1.35em; }
+  .active-editor .spacer { flex: 0 0 12px; }
   /* As typed (Run and print show it in capitals); top-aligned with the text box, same line height. */
   .active-editor :global(.rich.e-expected) { flex: none; display: block; min-width: 8ch; max-width: 50%; text-align: right; line-height: 1.35; font-family: var(--font-mono); font-weight: 700; letter-spacing: .02em; }
   .active-editor :global(.rich.e-expected:empty::before) { font-family: var(--font-sans); font-weight: 400; text-transform: none; letter-spacing: normal; }

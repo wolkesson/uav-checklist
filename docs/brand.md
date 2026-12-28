@@ -174,6 +174,10 @@ So these don't come back as new ideas without a new reason:
   & sunrise were rejected because of **navy and petrol (diesel) colours**. P4 Flight line was
   liked and led to Q1. Q2 International orange (on graphite), Q3 Amber & orange and Q4 Yellow
   header were the alternatives. **Q1 was chosen**, with Q2 the closest runner-up.
+- **Run view rows (Dec 2026).** A dotted leader between text and value as well as the lines between
+  items (busy, and a stub under the last line of a wrapped row), and the leader without the lines
+  (notes in a row and wrapped rows run together). **Lines between items, no leader** was chosen.
+  Print, PDF and Word are unchanged.
 
 ## Open
 

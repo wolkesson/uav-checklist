@@ -20,7 +20,7 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
 
 ### Run a checklist
 - Tap a row to tick it. Progress and the number of open **critical** items are always visible at the top.
-- Each row shows what to check and the expected response (`CHECKED`, `> 90 %`, `SET` …), joined by a dotted leader.
+- Each row shows what to check and the expected response (`CHECKED`, `> 90 %`, `SET` …) at the right.
 - Rows can be indented under the row above, for sub-steps.
 - Item types: **Check** and **Critical** (red) have tick boxes; **Note**, **Caution** (yellow), **Warning** (red)
   and **Abort** are notes without a tick box.
