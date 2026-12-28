@@ -287,7 +287,7 @@
 {#snippet mark(s: ChecklistSection, item: ChecklistItem, real: boolean)}
   <span class="mark">
     {#if isStep(s, item)}
-      {#if real}<input type="checkbox" bind:checked={done[item.id]} />{:else}<span class="tickbox" class:on={done[item.id]}></span>{/if}
+      {#if real}<input type="checkbox" bind:checked={done[item.id]} />{:else}<span class={["tickbox", { on: done[item.id] }]}></span>{/if}
     {:else if item.type === 'abort'}<OctagonX size={18} aria-hidden="true" />
     {:else if item.type === 'warning'}<TriangleAlert size={18} aria-hidden="true" />{/if}
   </span>
@@ -328,7 +328,7 @@
   <p class="muted">{c.aircraft ? `${c.aircraft} · ` : ''}v{c.revision}{#if c.status !== 'released'} · <span class="draft-tag">DRAFT</span>{/if}</p>
 {/if}
 
-<div class="sections" class:editing>
+<div class={["sections", { editing }]}>
 {#each c.sections as s, si (s.id)}
   <section class="sec" data-flip-key={s.id} aria-label={editing ? `Section ${plainText(s.title) || "(no title)"}` : undefined}>
     {#if editing && active?.kind === 'section' && active.id === s.id}
@@ -358,16 +358,16 @@
       <h2 class="sec-{s.style ?? 'normal'}"><Markup text={s.title} /></h2>
     {/if}
 
-    <ul class="run sec-{s.style ?? 'normal'}" class:notes={s.style === 'notes'}
+    <ul class={['run', `sec-${s.style ?? 'normal'}`, { notes: s.style === 'notes' }]}
       data-sortable-list={editing || undefined} data-group="items" data-list-id={s.id} data-list-label={`section ${plainText(s.title)}`}>
       {#each s.items as item, ii (item.id)}
-        <li class:done={done[item.id]} class:critical={item.type === 'critical'} class:bullet={item.indent === 1}
-          class:abort={item.type === 'abort'} class:caution={item.type === 'caution'} class:warning={item.type === 'warning'}
+        <li class={{ done: done[item.id], critical: item.type === 'critical', bullet: item.indent === 1,
+          abort: item.type === 'abort', caution: item.type === 'caution', warning: item.type === 'warning' }}
           data-sortable-item={editing || undefined} data-bullet={item.indent === 1 || undefined} data-flip-key={item.id}>
           {#if editing && active?.kind === 'item' && active.id === item.id}
             <!-- The row being edited: text and value become fields where they are; tools below. -->
             <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape from any control inside closes the editor) -->
-            <div class="row active-editor" class:info-row={!isStep(s, item)} role="group" aria-label="Edit item" onfocusin={checkpoint} onkeydown={editorKey}>
+            <div class={["row", "active-editor", { "info-row": !isStep(s, item) }]} role="group" aria-label="Edit item" onfocusin={checkpoint} onkeydown={editorKey}>
               <!-- The marker itself chooses the item type (try-out, see TypeSelect.svelte). -->
               <TypeSelect value={itemType(item)} onchange={(t) => setType(item, t)} />
               <RichText bind:this={richText} class="e-text" value={item.text} label="Item text" placeholder="New item"
@@ -416,7 +416,7 @@
               </div>
             </div>
           {:else if editing}
-            <div class="row" class:info-row={!isStep(s, item)}>
+            <div class={["row", { "info-row": !isStep(s, item) }]}>
               <!-- The row is its own handle: tap to edit, drag (touch: hold, then drag) to move. -->
               <SortableRow id={item.id} group="items" groupBullets={item.indent !== 1}
                 label={item.indent !== 1 && s.items[ii + 1]?.indent === 1 ? 'item with its indented rows' : 'item'}

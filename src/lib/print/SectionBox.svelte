@@ -12,7 +12,7 @@
 <div class="box {s.style ?? 'normal'}">
   {#if showTitle}<div class="cl-row cl-title"><span><Markup text={s.title} /></span></div>{/if}
   {#each s.items.slice(from, to) as item, j (item.id)}
-    <div class="cl-row" class:shaded={shade[from + j]} class:bullet={item.indent === 1} class:abort={item.type === 'abort'} class:caution={item.type === 'caution'} class:warning={item.type === 'warning'} class:critical={item.type === 'critical'}>
+    <div class={['cl-row', { shaded: shade[from + j], bullet: item.indent === 1, abort: item.type === 'abort', caution: item.type === 'caution', warning: item.type === 'warning', critical: item.type === 'critical' }]}>
       <span class="text"><Markup text={item.text} /></span>
       {#if item.expected}<span class="value"><Markup text={item.expected} /></span>{/if}
     </div>

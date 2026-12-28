@@ -122,7 +122,7 @@
       <div class="content" style:top="{g.contentTop}mm" style:left="{g.margin.side}mm" style:width="{g.contentWidth}mm"
         style:height="{g.contentHeight}mm" style:column-gap="{g.columnGap}mm" style:grid-template-columns="repeat({settings.columns}, 1fr)">
         {#each page as column, ci (ci)}
-          <div class="column" class:separator={ci > 0} style:gap="{g.sectionGap}mm" style:--half-gap="{g.columnGap / 2}mm">
+          <div class={["column", { separator: ci > 0 }]} style:gap="{g.sectionGap}mm" style:--half-gap="{g.columnGap / 2}mm">
             {#each column as seg (seg.section + ':' + seg.from)}
               <SectionBox section={c.sections[seg.section]} from={seg.from} to={seg.to} showTitle={seg.showTitle} />
             {/each}

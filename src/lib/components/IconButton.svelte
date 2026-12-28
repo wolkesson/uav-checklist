@@ -57,9 +57,7 @@
 
 <button
   type="button"
-  class="icon-btn has-tip {variant} tip-{tipAlign}"
-  class:tip-touch={tipOnTouch}
-  class:pressed
+  class={["icon-btn", "has-tip", variant, `tip-${tipAlign}`, { "tip-touch": tipOnTouch, pressed }]}
   aria-pressed={pressed}
   {disabled}
   aria-label={label}
