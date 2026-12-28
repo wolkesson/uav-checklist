@@ -79,6 +79,73 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
   local server (`node serve.mjs`, or `python3 -m http.server 8080 --directory app`), which lets you install
   it as an app. `README.txt` in the zip has the details; both work on Windows too.
 
+### Verify a download
+
+Check the HTML file or the zip before you use it on an airgapped computer. Releases up to v0.24.0 don't have
+the files needed for this. Replace `<version>` with the version you downloaded, such as `0.27.0`.
+
+**1. Checksum: is the file undamaged?** Works without a network. Download `SHA256SUMS` from the same release into
+the same folder and run this there. For the zip, use `uav-checklist-offline-<version>.zip` as the file name.
+
+Windows PowerShell (`True` means the file matches; `False` or an error means don't use it):
+
+```powershell
+$file = "uav-checklist-<version>.html"
+$line = Select-String -Path SHA256SUMS -SimpleMatch "  $file"
+(Get-FileHash $file -Algorithm SHA256).Hash -eq ($line.Line -split " ")[0]
+```
+
+macOS (each file you downloaded should say `OK`):
+
+```bash
+shasum -a 256 --ignore-missing -c SHA256SUMS
+```
+
+Linux (each file you downloaded should say `OK`):
+
+```bash
+sha256sum --ignore-missing -c SHA256SUMS
+```
+
+**2. Attestation: was the file built from this repository?** Do this on a computer with internet access, before
+you transfer the file. It needs [GitHub CLI](https://cli.github.com), logged in with `gh auth login`. The same
+command works on Windows, macOS and Linux:
+
+```bash
+gh attestation verify uav-checklist-<version>.html --repo wolkesson/uav-checklist --signer-workflow wolkesson/uav-checklist/.github/workflows/release.yml --source-ref refs/tags/v<version>
+```
+
+After the transfer, compare the checksum again on the airgapped computer.
+
+**What the checks show, and what they don't**
+- The checksum finds files damaged in download or transfer. It gives no protection against someone who can
+  change the release, because they can change `SHA256SUMS` too.
+- The attestation is signed when the file is built and shows which repository, workflow and tag the file came
+  from. A file changed afterwards fails the check, even if the release page was changed as well.
+- Neither shows that the code is free from errors, or protects against someone who can change the code or the
+  workflow in this repository.
+
+<details>
+<summary>Verify the attestation without a network</summary>
+
+Each release has the attestation as a file, `uav-checklist-<version>.sigstore.json`, valid for both the HTML file
+and the zip. On a computer with internet access, also fetch the public keys:
+
+```bash
+gh attestation trusted-root > trusted_root.jsonl
+```
+
+Transfer the app file, the attestation, `trusted_root.jsonl` and GitHub CLI, then run:
+
+```bash
+gh attestation verify uav-checklist-<version>.html --repo wolkesson/uav-checklist --signer-workflow wolkesson/uav-checklist/.github/workflows/release.yml --source-ref refs/tags/v<version> --bundle uav-checklist-<version>.sigstore.json --custom-trusted-root trusted_root.jsonl
+```
+
+Offline, the repository is only compared by name. The check in step 2 also asks GitHub that the attestation belongs
+to the repository that has the name today.
+
+</details>
+
 ## Development
 
 Svelte 5 + TypeScript + Vite, a static client-only app. Architecture decisions are in [`docs/adr/`](docs/adr/),
@@ -148,13 +215,18 @@ release build stop if one fails:
 ### Releases
 
 ```bash
-npm run package:offline   # creates release/uav-checklist-offline-<version>.zip and
-                          # release/uav-checklist-<version>.html locally
+npm run package:offline   # creates release/uav-checklist-offline-<version>.zip,
+                          # release/uav-checklist-<version>.html and release/SHA256SUMS locally
 ```
 
 To release, create a release on GitHub (**Releases → Draft a new release**, new tag such as `v0.17.0` on `main`,
 **Publish**) or push a tag such as `v0.17.0`. GitHub Actions then builds the offline zip and the single HTML
-file and attaches them to the release. The tag must match `version` in `package.json`, otherwise the build stops.
+file and attaches them to the release with `SHA256SUMS` and the attestation (`*.sigstore.json`). The tag must match
+`version` in `package.json`, otherwise the build stops.
+
+A complete release is never changed by a later run. If a run was interrupted, re-run it under **Actions**: it
+replaces an incomplete set of files with a new one (ADR 0006). If you turn on GitHub's *immutable releases*, release by
+pushing a tag: files can't be added to an immutable release after it is published.
 
 ## Licence
 

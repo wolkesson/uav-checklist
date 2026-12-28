@@ -140,3 +140,30 @@ rules out a backend, CDNs and telemetry; this makes "no network" a hard rule and
 feature that needs the network would need a new decision and the customer's consent.
 Libraries keep URLs in error messages and XML namespaces (Word export); these are plain strings, never
 loaded, so the build check looks for network APIs and loading contexts rather than every URL.
+
+---
+
+# ADR 0006: Verifiable offline releases
+
+Date: 2026-12-28 · Status: Accepted
+
+**Context:** Customers carry the release files to airgapped machines and need to check that a file is unchanged
+and was built from this repository. The release workflow can run twice for one version (tag and published
+release), and the second run used to replace the files, so a downloaded file could stop matching.
+
+**Decision:**
+- Each release has the HTML file, the zip, `SHA256SUMS` for both, and one GitHub artifact attestation (SLSA build
+  provenance) for both. The attestation is also attached as `uav-checklist-<version>.sigstore.json`, so it can be
+  verified without a network.
+- The package is reproducible: sorted zip entries, fixed permissions, the commit's date as timestamps. CI builds it
+  twice and compares. This holds for the same commit and tools; a newer Node or `zip` may give other bytes, so
+  the next rule doesn't depend on it.
+- `scripts/publish-release.sh` never changes a complete release. An incomplete one gets a whole new set, with
+  the app files removed first and added last, so a public app file always has its own checksums and
+  attestation. A release created by the workflow stays a draft until it is complete.
+- The job that runs npm code can only read the repository. A separate job signs and publishes. All actions
+  are pinned to commit SHAs, which Dependabot updates.
+
+**Consequences:** A checksum on the release page finds damage, not a changed release. The attestation shows which
+repository, workflow and tag built the file, not that the code is right. A faulty complete release is fixed with a
+new version, not by building the old one again.
