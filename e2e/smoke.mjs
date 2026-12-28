@@ -694,6 +694,43 @@ try {
     await bad.setFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"foo":1}') })
     await p.getByRole('alert').filter({ hasText: 'Not a UAV checklist file' }).waitFor({ timeout: 3000 }).catch(() => fail('a bad import file should say why'))
 
+    // Imported files are untrusted (import.ts). Each file is taken whole or not at all, and the error
+    // names the file, the checklist and the problem; other files chosen at the same time still import.
+    const importFiles = async (...files) => {
+      await p.getByRole('button', { name: 'Menu', exact: true }).click()
+      const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('menuitem', { name: 'Import checklists' }).click()])
+      await fc.setFiles(files.map(([name, lists]) => ({ name, mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify({ kind: 'uav-checklist', schemaVersion: 7, exportedAt: '', checklists: lists })) })))
+    }
+    const list = (id, extra) => ({ id, title: `Import ${id}`, revision: 1, updatedAt: '', sections: [{ id: 's', title: 'S', items: [{ id: 'i', kind: 'check', text: 'X' }] }], ...extra })
+    const evil = 'http://evil.example/x'
+    const evilSvg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 200 50" onload="alert(1)"><script>alert(2)</script>' +
+      `<style>@import "${evil}"; @\\69mport "${evil}"; .a{fill:u\\72l(${evil})} .b{fill:#1f6feb}</style>` +
+      `<rect class="b" width="200" height="50"/><rect style="fill:url(${evil})" width="1" height="1"/><image href="${evil}" width="9" height="9"/>` +
+      `<use xlink:href="${evil}#a"/><image width="9" height="9"><set attributeName="href" to="${evil}"/></image>` +
+      `<foreignObject><img xmlns="http://www.w3.org/1999/xhtml" src="${evil}"/></foreignObject></svg>`
+    await importFiles(
+      ['half.json', [list('half-1'), list('half-2', { status: 'approved' })]],
+      ['logo.json', [list('evil-logo', { logo: 'data:image/svg+xml;base64,' + Buffer.from(evilSvg).toString('base64') })]],
+    )
+    const importError = p.getByRole('alert').filter({ hasText: 'half.json' })
+    await importError.waitFor({ timeout: 3000 }).catch(() => fail('a partly bad file should give an error with its name'))
+    const errorText = await importError.textContent()
+    if (!errorText.includes('Checklist 2 ("Import half-2"): "status" must be one of draft, released, but is "approved".')) fail(`import error is not specific: ${errorText}`)
+    await p.locator('.card').filter({ hasText: 'Import evil-logo' }).waitFor({ timeout: 3000 }).catch(() => fail('a good file next to a bad one should be imported'))
+    if (await p.locator('.card').filter({ hasText: 'Import half' }).count()) fail('a file with one bad checklist should not be imported in part')
+    await p.waitForFunction((k) => localStorage.getItem(k).includes('evil-logo'), KEY, { timeout: 3000 })
+    const stored = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)).checklists, KEY)
+    if (stored.some((c) => c.id.startsWith('half'))) fail('a refused file left data in the storage')
+    const cleaned = Buffer.from(stored.find((c) => c.id === 'evil-logo').logo.split(',')[1], 'base64').toString()
+    if (/evil|script|alert|onload|@import|foreignObject/i.test(cleaned)) fail(`imported SVG logo was not cleaned: ${cleaned}`)
+    if (!cleaned.includes('.b{fill:#1f6feb}') || !/height="240"/.test(cleaned)) fail(`cleaning an imported SVG logo removed too much: ${cleaned}`)
+    const drawn = await p.evaluate(async (k) => {
+      const i = new Image(); i.src = JSON.parse(localStorage.getItem(k)).checklists.find((c) => c.id === 'evil-logo').logo
+      return i.decode().then(() => i.naturalWidth, () => 0)
+    }, KEY)
+    if (drawn !== 960) fail('the cleaned logo cannot be drawn')
+
     // Corrupt data: a warning, nothing saved over it, exportable as it was, replaced only on confirm.
     const broken = '{"schemaVersion":7,"checklists":[{"id":"a","tit'
     await p.evaluate(([k, v]) => localStorage.setItem(k, v), [KEY, broken])
@@ -749,7 +786,7 @@ try {
   if (blocked.length || blockedIos.length) fail(`the app tried to reach the network (blocked): ${[...blocked, ...blockedIos].join(', ')}`)
   await ctx.unrouteAll({ behavior: 'ignoreErrors' })
   await browser.close()
-  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, version label, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG; large logos stored at print size, photos as JPEG, old logos shrunk), print preview, PDF and Word export, Back button, data safety (unreadable or newer data kept, storage full warning, back up all and restore by import), app menu, light switch, fields at least 16 px on phones (no iOS zoom), home screen icons and iOS Add to Home Screen, CSP applied)')
+  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, version label, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG; large logos stored at print size, photos as JPEG, old logos shrunk), print preview, PDF and Word export, Back button, data safety (unreadable or newer data kept, storage full warning, back up all and restore by import), strict import (whole file or nothing, specific errors, SVG logos cleaned), app menu, light switch, fields at least 16 px on phones (no iOS zoom), home screen icons and iOS Add to Home Screen, CSP applied)')
 } finally {
   server.kill()
 }

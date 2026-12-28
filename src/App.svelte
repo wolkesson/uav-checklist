@@ -2,7 +2,7 @@
   import VersionTag from './lib/components/VersionTag.svelte'
   import StorageBanner from './lib/components/StorageBanner.svelte'
   import { app, addChecklist, backUpAll, importChecklists } from './lib/store.svelte'
-  import { parseFile } from './lib/io'
+  import { readChecklistFile } from './lib/io'
   import MenuButton, { type MenuItem } from './lib/components/MenuButton.svelte'
   import ChecklistList from './lib/components/ChecklistList.svelte'
   import ChecklistRunner from './lib/components/ChecklistRunner.svelte'
@@ -46,11 +46,16 @@
   async function onImport(e: Event) {
     const input = e.currentTarget as HTMLInputElement
     importError = ''
-    try {
-      for (const f of input.files ?? []) importChecklists(parseFile(await f.text()))
-    } catch (err) {
-      importError = (err as Error).message
+    // Each file is imported whole or not at all; a bad file does not stop the others.
+    const errors: string[] = []
+    for (const f of [...(input.files ?? [])]) {
+      try {
+        importChecklists(await readChecklistFile(f))
+      } catch (err) {
+        errors.push(`“${f.name}” was not imported. ${(err as Error).message}`)
+      }
     }
+    importError = errors.join('\n')
     input.value = ''
     if (view.name !== 'list') go({ name: 'list' }) // show what was imported (or why not)
   }

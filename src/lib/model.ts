@@ -1,6 +1,7 @@
 /**
  * Checklist data model. This is the contract for storage and for import/export
- * files, so changes must bump SCHEMA_VERSION and add a migration in migrate().
+ * files, so changes must bump SCHEMA_VERSION and add a migration in upgrade()
+ * and a check for imported files in import.ts.
  */
 export const SCHEMA_VERSION = 7
 export const FILE_KIND = 'uav-checklist'
@@ -186,8 +187,19 @@ export function assertChecklist(value: unknown): asserts value is Checklist {
   }
 }
 
-/** Upgrades data from older schema versions. Add a step per version bump. */
+/**
+ * Loads data of any schema version: upgrades it, then makes only the basic checks in assertChecklist().
+ * Used for checklists saved in this browser, which must never be refused for a detail. Imported files
+ * are untrusted and get the full validation in import.ts instead. Don't make this one stricter.
+ */
 export function migrate(data: { schemaVersion: number; checklists: unknown[] }): Checklist[] {
+  upgrade(data)
+  data.checklists.forEach(assertChecklist)
+  return data.checklists as Checklist[]
+}
+
+/** Upgrades data from older schema versions, in place. Add a step per version bump. */
+export function upgrade(data: { schemaVersion: number; checklists: unknown[] }): void {
   if (data.schemaVersion > SCHEMA_VERSION) {
     throw new Error(`File is from a newer app version (schema ${data.schemaVersion}). Update the app.`)
   }
@@ -223,8 +235,6 @@ export function migrate(data: { schemaVersion: number; checklists: unknown[] }):
       }
     }
   }
-  data.checklists.forEach(assertChecklist)
-  return data.checklists as Checklist[]
 }
 
 /**

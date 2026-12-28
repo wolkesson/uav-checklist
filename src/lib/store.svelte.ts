@@ -3,7 +3,7 @@ import { newChecklist, type Checklist } from './model'
 import { LocalStorageRepository, lastBackup, markBackedUp, requestPersistentStorage } from './storage'
 import { Persistence, type PersistStatus } from './persistence'
 import sample from '../../samples/quadcopter-basic.json'
-import { backupFilename, download, parseFile } from './io'
+import { backupFilename, download, mergeImported, parseFile } from './io'
 import { shrinkLogo } from './image'
 
 /** Load and save state, shown by StorageBanner.svelte. */
@@ -58,12 +58,9 @@ export function removeChecklist(id: string) {
   app.checklists = app.checklists.filter((c) => c.id !== id)
 }
 
+/** Adds the (validated) checklists of one file, all in one step. */
 export function importChecklists(list: Checklist[]) {
-  for (const c of list) {
-    const i = app.checklists.findIndex((x) => x.id === c.id)
-    if (i >= 0) app.checklists[i] = c
-    else app.checklists.push(c)
-  }
+  app.checklists = mergeImported(app.checklists, list)
   void shrinkLogos(list.map((c) => c.id))
 }
 

@@ -167,3 +167,32 @@ release), and the second run used to replace the files, so a downloaded file cou
 **Consequences:** A checksum on the release page finds damage, not a changed release. The attestation shows which
 repository, workflow and tag built the file, not that the code is right. A faulty complete release is fixed with a
 new version, not by building the old one again.
+
+---
+
+# ADR 0007: Imported files are untrusted
+
+Date: 2026-12-28 · Status: Accepted
+
+**Context:** Checklist files move lists between devices and across an air gap, so a file can come from
+anywhere. Import used to check little more than ids and titles, and took logos as they were.
+
+**Decision:**
+- `src/lib/import.ts` checks an imported file against the whole data model, after upgrading it from its
+  schema version: types, allowed values, version numbers, dates and ids that must differ. The result is
+  built from the known fields only.
+- **A file is imported whole or not at all.** The error names the checklist, the place in it and the problem.
+- **Unknown fields are dropped**, not refused and not kept. A newer data model has a higher `schemaVersion`
+  and is refused, so an unknown field has no meaning to the app; keeping it would store and pass on
+  unchecked content. Refusing it could make a backup unusable, as older versions kept such fields.
+- **Logos** must be PNG, JPEG or SVG data URLs, the formats the app stores. SVG goes through the same
+  cleaning as an upload (`cleanSvg()` in `image.ts`), which removes scripts and every reference to something
+  outside the SVG, in CSS too. The logo is passed on in exported files and in Word files.
+- **Limits** on file size and on the number of checklists, sections and items are above what the browser's
+  storage can hold, so they never stop a real backup.
+- **Loading saved data stays lenient** (`migrate()` in `model.ts`): what is already in the browser is never
+  refused or changed by the import rules.
+
+**Consequences:** A new field in the data model needs a check in `import.ts`, or it would be lost on import;
+leaving it out does not compile. A new logo format must be added to `importedLogo()`.
+Validation shows that a file is well-formed, not who made it or that its content is right.

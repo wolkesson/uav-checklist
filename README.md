@@ -61,6 +61,8 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
 ### Your data stays with you
 - No account, no server and no tracking. Checklists are saved automatically in the browser on your device.
 - Import and export checklists as JSON files to share them or move them between devices.
+  Files are checked before anything is imported: a file with an error is refused as a whole, with a message that says which
+  checklist and what is wrong, and SVG logos are stripped of scripts and links.
 - **Back up all checklists** (in the ☰ menu) saves every checklist in one file, and the list shows when you
   last did; **Import checklists** restores it. Nothing is lost silently: if saved checklists can't be read (for example, saved by a
   newer version of the app) they are kept untouched and can be exported, and if the browser's storage is
@@ -178,6 +180,7 @@ src/lib/model.ts        data model, schema version, migrations
 src/lib/storage.ts      persistence interface + localStorage implementation
 src/lib/persistence.ts  load / save without data loss (unreadable data kept, failed saves reported)
 src/lib/io.ts           import / export files
+src/lib/import.ts       strict validation of imported files (untrusted input)
 src/lib/store.svelte.ts app state
 src/lib/components/     list, runner (also the editor), dialogs
 src/lib/print/          print layout engine, print preview, Word export
