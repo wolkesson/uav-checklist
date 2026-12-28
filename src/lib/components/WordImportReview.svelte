@@ -60,7 +60,7 @@
   <p class="muted file">{current.fileName} · Nothing is saved yet. Compare it with the Word file before you use it.</p>
   {#if importError}<p class="error import-error" role="alert">{importError}</p>{/if}
 
-  <div class="fields two">
+  <div class="fields names">
     <label>Title <input id="{uid}-title" bind:value={c.title} /></label>
     <label>Aircraft <input id="{uid}-aircraft" bind:value={c.aircraft} /></label>
     <label>Class <input bind:value={c.safetyClass} placeholder="e.g. K2" /></label>
@@ -135,8 +135,13 @@
   h1:focus { outline: none; }
   .error { color: var(--danger); white-space: pre-line; }
   .file { margin: 0 0 16px; overflow-wrap: anywhere; }
-  .two { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); margin-bottom: 8px; }
-  .two input { min-height: 40px; }
+  /* Class is about three letters long. */
+  .names { grid-template-columns: 1fr 1fr 5rem; margin-bottom: 8px; }
+  .names input { min-height: 40px; min-width: 0; width: 100%; }
+  @media (max-width: 520px) {
+    .names { grid-template-columns: 1fr 5rem; }
+    .names label:first-child { grid-column: 1 / -1; }
+  }
   .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0 0 12px; }
   /* Logos are made for white paper. */
   .meta img { max-height: 36px; max-width: 150px; background: #fff; padding: 4px; border-radius: 4px; }

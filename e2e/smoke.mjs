@@ -511,7 +511,7 @@ try {
   {
     const word = (name, header) => ({
       name, mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      buffer: Buffer.from(fakeDocx(table('Black', row(title('Before flight')), row('Lens\tCLEAN'), row(cell(para('Limits') + bullet('Range\tSET')))),
+      buffer: Buffer.from(fakeDocx(table('Black', row(title('Before flight')), row('Lens\tCLEAN'), row(cell(para('Limits') + bullet('Range\tSET'))), row(cell('Go on\tHOLD', '92D050'))),
         { header, logo: PNG, comments: 'Ask Kim about this' })),
     })
     const chooseFiles = async (...files) => {
@@ -537,7 +537,7 @@ try {
     if ((await page.getByLabel('Class', { exact: true }).inputValue()) !== 'K4') fail('class not read from the Word header')
     await page.getByLabel('Only rows to check (1)').check()
     if ((await page.locator('.rows li').count()) !== 1) fail('filter should show only the uncertain row')
-    await page.getByRole('combobox', { name: 'Item type of Limits' }).selectOption('check')
+    await page.getByRole('combobox', { name: 'Item type of Go on' }).selectOption('note')
     await page.getByLabel('Title').fill('Word one')
     await page.getByRole('button', { name: 'Import as draft' }).click()
     await page.locator('.card').filter({ hasText: 'Word one' }).waitFor({ timeout: 3000 }).catch(() => fail('the Word checklist was not imported'))
@@ -553,7 +553,7 @@ try {
     const imported = page.locator('.card').filter({ hasText: 'Word one' })
     if (!(await imported.textContent()).includes('v4')) fail('imported Word checklist not saved with its version')
     await imported.locator('.card-main').click()
-    if ((await page.locator('.run input[type=checkbox]').count()) !== 3) fail('type chosen in the review was not kept')
+    if ((await page.locator('.run input[type=checkbox]').count()) !== 2) fail('type chosen in the review was not kept, or a heading got a tick box')
     await page.getByRole('button', { name: 'Checklist actions' }).click()
     await page.getByRole('menuitem', { name: 'Checklist details' }).click()
     const dlg = page.getByRole('dialog', { name: 'Checklist details' })

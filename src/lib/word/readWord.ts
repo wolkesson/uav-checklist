@@ -45,7 +45,6 @@ const FINDINGS = {
   hidden: ['Hidden text not imported', 'This text is hidden in Word.', true],
   footnote: ['Footnotes not imported', 'The Word file has footnotes or endnotes.', true],
   logo: ['Logo not imported', 'The picture format could not be read. Add the logo in the editor.', true],
-  aircraft: ['Aircraft comes from the file’s properties', 'It can be left over from a file this one was copied from. Correct it above if it is wrong.', false],
   numbering: ['Step numbers not kept', 'The steps keep their order.', false],
   nesting: ['Sub-levels made one level', 'Checklists have one level of indented rows.', false],
   untitled: ['Text without a title', 'It was put in a section named “Notes” or “Untitled section”.', false],
@@ -387,17 +386,10 @@ class Reader {
       made.push(this.add(text, answer, type, indented, flag))
     })
 
-    // Rows with answers under it make a row a heading; plain rows under it make it a step.
+    // A row without an answer that has rows under it is a heading.
     made.forEach((item, i) => {
       if (item.indent || item.kind !== 'check' || item.expected || item.type) return
-      let end = i + 1
-      while (made[end]?.indent) end++
-      const under = made.slice(i + 1, end)
-      if (!under.length) return
-      if (under.some((k) => k.expected)) {
-        setItemType(item, 'note')
-        this.flags[item.id] ??= 'Read as a heading, because rows under it have answers. Choose Check if it is a step.'
-      } else this.flags[item.id] ??= 'Read as a step with its own tick box. Choose Note if it is only a heading.'
+      if (made[i + 1]?.indent) setItemType(item, 'note')
     })
   }
 
@@ -556,7 +548,6 @@ export async function readWord(data: ArrayBuffer, fileName: string): Promise<Wor
 
   for (const h of headerRest) reader.log('header', h)
   if (!version) reader.log('noVersion')
-  if (aircraft) reader.log('aircraft', aircraft)
   for (const c of (await load('word/comments.xml'))?.children ?? []) {
     const t = clean(descendants(c, 'w:p').map((p) => descendants(p, 'w:t').map(textOf).join('')).join(' '))
     if (t) reader.log('comment', t)

@@ -23,18 +23,16 @@ describe('Word import: rows', () => {
     expect(await rows(row(cell(p('Home') + bullet('Height') + bullet('Lights')), cell(p('') + p('SET') + p('ON')))))
       .toEqual(['note: Home', 'check: • Height | SET', 'check: • Lights | ON'])
   })
-  it('tells headings from steps and flags both as guesses', async () => {
+  it('reads a row with rows under it as a heading, without asking', async () => {
     const w = await read(box(row(cell(p('Limits') + bullet('Range\tSET'))), row(cell(p('Look around') + bullet('Wind'))), row('Map\tCHECK')))
     const items = w.checklist.sections[0].items
-    expect(items.map(itemType)).toEqual(['note', 'check', 'check', 'check', 'check'])
-    expect(w.flags[items[0].id]).toMatch(/heading/)
-    expect(w.flags[items[2].id]).toMatch(/tick box/)
-    expect(Object.keys(w.flags)).toHaveLength(2)
+    expect(items.map(itemType)).toEqual(['note', 'check', 'note', 'check', 'check'])
+    expect(w.flags).toEqual({})
   })
   it('joins an answer on the next line, but keeps a list row of its own', async () => {
     expect(await rows(row(cell(p('Circle\t') + p('\tMAKE WIDE'))))).toEqual(['check: Circle | MAKE WIDE'])
     const off = '<w:pStyle w:val="Bullet"/><w:numPr><w:numId w:val="0"/></w:numPr>'
-    expect(await rows(row(cell(p('Browser') + bullet('Range\t') + p('\tSAVE', off))))).toEqual(['check: Browser', 'check: • Range', 'check: • SAVE'])
+    expect(await rows(row(cell(p('Browser') + bullet('Range\t') + p('\tSAVE', off))))).toEqual(['note: Browser', 'check: • Range', 'check: • SAVE'])
   })
   it('keeps text after a line break with the side it belongs to', async () => {
     expect(await rows(row('Sketch\tDRAW\non paper'), row('Bell\tRING\n\tTWICE'))).toEqual(['check: Sketch on paper | DRAW', 'check: Bell | RING TWICE'])

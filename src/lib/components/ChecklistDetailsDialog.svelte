@@ -72,11 +72,12 @@
   <div class="body" onfocusin={(e) => { if ((e.target as HTMLElement).matches('input, textarea')) onbeforeedit() }} oninput={() => touch(c)}>
     <h2 id="{uid}-title">Checklist details</h2>
     <label>Title <input bind:this={firstInput} bind:value={c.title} disabled={locked} /></label>
-    <label>Aircraft <input bind:value={c.aircraft} disabled={locked} placeholder="e.g. model / serial" /></label>
+    <div class="aircraft">
+      <label>Aircraft <input bind:value={c.aircraft} disabled={locked} placeholder="e.g. model / serial" /></label>
+      <label>Class <input bind:value={c.safetyClass} disabled={locked} placeholder="e.g. K2" /></label>
+    </div>
     <label>Description <textarea bind:value={c.description} disabled={locked} rows="2"></textarea></label>
     <label>Effectivity (printed footer) <input bind:value={c.effectivity} disabled={locked} placeholder="e.g. Effectivity: DJI Mavic 3 App 1.13.9" /></label>
-
-    <label>Class <input bind:value={c.safetyClass} disabled={locked} placeholder="e.g. K2" /></label>
 
     <div class="logo-col">
       <span class="label" id="{uid}-logo">Logo (printed header)</span>
@@ -130,6 +131,8 @@
   h2 { font-size: 1.15rem; margin: 0; text-transform: none; letter-spacing: normal; }
   label { display: grid; gap: 4px; font-size: .9rem; }
   .label { font-size: .9rem; }
+  .aircraft { display: grid; grid-template-columns: 1fr 5rem; gap: 10px; } /* Class is about three letters long. */
+  .aircraft input { min-width: 0; width: 100%; }
   input { min-height: 40px; }
   input:disabled, textarea:disabled { background: var(--card); color: var(--fg); opacity: .75; }
   .error { color: var(--danger); margin: 0; }
