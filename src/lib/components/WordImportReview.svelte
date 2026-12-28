@@ -4,15 +4,15 @@
   import { plainText } from '../markup'
   import { revisionText } from '../revision'
   import { app } from '../store.svelte'
-  import { acceptWordImport, clearWordImport, skipWordImport, wordImport } from '../wordImport.svelte'
+  import { acceptWordImport, clearWordImport, wordImport } from '../wordImport.svelte'
   import IconButton from './IconButton.svelte'
   import Markup from './Markup.svelte'
 
-  /** Review of one Word file at a time before it is saved (docs/ui-guidelines.md, "Importing Word files"). */
+  /** Review of a Word file before it is saved (docs/ui-guidelines.md, "Importing Word files"). */
   let { importError = '', onDone }: { importError?: string; onDone: () => void } = $props()
 
   const uid = $props.id()
-  const current = $derived(wordImport.queue[0])
+  const current = $derived(wordImport.current)
   const c = $derived(current?.checklist)
   const flagged = $derived(current ? Object.keys(current.flags).length : 0)
   const important = $derived(current?.findings.filter((f) => f.important) ?? [])
@@ -28,9 +28,9 @@
     heading?.focus({ preventScroll: true })
   })
 
-  function next(action: () => void) {
-    action()
-    if (!wordImport.queue.length) onDone()
+  function accept() {
+    acceptWordImport()
+    onDone()
   }
   function cancel() {
     clearWordImport()
@@ -54,7 +54,6 @@
 {#if current && c}
   <div class="toolbar">
     <IconButton icon={ArrowLeft} label="Cancel import" onclick={cancel} />
-    {#if wordImport.total > 1}<span class="muted">File {wordImport.total - wordImport.queue.length + 1} of {wordImport.total}</span>{/if}
   </div>
 
   <h1 bind:this={heading} tabindex="-1">Review Word import</h1>
@@ -127,9 +126,8 @@
   {/each}
 
   <div class="bottom">
-    <button type="button" onclick={cancel}>{wordImport.queue.length > 1 ? 'Cancel all' : 'Cancel'}</button>
-    {#if wordImport.queue.length > 1}<button type="button" onclick={() => next(skipWordImport)}>Skip this file</button>{/if}
-    <button type="button" class="primary" onclick={() => next(acceptWordImport)}>Import as draft</button>
+    <button type="button" onclick={cancel}>Cancel</button>
+    <button type="button" class="primary" onclick={accept}>Import as draft</button>
   </div>
 {/if}
 

@@ -8,7 +8,7 @@
   import ChecklistRunner from './lib/components/ChecklistRunner.svelte'
   import PrintView from './lib/print/PrintView.svelte'
   import WordImportReview from './lib/components/WordImportReview.svelte'
-  import { clearWordImport, isWordFile, loadWordFiles, wordImport } from './lib/wordImport.svelte'
+  import { clearWordImport, isWordFile, loadWordFile, wordImport } from './lib/wordImport.svelte'
   import { formatHash, parseHash, type View } from './lib/route'
   import IconButton from './lib/components/IconButton.svelte'
   import { DatabaseBackup, Menu, Moon, Plus, SquarePlus, Sun, Upload } from '@lucide/svelte'
@@ -68,10 +68,11 @@
         errors.push(`“${f.name}” was not imported. ${(err as Error).message}`)
       }
     }
-    // Word files are reviewed before anything is saved.
-    errors.push(...(await loadWordFiles(files.filter(isWordFile))))
+    // A Word file is reviewed before it is saved, one at a time.
+    const wordError = await loadWordFile(files.filter(isWordFile))
+    if (wordError) errors.push(wordError)
     importError = errors.join('\n')
-    if (wordImport.queue.length) go({ name: 'import' })
+    if (wordImport.current) go({ name: 'import' })
     else if (view.name !== 'list') go({ name: 'list' }) // show what was imported (or why not)
   }
   const menuItems: MenuItem[] = [
@@ -116,7 +117,7 @@
       onDone={() => go({ name: 'list' })}
       onEditing={(on) => go({ name: on ? 'edit' : 'run', id: current.id })}
       onPrint={() => go({ name: 'print', id: current.id })} />
-  {:else if view.name === 'import' && wordImport.queue.length}
+  {:else if view.name === 'import' && wordImport.current}
     <WordImportReview {importError} onDone={() => go({ name: 'list' })} />
   {:else}
     <ChecklistList

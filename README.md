@@ -63,8 +63,8 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
 - Import and export checklists as JSON files to share them or move them between devices.
   Files are checked before anything is imported: a file with an error is refused as a whole, with a message that says which
   checklist and what is wrong, and SVG logos are stripped of scripts and links.
-- **Import Word files** (.docx) made with the box-per-phase Word template, or exported by this app. They are read on
-  your device, and each one is shown for review before it is saved: uncertain rows are marked, and tracked changes,
+- **Import Word files** (.docx) made with the box-per-phase Word template, or exported by this app. One file
+  at a time, read on your device and shown for review before it is saved: uncertain rows are marked, and tracked changes,
   comments, pictures and anything else that was not kept are listed. Pictures and step numbers are not imported.
 - **Back up all checklists** (in the ☰ menu) saves every checklist in one file, and the list shows when you
   last did; **Import checklists** restores it. Nothing is lost silently: if saved checklists can't be read (for example, saved by a

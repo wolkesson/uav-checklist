@@ -92,7 +92,8 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 
 ## Importing Word files
 - Word shows how things look, not what they mean, so a Word file is **always reviewed before it is
-  saved** (`WordImportReview.svelte`), one file at a time. Leaving the review saves nothing.
+  saved** (`WordImportReview.svelte`), one file at a time: choosing several
+  imports none of them and says why (JSON files can be several). Leaving the review saves nothing.
 - **Nothing is lost silently.** *Not imported or changed* (amber, first) lists what may be missing or
   different: tracked changes, comments, pictures, words not found in the result. *Good to know* (blue)
   lists harmless differences.

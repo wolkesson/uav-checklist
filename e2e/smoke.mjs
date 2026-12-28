@@ -507,22 +507,31 @@ try {
   if (!(await page.locator('header').getByRole('button', { name: /^Switch to (dark|light) mode$/ }).count())) fail('the light switch should stay in the header')
   if (await page.getByRole('button', { name: 'Add to Home Screen' }).count()) fail('Add to Home Screen should only show on iOS')
 
-  // Word import: files are reviewed one by one before anything is saved (invented content only).
+  // Word import: one file at a time, reviewed before anything is saved (invented content only).
   {
     const word = (name, header) => ({
       name, mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       buffer: Buffer.from(fakeDocx(table('Black', row(title('Before flight')), row('Lens\tCLEAN'), row(cell(para('Limits') + bullet('Range\tSET')))),
         { header, logo: PNG, comments: 'Ask Kim about this' })),
     })
-    const importWord = async (...files) => {
+    const chooseFiles = async (...files) => {
       await page.getByRole('button', { name: 'Menu', exact: true }).click()
       const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('menuitem', { name: 'Import checklists' }).click()])
       await fc.setFiles(files)
-      await page.getByRole('heading', { name: 'Review Word import' }).waitFor({ timeout: 5000 }).catch(() => fail('Word import review did not open'))
+    }
+    const review = page.getByRole('heading', { name: 'Review Word import' })
+    const importWord = async (file) => {
+      await chooseFiles(file)
+      await review.waitFor({ timeout: 5000 }).catch(() => fail('Word import review did not open'))
     }
     const cards = await page.locator('.card').count()
-    await importWord(word('one.docx', '\tWORD-1\tK4\tv4'), word('two.docx', '\tWORD-2\tv1'), { name: 'bad.docx', mimeType: '', buffer: Buffer.from('not a Word file') })
-    if (!(await page.getByRole('alert').textContent()).includes('bad.docx')) fail('unreadable Word file not reported')
+    await chooseFiles({ name: 'bad.docx', mimeType: '', buffer: Buffer.from('not a Word file') })
+    await page.getByRole('alert').filter({ hasText: 'bad.docx' }).waitFor({ timeout: 5000 }).catch(() => fail('unreadable Word file not reported'))
+    await chooseFiles(word('one.docx', '\tWORD-1\tv1'), word('two.docx', '\tWORD-2\tv1'))
+    await page.getByRole('alert').filter({ hasText: 'one Word file at a time' }).waitFor({ timeout: 5000 }).catch(() => fail('choosing two Word files should say to choose one'))
+    if ((await review.count()) || (await page.locator('.card').count()) !== cards) fail('choosing two Word files should import neither')
+    await importWord(word('one.docx', '\tWORD-1\tK4\tv4'))
+    if (await page.getByRole('alert').count()) fail('an earlier import error should go away')
     if (!(await page.getByText('Ask Kim about this').isVisible())) fail('Word comment not listed in the review')
     if (!(await page.getByRole('img', { name: 'Logo from the Word file' }).evaluate((img) => img.src.startsWith('data:image/png') && img.naturalWidth > 0))) fail('logo from the Word file not shown')
     if ((await page.getByLabel('K marking').inputValue()) !== 'K4') fail('K marking not read from the Word header')
@@ -531,8 +540,9 @@ try {
     await page.getByRole('combobox', { name: 'Item type of Limits' }).selectOption('check')
     await page.getByLabel('Title').fill('Word one')
     await page.getByRole('button', { name: 'Import as draft' }).click()
-    await page.getByText('File 2 of 2').waitFor({ timeout: 3000 }).catch(() => fail('second Word file not shown for review'))
-    await page.goBack() // Back cancels the rest
+    await page.locator('.card').filter({ hasText: 'Word one' }).waitFor({ timeout: 3000 }).catch(() => fail('the Word checklist was not imported'))
+    await importWord(word('two.docx', '\tWORD-2\tv1'))
+    await page.goBack() // Back cancels
     await page.getByRole('heading', { name: 'Checklists' }).waitFor({ timeout: 3000 }).catch(() => fail('Back did not leave the Word review'))
     if ((await page.locator('.card').count()) !== cards + 1) fail('exactly one Word checklist should have been imported')
     // A reload during the review saves nothing and returns to the list.
