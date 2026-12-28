@@ -210,7 +210,7 @@ Date: 2026-12-29 · Status: Accepted
 | **Meaning comes from the colours as Word resolves them** (cell, paragraph, text and style), not from style names. | The same box is built in several ways in real files, and style names differ. |
 | **Review before saving**, with guesses flagged and losses listed. An independent word count compares the document with the result. | A step missing from a checklist is a safety problem; the user must be told, not find out later. |
 | **Tracked changes are accepted** and listed. | The new text is what Word shows as the final version. |
-| **A K marking (K1, K2 …) in the Word header has its own field**, `marking`, printed at the right in the header above the date and version. | It is part of the printed original. It is free text, as its meaning is not known to the app. |
+| **The safety classification (K1, K2 …) has its own field, Class** (`safetyClass`), printed with the checklist and read from the Word header. | It is part of the printed original. It works like the C classes of commercial drones. It is free text, so other classes fit too. Where it is printed may change, so the user interface doesn't say. |
 | **No new dependency:** the browser's `DecompressionStream` and a small XML reader. | Less to ship and update. |
 
 **Consequences:**

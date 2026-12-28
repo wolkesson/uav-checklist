@@ -183,7 +183,7 @@ function readChecklist(v: unknown, where: string): Checklist {
     status: optional(oneOf<NonNullable<Checklist['status']>>('draft', 'released')),
     revisionDatePinned: optional(flag),
     effectivity: optional(text),
-    marking: optional(text),
+    safetyClass: optional(text),
     logo: optional(logo),
     print: optional(print),
     updatedAt: timestamp,

@@ -133,12 +133,12 @@ describe('schema v6 -> v7 (indent separate from type, yellow note is Caution)', 
   })
 })
 
-describe('schema v7 -> v8 (K marking)', () => {
-  it('loads v7 files unchanged and keeps the marking in new ones', () => {
+describe('schema v7 -> v8 (class)', () => {
+  it('loads v7 files unchanged and keeps the class in new ones', () => {
     const c = { id: 'a', title: 'T', revision: 1, status: 'draft', updatedAt: '', sections: [] }
     const file = (schemaVersion: number, extra = {}) => JSON.stringify({ kind: 'uav-checklist', schemaVersion, exportedAt: '', checklists: [{ ...c, ...extra }] })
     expect(parseFile(file(7))).toEqual([c])
-    expect(parseFile(file(8, { marking: 'K2' }))[0].marking).toBe('K2')
-    expect(() => parseFile(file(8, { marking: 2 }))).toThrow('"marking" must be text')
+    expect(parseFile(file(8, { safetyClass: 'K2' }))[0].safetyClass).toBe('K2')
+    expect(() => parseFile(file(8, { safetyClass: 2 }))).toThrow('"safetyClass" must be text')
   })
 })

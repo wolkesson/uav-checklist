@@ -34,7 +34,7 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
 - **Enter** adds the next row, **Escape** closes, **Undo** reverts any change in the session.
 - Reorder by dragging the row (on a phone: hold, then drag), with the arrow buttons, or with Alt + Arrow keys.
   Indented rows move with their parent.
-- Title, aircraft, description, footer text, K marking and the company logo live in **Checklist details**.
+- Title, aircraft, description, footer text, class and the company logo live in **Checklist details**.
 - Revisions: a checklist is a **Draft** until you **Release** it. A released list is locked; editing it starts
   the next draft (v4, v5 …), and drafts print with *DRAFT* in the header.
 - Inline formatting in any text: `*italic*`, `**bold**`, `__underline__`, and the ground station's GUI:
@@ -49,8 +49,9 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
 
 <img src="docs/screenshots/print.webp" width="520" align="right" alt="Print preview of an A5 page in two columns, with coloured section boxes for procedures and emergencies">
 
-- A printed layout that matches a classic Word checklist: header with your logo, title, optional K marking, date and revision;
-  boxed sections in black, blue, green or red; striped rows; footer with effectivity and page number.
+- A printed layout that matches a classic Word checklist: header with your logo, title, date and revision;
+  boxed sections in black, blue, green or red; striped rows; footer with effectivity and page number. The class (safety
+  classification, such as K2) is printed too, if set.
 - Paper size A5 (default), A4 or Letter, in one or two columns.
 - **Print**, **Export PDF** (a real PDF file) and **Export Word** (.docx with the same geometry, for further editing).
 - The logo can be SVG (stays sharp) or PNG / JPG / GIF. Pictures are stored no larger than they can print

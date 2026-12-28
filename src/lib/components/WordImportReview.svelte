@@ -63,7 +63,7 @@
   <div class="fields two">
     <label>Title <input id="{uid}-title" bind:value={c.title} /></label>
     <label>Aircraft <input id="{uid}-aircraft" bind:value={c.aircraft} /></label>
-    <label>K marking (printed header) <input bind:value={c.marking} placeholder="e.g. K2" /></label>
+    <label>Class <input bind:value={c.safetyClass} placeholder="e.g. K2" /></label>
   </div>
   <p class="muted meta">
     {revisionText(c)}{#if c.effectivity}{' · '}{c.effectivity}{/if}

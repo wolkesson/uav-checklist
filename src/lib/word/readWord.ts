@@ -476,7 +476,7 @@ class Reader {
 // ---- page header, footer and properties
 
 const DATE = /\b\d{4}-\d{2}-\d{2}\b/
-const MARKING = /^K\s?\d{1,2}$/i
+const SAFETY_CLASS = /^K\s?\d{1,2}$/i
 const VERSION = /\bv(?:er(?:sion)?)?\.?\s?(\d+)\b(?!\.\d)/i
 
 /** The parts of a header or footer, split at paragraphs and tabs, with page numbers and "DRAFT" left out. */
@@ -544,9 +544,9 @@ export async function readWord(data: ArrayBuffer, fileName: string): Promise<Wor
   }
   const core = await load('docProps/core.xml')
   const property = clean(textOf(child(core, 'dc:title')))
-  // "K2" in the header: a field of its own.
-  const marking = headerParts.find((s) => MARKING.test(s))?.toUpperCase()
-  const headerText = headerParts.filter((s) => !MARKING.test(s))
+  // The safety classification, "K2", stands in the header.
+  const safetyClass = headerParts.find((s) => SAFETY_CLASS.test(s))?.toUpperCase()
+  const headerText = headerParts.filter((s) => !SAFETY_CLASS.test(s))
   const headerTitle = headerText[0]
   const title = headerTitle || property || fileName.replace(/\.docx$/i, '')
   const headerRest = headerText.slice(1).map((s) => strip(s, false)).filter(Boolean)
@@ -578,7 +578,7 @@ export async function readWord(data: ArrayBuffer, fileName: string): Promise<Wor
       id: newId(),
       title: asText(title),
       aircraft,
-      ...(marking && { marking }),
+      ...(safetyClass && { safetyClass }),
       description: [`Imported from “${fileName}”.`, headerRest.length ? `Page header: ${headerRest.join(', ')}.` : ''].filter(Boolean).join(' '),
       revision: version ? Math.max(1, Number(version)) : 1,
       revisionDate: date ?? now.slice(0, 10),

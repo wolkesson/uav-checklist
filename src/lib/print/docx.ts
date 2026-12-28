@@ -165,7 +165,7 @@ async function header(c: Checklist, contentWidthMm: number): Promise<Header> {
         cell(side, [new Paragraph({ spacing: tight, children: logo })]),
         cell(middle, [new Paragraph({ spacing: tight, alignment: AlignmentType.CENTER, children: runs(c.title, { font: TITLE_FONT, size: 24 }) })]),
         cell(side, [
-          ...(c.marking ? [new Paragraph({ spacing: tight, alignment: AlignmentType.RIGHT, children: [new TextRun({ text: c.marking, font: FONT, size: 21, bold: true })] })] : []),
+          ...(c.safetyClass ? [new Paragraph({ spacing: tight, alignment: AlignmentType.RIGHT, children: [new TextRun({ text: c.safetyClass, font: FONT, size: 21, bold: true })] })] : []),
           new Paragraph({ spacing: tight, alignment: AlignmentType.RIGHT, children: [
           ...(isDraft(c) ? [new TextRun({ text: 'DRAFT ', font: FONT, size: 21, bold: true, color: 'C00000' })] : []),
           ...runs(revisionText(c), { size: 21 }),

@@ -238,13 +238,13 @@ export async function buildPdf(c: Checklist): Promise<Uint8Array> {
   const W = g.width * PT
   const H = g.height * PT
   const rev = sanitize(revisionText(c), fonts.regular)
-  // The K marking stands on a line of its own above the date and version.
-  const marking = c.marking ? wrap([{ text: c.marking }], fonts, 10.5, g.contentWidth * PT / 4, { bold: true }).slice(0, 1) : []
+  // The class stands on a line of its own above the date and version.
+  const safetyClass = c.safetyClass ? wrap([{ text: c.safetyClass }], fonts, 10.5, g.contentWidth * PT / 4, { bold: true }).slice(0, 1) : []
   const draftMark = isDraft(c) ? 'DRAFT ' : ''
 
   pages.forEach((columns, pi) => {
     const page = doc.addPage([W, H])
-    // Header: logo left, title centre, K marking and date + revision right.
+    // Header: logo left, title centre, class and date + revision right.
     const hTop = H - g.margin.top * PT
     const hMid = hTop - (g.header * PT) / 2
     const left = g.margin.side * PT
@@ -255,8 +255,8 @@ export async function buildPdf(c: Checklist): Promise<Uint8Array> {
     }
     const title = wrap(parseMarkup(c.title), fonts, 12, (right - left) / 2, { bold: true })
     drawLines(page, title.slice(0, 1), 0, hMid + 6.9, 12, BLACK, 'right', (W + lineWidth(title[0] ?? [])) / 2)
-    const revTop = marking.length ? hMid : hMid + 6
-    drawLines(page, marking, 0, hMid + 10.5 * LINE, 10.5, BLACK, 'right', right)
+    const revTop = safetyClass.length ? hMid : hMid + 6
+    drawLines(page, safetyClass, 0, hMid + 10.5 * LINE, 10.5, BLACK, 'right', right)
     const revWidth = fonts.regular.widthOfTextAtSize(rev, 10.5)
     drawLines(page, [[{ text: rev, font: fonts.regular, size: 10.5, rise: 0, width: revWidth }]], 0, revTop, 10.5, BLACK, 'right', right)
     if (draftMark) {

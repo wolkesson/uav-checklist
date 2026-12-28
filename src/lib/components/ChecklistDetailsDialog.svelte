@@ -9,7 +9,7 @@
 
   /**
    * Checklist details (⋯ menu → Checklist details): what is not a row of the list. Title, aircraft
-   * and description; effectivity, K marking and logo for print; revision with Release / New draft.
+   * and description; effectivity, class and logo for print; revision with Release / New draft.
    * Read-only while the checklist is released.
    */
   let {
@@ -76,7 +76,7 @@
     <label>Description <textarea bind:value={c.description} disabled={locked} rows="2"></textarea></label>
     <label>Effectivity (printed footer) <input bind:value={c.effectivity} disabled={locked} placeholder="e.g. Effectivity: DJI Mavic 3 App 1.13.9" /></label>
 
-    <label>K marking (printed header) <input bind:value={c.marking} disabled={locked} placeholder="e.g. K2" /></label>
+    <label>Class <input bind:value={c.safetyClass} disabled={locked} placeholder="e.g. K2" /></label>
 
     <div class="logo-col">
       <span class="label" id="{uid}-logo">Logo (printed header)</span>
