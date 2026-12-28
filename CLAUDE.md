@@ -53,7 +53,10 @@
   built files) and the e2e tests, which block and report every request (`e2e/network-guard.mjs`).
   Don't add allowlist entries to get a gate green; ask the owner.
 - Data model in `src/lib/model.ts`. Changing it means bumping `SCHEMA_VERSION`,
-  adding a migration in `migrate()` and a test that old files still load.
+  adding a migration in `upgrade()` and a test that old files still load.
+- Imported files are untrusted (ADR 0006): `src/lib/import.ts` validates them strictly and drops unknown
+  fields, so a new model field needs a check there. Saved data loads through the lenient `migrate()`;
+  never add import rules to it.
 - Print layout in `src/lib/print/`; Word export (`docx.ts`) must follow the same
   geometry (`geometry.ts`) as the HTML print layout.
 - The offline server (`scripts/serve.mjs`) must work on Windows; CI tests it there.

@@ -29,7 +29,7 @@
 
   function save(e: SubmitEvent) {
     e.preventDefault()
-    if (!Number.isInteger(rev) || rev < 1) { error = 'Version must be a whole number of 1 or more.'; return }
+    if (!Number.isSafeInteger(rev) || rev < 1) { error = 'Version must be a whole number of 1 or more.'; return }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) { error = 'Choose a date.'; return }
     onsave(rev, day)
     open = false

@@ -32,7 +32,7 @@
   <h1>Checklists</h1>
   <IconButton icon={Plus} label="New checklist" variant="primary" tipAlign="end" onclick={onNew} />
 </div>
-{#if importError}<p class="error" role="alert">{importError}</p>{/if}
+{#if importError}<p class="error import-error" role="alert">{importError}</p>{/if}
 
 {#if app.checklists.length === 0}
   <p class="muted">No checklists yet. Create one or import a file.</p>
@@ -75,6 +75,7 @@
 />
 
 <style>
+  .import-error { white-space: pre-line; overflow-wrap: anywhere; } /* one line per file */
   .list-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 16px; }
   .list-head h1 { flex: 1; margin: 0; font-size: 1.5rem; letter-spacing: -.01em; }
   .card { flex-wrap: nowrap; padding: 0; }

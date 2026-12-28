@@ -69,5 +69,6 @@ export default defineConfig(({ mode }) => mode === 'single' ? {
       workbox: { globPatterns: ['**/*.{js,css,html,svg,json}', '*.png', '**/*-latin-*.woff2', '**/*-latin-ext-*.woff2'] },
     }),
   ],
-  test: { include: ['src/**/*.test.ts'] },
+  // jsdom: importing a checklist with an SVG logo (the sample has one) needs the browser's XML parser.
+  test: { include: ['src/**/*.test.ts'], environment: 'jsdom' },
 })

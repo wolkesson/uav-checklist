@@ -1,21 +1,41 @@
-import { FILE_KIND, SCHEMA_VERSION, migrate, type Checklist, type ChecklistFile } from './model'
+import { FILE_KIND, SCHEMA_VERSION, type Checklist, type ChecklistFile } from './model'
+import { LIMITS, validateFile } from './import'
 
 export function toFile(checklists: Checklist[]): ChecklistFile {
   return { kind: FILE_KIND, schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), checklists }
 }
 
+/**
+ * Reads a checklist file. The file is untrusted, so this either returns fully validated checklists
+ * or throws a readable error; there is no partial result (import.ts).
+ */
 export function parseFile(text: string): Checklist[] {
+  if (text.length > LIMITS.fileBytes) throw new Error(FILE_TOO_LARGE)
   let data: unknown
   try {
     data = JSON.parse(text)
   } catch {
     throw new Error('File is not valid JSON')
   }
-  const f = data as Partial<ChecklistFile>
-  if (f?.kind !== FILE_KIND || typeof f.schemaVersion !== 'number' || !Array.isArray(f.checklists)) {
-    throw new Error('Not a UAV checklist file')
-  }
-  return migrate({ schemaVersion: f.schemaVersion, checklists: f.checklists })
+  return validateFile(data)
+}
+
+/** Reads a file chosen by the user. The size is checked before the file is read into memory. */
+export async function readChecklistFile(file: File): Promise<Checklist[]> {
+  if (file.size > LIMITS.fileBytes) throw new Error(FILE_TOO_LARGE)
+  return parseFile(await file.text())
+}
+
+const FILE_TOO_LARGE = `File is too large (the limit is ${LIMITS.fileBytes / 1024 / 1024} MB)`
+
+/**
+ * The list after an import: a checklist with the same id is replaced, others are added at the end.
+ * Returns a new list, so the caller can put it in place in one step.
+ */
+export function mergeImported(current: Checklist[], imported: Checklist[]): Checklist[] {
+  const byId = new Map(imported.map((c) => [c.id, c]))
+  const known = new Set(current.map((c) => c.id))
+  return [...current.map((c) => byId.get(c.id) ?? c), ...imported.filter((c) => !known.has(c.id))]
 }
 
 /** Triggers a download in the browser. No network involved. */
