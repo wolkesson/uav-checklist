@@ -549,7 +549,9 @@
   :global(:root[data-theme="dark"]) .tickbox.on {
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23161513' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
   }
-  .editing li.done .text { text-decoration: none; }
+  /* A ticked row: tick mark and dimmed text and value, no strike-through (that reads as skipped).
+     --muted keeps AA contrast; critical rows lose their red once ticked. Editing shows rows as usual. */
+  .sections:not(.editing) li.done .text, .sections:not(.editing) li.done .expected { color: var(--muted); }
   .editing ul.run { min-height: 12px; } /* an empty section still takes dropped rows */
   .head-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .placeholder { color: var(--muted); font-style: italic; font-weight: 400; }
