@@ -13,8 +13,9 @@
 // - The single file has no service worker and its CSP forbids all connections.
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
-const ROOT = new URL('..', import.meta.url).pathname
+const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const SW_FILES = /^dist\/(sw\.js|registerSW\.js|workbox-[\w-]+\.js)$/
 // URLs that only appear in the service worker library's console messages (never loaded).
 const SW_MESSAGE_URLS = ['https://bit.ly/wb-precache']

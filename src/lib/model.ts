@@ -3,7 +3,7 @@
  * files, so changes must bump SCHEMA_VERSION and add a migration in upgrade()
  * and a check for imported files in import.ts.
  */
-export const SCHEMA_VERSION = 7
+export const SCHEMA_VERSION = 8
 export const FILE_KIND = 'uav-checklist'
 
 /**
@@ -134,6 +134,8 @@ export interface Checklist {
   revisionDatePinned?: boolean
   /** Footer text on every printed page, e.g. aircraft and app versions it applies to. */
   effectivity?: string
+  /** Short marking printed at the right in the header, above the date and version, e.g. "K2". Plain text. */
+  marking?: string
   /**
    * Company logo for the printed header, as an SVG or PNG data URL (other uploads become PNG).
    * Travels with exported files.
@@ -235,6 +237,8 @@ export function upgrade(data: { schemaVersion: number; checklists: unknown[] }):
       }
     }
   }
+  // v7 -> v8: optional `marking` (printed header). No change to old data; the bump makes older app
+  // versions refuse newer files, as they would drop the marking without saying so.
 }
 
 /**

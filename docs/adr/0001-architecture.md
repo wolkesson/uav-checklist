@@ -196,3 +196,27 @@ anywhere. Import used to check little more than ids and titles, and took logos a
 **Consequences:** A new field in the data model needs a check in `import.ts`, or it would be lost on import;
 leaving it out does not compile. A new logo format must be added to `importedLogo()`.
 Validation shows that a file is well-formed, not who made it or that its content is right.
+
+---
+
+# ADR 0008: Word import
+
+Date: 2026-12-29 · Status: Accepted
+
+| Decision | Why |
+|----------|-----|
+| **Word files are read in the browser** (`src/lib/word/`, loaded on demand). | Checklists can be confidential and the app never uses the network (ADR 0005). |
+| **Built for one kind of document:** the box-per-phase template (a table per phase, "item, tab or column, answer" rows) and the app's own Word export. | These are the files users have. A general Word converter would guess more and be right less often. |
+| **Meaning comes from the colours as Word resolves them** (cell, paragraph, text and style), not from style names. | The same box is built in several ways in real files, and style names differ. |
+| **Review before saving**, with guesses flagged and losses listed. An independent word count compares the document with the result. | A step missing from a checklist is a safety problem; the user must be told, not find out later. |
+| **Tracked changes are accepted** and listed. | The new text is what Word shows as the final version. |
+| **A K marking (K1, K2 …) in the Word header has its own field**, `marking`, printed at the right in the header above the date and version. | It is part of the printed original. It is free text, as its meaning is not known to the app. |
+| **No new dependency:** the browser's `DecompressionStream` and a small XML reader. | Less to ship and update. |
+
+**Consequences:**
+- Not kept, but reported: pictures, step numbers, bullets below the first level, comments and other header text.
+- The file is untrusted (ADR 0007). The reader builds the checklist from plain text only, escapes markup characters
+  in it, limits the size of the file and of each part in it, and stores the logo as an upload would be.
+- Needs a browser with `DecompressionStream` (Chrome 103, Safari 16.4, Firefox 113 or later); in
+  older ones only the Word import fails, with a message.
+- Tests build their own Word files with invented content (`e2e/fake-docx.ts`), as real ones may not be committed.
