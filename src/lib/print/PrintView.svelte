@@ -1,7 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import { DEFAULT_PRINT, PAPER_SIZES, type Checklist, type PaperSize } from '../model'
-  import { isDraft } from '../revision'
   import { app, touch } from '../store.svelte'
   import { layout, type MeasuredSection, type Page } from './layout'
   import { geometry, PX_PER_MM } from './geometry'
@@ -132,8 +131,7 @@
       </div>
       <div class="footer" style:bottom="{g.margin.bottom}mm" style:left="{g.margin.side}mm" style:right="{g.margin.side}mm" style:height="{g.footer}mm">
         {#if c.effectivity}<div class="extra"><Markup text={c.effectivity} /></div>{/if}
-        <div class="rev">{#if isDraft(c)}<span class="draft">DRAFT</span>{' '}{/if}v{c.revision}</div>
-        <div>{c.revisionDate ?? ''}</div>
+        <div class="date">{c.revisionDate ?? ''}</div>
         <div class="page-no">Page {pi + 1}</div>
       </div>
     </div>
@@ -155,7 +153,7 @@
   .column.separator::before { content: ''; position: absolute; left: calc(-1 * var(--half-gap)); top: 0; height: 100%; border-left: 0.75pt solid #000; }
   .footer { display: grid; grid-template-columns: 1fr auto 1fr; align-content: end; line-height: 1.15; white-space: nowrap; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; color: #000; }
   .extra { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; }
-  .draft { color: #c00000; font-weight: 700; }
+  .date { grid-column: 2; }
   .page-no { text-align: right; }
 
   @media print {

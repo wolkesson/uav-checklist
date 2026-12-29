@@ -164,7 +164,13 @@ async function header(c: Checklist, contentWidthMm: number, logoUrl?: string): P
       rows: [new TableRow({ children: [
         cell(side, [new Paragraph({ spacing: tight, children: logo })]),
         cell(middle, [new Paragraph({ spacing: tight, alignment: AlignmentType.CENTER, children: runs(c.title, { font: TITLE_FONT, size: 24 }) })]),
-        cell(side, [new Paragraph({ spacing: tight, alignment: AlignmentType.RIGHT, children: [new TextRun({ text: c.safetyClass ?? '', font: FONT, size: 21, bold: true })] })]),
+        cell(side, [
+          ...(c.safetyClass ? [new Paragraph({ spacing: tight, alignment: AlignmentType.RIGHT, children: [new TextRun({ text: c.safetyClass, font: FONT, size: 21, bold: true })] })] : []),
+          new Paragraph({ spacing: tight, alignment: AlignmentType.RIGHT, children: [
+            ...(isDraft(c) ? [new TextRun({ text: 'DRAFT ', font: FONT, size: 21, bold: true, color: 'C00000' })] : []),
+            new TextRun({ text: `v${c.revision}`, font: FONT, size: 21 }),
+          ] }),
+        ]),
       ] })],
     })],
   })
@@ -178,8 +184,7 @@ function footer(c: Checklist, contentWidthMm: number): Footer {
         spacing: tight,
         tabStops: [{ type: TabStopType.CENTER, position: mm(contentWidthMm / 2) }, { type: TabStopType.RIGHT, position: mm(contentWidthMm) }],
         children: [
-          ...(isDraft(c) ? [new TextRun({ text: 'DRAFT ', font: FONT, size: 18, bold: true, color: 'C00000' })] : []),
-          new TextRun({ font: FONT, size: 18, children: [`v${c.revision}\t${c.revisionDate ?? ''}\tPage `, PageNumber.CURRENT] }),
+          new TextRun({ font: FONT, size: 18, children: [`\t${c.revisionDate ?? ''}\tPage `, PageNumber.CURRENT] }),
         ],
       }),
     ],

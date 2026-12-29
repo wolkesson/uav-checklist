@@ -4,8 +4,8 @@ import { PAPER_SIZES, type PrintSettings } from '../model'
 export function geometry(p: PrintSettings) {
   const { width, height } = PAPER_SIZES[p.paper]
   const margin = { top: 6, side: 5, bottom: 6 }
-  const header = 11 // logo / title / class band
-  const footer = 7.3 // two lines of 9 pt: additional footer; draft + version / date / page
+  const header = 11 // logo / title / class and version band
+  const footer = 7.3 // two lines of 9 pt: additional footer; date / page
   const headerGap = 3
   const footerGap = 0.7
   const columnGap = 8

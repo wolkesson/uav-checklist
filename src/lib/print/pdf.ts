@@ -342,13 +342,13 @@ export async function buildPdf(c: Checklist, logoUrl?: string): Promise<Uint8Arr
   const H = g.height * PT
   const line = (text: string, size: number, width: number, bold = false) => wrap([{ text }], fonts, size, width, { bold }).slice(0, 1)
   const safetyClass = line(c.safetyClass ?? '', 10.5, g.contentWidth * PT / 4, true)
-  const draftMark = isDraft(c) ? line('DRAFT', FOOTER_SIZE, W, true) : []
-  const version = line(`v${c.revision}`, FOOTER_SIZE, W)
+  const draftMark = isDraft(c) ? line('DRAFT', 10.5, W, true) : []
+  const version = line(`v${c.revision}`, 10.5, W)
   const date = line(c.revisionDate ?? '', FOOTER_SIZE, W)
 
   pages.forEach((columns, pi) => {
     const page = doc.addPage([W, H])
-    // Header: logo left, title centre, class right.
+    // Header: logo left, title centre, class above draft and version right.
     const hTop = H - g.margin.top * PT
     const hMid = hTop - (g.header * PT) / 2
     const left = g.margin.side * PT
@@ -359,7 +359,10 @@ export async function buildPdf(c: Checklist, logoUrl?: string): Promise<Uint8Arr
     }
     const title = wrap(parseMarkup(c.title), fonts, 12, (right - left) / 2, { heavy: true })
     drawLines(page, title.slice(0, 1), left, hMid + 6.9, 12, BLACK, 'centre', right)
-    drawLines(page, safetyClass, 0, hMid + 6, 10.5, BLACK, 'right', right)
+    const revTop = hMid + (c.safetyClass ? 0 : 6)
+    drawLines(page, safetyClass, 0, revTop + 10.5 * LINE, 10.5, BLACK, 'right', right)
+    drawLines(page, version, 0, revTop, 10.5, BLACK, 'right', right)
+    drawLines(page, draftMark, 0, revTop, 10.5, DRAFT_RED, 'right', right - lineWidth(version[0]) - 3)
 
     // Columns.
     const contentTop = H - g.contentTop * PT
@@ -378,13 +381,11 @@ export async function buildPdf(c: Checklist, logoUrl?: string): Promise<Uint8Arr
       page.drawLine({ start: { x: sx, y: contentTop }, end: { x: sx, y: deepest }, thickness: 0.75, color: BLACK })
     }
 
-    // Footer: draft and version left, date centre, page number right; the additional footer on a line above.
+    // Footer: date centre, page number right; the additional footer on a line above.
     const lh = FOOTER_SIZE * LINE
     const fTop = g.margin.bottom * PT + lh
     const extra = wrap(parseMarkup(c.effectivity ?? ''), fonts, FOOTER_SIZE, right - left)
     drawLines(page, extra.slice(0, 1), left, fTop + lh, FOOTER_SIZE, BLACK)
-    drawLines(page, draftMark, left, fTop, FOOTER_SIZE, DRAFT_RED)
-    drawLines(page, version, left + (draftMark.length ? lineWidth(draftMark[0]) + 3 : 0), fTop, FOOTER_SIZE, BLACK)
     drawLines(page, date, left, fTop, FOOTER_SIZE, BLACK, 'centre', right)
     drawLines(page, line(`Page ${pi + 1}`, FOOTER_SIZE, W), 0, fTop, FOOTER_SIZE, BLACK, 'right', right)
   })

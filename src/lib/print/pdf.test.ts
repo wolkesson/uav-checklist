@@ -83,12 +83,18 @@ describe('PDF export', () => {
     expect(b.x - a.x - drawnWidth).toBeCloseTo(a.font.widthOfTextAtSize(' ', a.size), 5)
   })
 
-  it('prints DRAFT, version, date and page in the footer, and the additional footer above', async () => {
+  it('prints DRAFT and version in the header, date and page in the footer, and the additional footer above', async () => {
     const { text } = await drawn({ effectivity: 'App 1.2' })
     const y = (t: string) => text.find((x) => x.t === t)!.y
-    for (const t of ['DRAFT', 'v7', '2026-02-03', 'Page']) expect(y(t)).toBeLessThan(40)
-    expect(y('DRAFT')).toBe(y('2026-02-03'))
-    expect(y('App')).toBeGreaterThan(y('v7'))
+    for (const t of ['2026-02-03', 'Page']) expect(y(t)).toBeLessThan(40)
+    expect(y('App')).toBeGreaterThan(y('2026-02-03'))
+    expect(y('App')).toBeLessThan(60)
+    expect(y('DRAFT')).toBeGreaterThan(500)
+    expect(y('DRAFT')).toBe(y('v7'))
+    // Level with the title; with a class above it, a little lower.
+    expect(Math.abs(y('v7') - y('T'))).toBeLessThan(1)
+    const both = (await drawn({ safetyClass: 'K2' })).text
+    expect(both.find((x) => x.t === 'v7')!.y).toBeLessThan(both.find((x) => x.t === 'K2')!.y - 10)
     expect((await drawn({ status: 'released' })).text.map((x) => x.t)).not.toContain('DRAFT')
   })
 })
