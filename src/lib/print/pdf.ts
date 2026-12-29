@@ -11,7 +11,7 @@ import {
 import { DEFAULT_PRINT, type PrintableChecklist, type ChecklistItem, type ChecklistSection, type SectionStyle } from '../model'
 import { parseMarkup, type Run } from '../markup'
 import { bands } from './bands'
-import { geometry } from './geometry'
+import { CHANGE_BAR, geometry } from './geometry'
 import { layout, type MeasuredSection } from './layout'
 import { safeFilename } from '../io'
 import { revisionMark } from '../revision'
@@ -268,7 +268,8 @@ function drawLines(page: PDFPage, lines: Line[], x: number, top: number, size: n
 }
 
 function drawBox(page: PDFPage, s: ChecklistSection, sl: SectionLayout, from: number, to: number, showTitle: boolean,
-  fonts: Fonts, x: number, top: number, width: number): number {
+  fonts: Fonts, x: number, top: number, width: number, marks?: PrintableChecklist['marks']): number {
+  const bars: [y: number, height: number][] = []
   const st = STYLE[s.style ?? 'normal']
   const bw = st.width
   const shade = bands(s.items, s.style)
@@ -278,6 +279,7 @@ function drawBox(page: PDFPage, s: ChecklistSection, sl: SectionLayout, from: nu
   if (showTitle) {
     if (st.titleFill) page.drawRectangle({ x: innerX, y: y - sl.titleHeight, width: innerW, height: sl.titleHeight, color: st.titleFill })
     drawLines(page, sl.title, innerX + PAD_MM * PT, y - TITLE_PAD_MM.top * PT, TITLE_SIZE, st.whiteTitle ? WHITE : BLACK)
+    if (marks?.sections.includes(s.id)) bars.push([y - sl.titleHeight, sl.titleHeight])
     y -= sl.titleHeight
   }
   for (let i = from; i < to; i++) {
@@ -296,10 +298,13 @@ function drawBox(page: PDFPage, s: ChecklistSection, sl: SectionLayout, from: nu
       drawLines(page, r.text, left, y, SIZE, fg)
     }
     if (r.value.length) drawLines(page, r.value, 0, y, SIZE, fg, 'right', right)
+    if (marks?.items.includes(r.item.id)) bars.push([y - r.height, r.height])
     y -= r.height
   }
   const height = top - (y - bw)
   if (bw) page.drawRectangle({ x: x + bw / 2, y: top - height + bw / 2, width: width - bw, height: height - bw, borderColor: st.border, borderWidth: bw })
+  // Over the border, so last (SectionBox.svelte, .marked).
+  for (const [at, h] of bars) page.drawRectangle({ x: x - CHANGE_BAR * PT, y: at, width: CHANGE_BAR * PT + bw, height: h, color: BLACK })
   return height
 }
 
@@ -373,7 +378,7 @@ export async function buildPdf(c: PrintableChecklist, logoUrl?: string): Promise
       let y = contentTop
       segments.forEach((seg, si) => {
         if (si > 0) y -= g.sectionGap * PT
-        y -= drawBox(page, c.sections[seg.section], sections[seg.section], seg.from, seg.to, seg.showTitle, fonts, x, y, colW)
+        y -= drawBox(page, c.sections[seg.section], sections[seg.section], seg.from, seg.to, seg.showTitle, fonts, x, y, colW, c.marks)
       })
       deepest = Math.min(deepest, y)
     })

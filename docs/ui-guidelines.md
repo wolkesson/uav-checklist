@@ -39,6 +39,10 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   *Open draft v6*; **Edit** opens the draft. The draft can be run to try it, under an amber line that names the version to use.
 - **Revisions** (⋯ menu, `History`) lists the draft, the current version and the superseded ones, with date and note.
   A superseded version is read-only, without tick boxes, says SUPERSEDED on screen and paper, and offers *New draft from v3*.
+- **Change marks** (⋯ menu, *Show changes since v5*, `FileDiff`; a checkbox in Print) are off each time a view opens.
+  A neutral bar in the left margin, outside the row so it can't be taken for a caution or warning colour, marks new,
+  changed and moved rows; rows that were only pushed down have none. In Run the row also says *New*, *Moved* or
+  *Was …*. Removed rows and changed details are listed last. The first run of a new version offers to show them.
 - Deleting or replacing a draft is destructive: red and confirmed. A released version is never changed or deleted on its own.
 - An import says what it did in a line under the page title. Two different drafts are a question (*Keep my draft* / *Replace my draft*).
 - Drafts can be run and printed; printouts, PDF and Word show **DRAFT** next to the date.
@@ -200,6 +204,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Checklist details | `Info` |
   | Release / New draft | `CircleCheck` / `FilePlus` |
   | Revisions | `History` (⋯ menu) |
+  | Show / hide changes | `FileDiff` (⋯ menu) |
   | Print / print page | `Printer` |
   | Export file | `Share` |
   | Back up all checklists | `DatabaseBackup` (app menu; with text in the storage warning) |

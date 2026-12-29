@@ -1,18 +1,19 @@
 <script lang="ts">
-  import type { ChecklistSection } from '../model'
+  import type { ChecklistSection, PrintableChecklist } from '../model'
   import Markup from '../components/Markup.svelte'
+  import { CHANGE_BAR } from './geometry'
   import { bands } from './bands'
 
-  let { section: s, from = 0, to = s.items.length, showTitle = true }:
-    { section: ChecklistSection; from?: number; to?: number; showTitle?: boolean } = $props()
+  let { section: s, from = 0, to = s.items.length, showTitle = true, marks }:
+    { section: ChecklistSection; from?: number; to?: number; showTitle?: boolean; marks?: PrintableChecklist['marks'] } = $props()
 
   const shade = $derived(bands(s.items, s.style))
 </script>
 
-<div class="box {s.style ?? 'normal'}">
-  {#if showTitle}<div class="cl-row cl-title"><span><Markup text={s.title} /></span></div>{/if}
+<div class="box {s.style ?? 'normal'}" style:--change-bar="{CHANGE_BAR}mm">
+  {#if showTitle}<div class={['cl-row cl-title', { marked: marks?.sections.includes(s.id) }]}><span><Markup text={s.title} /></span></div>{/if}
   {#each s.items.slice(from, to) as item, j (item.id)}
-    <div class={['cl-row', { shaded: shade[from + j], bullet: item.indent === 1, abort: item.type === 'abort', caution: item.type === 'caution', warning: item.type === 'warning', critical: item.type === 'critical' }]}>
+    <div class={['cl-row', { marked: marks?.items.includes(item.id), shaded: shade[from + j], bullet: item.indent === 1, abort: item.type === 'abort', caution: item.type === 'caution', warning: item.type === 'warning', critical: item.type === 'critical' }]}>
       <span class={['text', { long: /\S{25}/.test(item.text) }]}><Markup text={item.text} /></span>
       {#if item.expected}<span class="value"><Markup text={item.expected} /></span>{/if}
     </div>
@@ -30,6 +31,12 @@
   .normal .cl-title, .green .cl-title { background: #f2f2f2; }
   .info .cl-title { background: #00b0f0; color: #fff; }
   .emergency .cl-title { background: #ff0000; color: #fff; }
+  /* Changed since the previous revision: a black bar just outside the box, over its border. A border, as
+     browsers may leave out backgrounds when printing. */
+  .marked { position: relative; }
+  .marked::after { content: ''; position: absolute; top: 0; bottom: 0; right: 100%; border-left: calc(var(--change-bar) + var(--edge, 0.5pt)) solid #000; }
+  .info, .green, .emergency { --edge: 2.25pt; }
+  .notes { --edge: 0pt; }
   .shaded { background: #f2f2f2; }
   /* Value keeps its natural width (up to 75 %); the description wraps first, but not inside ordinary
      words: then the value wraps too. Very long words (web addresses) are broken. */

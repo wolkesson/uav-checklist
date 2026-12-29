@@ -1,10 +1,13 @@
 <script lang="ts">
   import { onMount, tick, untrack, type Component } from 'svelte'
-  import { ArrowDown, ArrowLeft, ArrowUp, Bold, Check, CircleCheck, FilePlus, History, Info, Italic, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, Share, SquarePen, Trash2, TriangleAlert, Underline, Undo2 } from '@lucide/svelte'
+  import { ArrowDown, ArrowLeft, ArrowUp, Bold, Check, CircleCheck, FileDiff, FilePlus, History, Info, Italic, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, Share, SquarePen, Trash2, TriangleAlert, Underline, Undo2 } from '@lucide/svelte'
   import { isStep, itemType, newSection, SECTION_STYLES, setIndent, setItemType, type Checklist, type ChecklistItem, type ChecklistSection, type ItemType, type SectionStyle } from '../model'
   import { exportChecklist, touch } from '../store.svelte'
   import { plainText } from '../markup'
   import { deleteDraft, findRevision, isDraft, nextRevision, release, setRevision, startNewDraft, type RevisionRef } from '../revision'
+  import { changeCount, marksFor, seenRevisions } from '../changes'
+  import type { Change } from '../diff'
+  import ChangeList from './ChangeList.svelte'
   import { moveBlock } from '../reorder'
   import { addItemAfter, canMoveItem, isEmptyItem, moveItemBy, moveSectionBy, restore, snapshotOf, UndoStack } from '../edit'
   import Markup from './Markup.svelte'
@@ -59,6 +62,23 @@
   const count = $derived(all.filter((i) => done[i.id]).length)
   const criticalOpen = $derived(all.filter((i) => i.type === 'critical' && !done[i.id]).length)
 
+  // ---- changes since the previous released revision (changes.ts) ----------------------------------
+  const marks = $derived(editing ? undefined : marksFor(list, c))
+  let showChanges = $state(false)
+  const marked = $derived(showChanges ? marks : undefined)
+  // The first run of a new revision says that it has changes, until they are shown or declined.
+  let seen = $state(0) // counts answers, as seenRevisions itself is not reactive
+  const isNew = $derived(seen >= 0 && c === list && !!marks?.changes.length && !seenRevisions.has(list.id, list.revision))
+  function answerNew(show: boolean) {
+    seenRevisions.set(list.id, list.revision)
+    seen++
+    showChanges = show
+  }
+  function toggleChanges() {
+    if (isNew) answerNew(true)
+    else showChanges = !showChanges
+  }
+
   // ---- dialogs -----------------------------------------------------------------------------------
   let detailsOpen = $state(false)
   // A new checklist opens with its details (title, aircraft).
@@ -97,6 +117,9 @@
   function releaseDraft(note: string) {
     const beside = slot === 'draft'
     release(list, note)
+    seenRevisions.set(list.id, list.revision) // the release dialog just showed the changes
+    seen++
+    showChanges = false
     if (beside) ticks.current = ticks.draft
     ticks.draft = {}
     clearUndo()
@@ -120,6 +143,7 @@
     { label: 'Checklist details', icon: Info, onselect: () => (detailsOpen = true) },
     { label: 'Print or export PDF / Word', icon: Printer, onselect: () => onPrint(shownRev) },
     { label: 'Revisions', icon: History, onselect: () => (revisionsOpen = true) },
+    ...(marks?.changes.length ? [{ label: `${showChanges ? 'Hide' : 'Show'} changes since v${marks.from.revision}`, icon: FileDiff, onselect: toggleChanges }] : []),
     ...(old ? [] : [{ label: 'Export checklist file', icon: Share, onselect: onExport }]),
     ...(isDraft(c) ? [{ label: `Release v${c.revision}`, icon: CircleCheck, onselect: () => (releaseOpen = true) }] : []),
     ...(!isDraft(c) && !list.draft ? [{ label: `New draft (v${nextRevision(list)})`, icon: FilePlus, onselect: () => (startDraftOpen = true) }] : []),
@@ -341,8 +365,14 @@
   </span>
 {/snippet}
 
+{#snippet changeNote(changes: Change[] | undefined)}
+  {#if changes}
+    <span class="change-note">{#each changes as ch, i (i)}{#if i}{' · '}{/if}{#if ch.kind === 'added'}New{:else if ch.kind === 'moved'}Moved{:else}Was {#if ch.was?.trim()}<Markup text={ch.was} />{:else}empty{/if}{/if}{/each}</span>
+  {/if}
+{/snippet}
+
 {#snippet content(item: ChecklistItem)}
-  <span class="text">{#if item.type === 'caution' || item.type === 'warning' || item.type === 'abort'}<span class="visually-hidden">{item.type}: </span>{/if}{#if editing && !item.text.trim()}<span class="placeholder">Empty item</span>{:else}<Markup text={item.text} />{/if}{#if item.type === 'critical'}<span class="visually-hidden"> (critical)</span>{/if}</span>
+  <span class="text">{#if item.type === 'caution' || item.type === 'warning' || item.type === 'abort'}<span class="visually-hidden">{item.type}: </span>{/if}{#if editing && !item.text.trim()}<span class="placeholder">Empty item</span>{:else}<Markup text={item.text} />{/if}{#if item.type === 'critical'}<span class="visually-hidden"> (critical)</span>{/if}{@render changeNote(marked?.items.get(item.id))}</span>
   {#if item.expected?.trim()}
     <span class="spacer"></span>
     <span class="expected"><Markup text={item.expected} /></span>
@@ -379,6 +409,14 @@
   {:else if list.draft}
     <div class="rev-note old"><p>Draft v{list.draft.revision} is being prepared.</p>
       <button type="button" onclick={() => onOpen('draft')}>Open draft v{list.draft.revision}</button></div>
+  {/if}
+  {#if marked}
+    <div class="rev-note old"><p>A bar marks what is new, changed or moved since v{marked.from.revision} ({changeCount(marked.changes.length)}).</p>
+      <button type="button" onclick={() => (showChanges = false)}>Hide changes</button></div>
+  {:else if isNew && marks}
+    <div class="rev-note old" role="status"><p><strong>New revision, {changeCount(marks.changes.length)}</strong> since v{marks.from.revision}.</p>
+      <button type="button" onclick={() => answerNew(false)}>Not now</button>
+      <button type="button" class="primary" onclick={() => answerNew(true)}>Show changes</button></div>
   {/if}
 {/if}
 
@@ -419,13 +457,13 @@
         </button>
       </h2>
     {:else}
-      <h2 class="sec-{s.style ?? 'normal'}"><Markup text={s.title} /></h2>
+      <h2 class={[`sec-${s.style ?? 'normal'}`, { marked: marked?.sections.has(s.id) }]}><Markup text={s.title} />{@render changeNote(marked?.sections.get(s.id))}</h2>
     {/if}
 
     <ul class={['run', `sec-${s.style ?? 'normal'}`, { notes: s.style === 'notes' }]}
       data-sortable-list={editing || undefined} data-group="items" data-list-id={s.id} data-list-label={`section ${plainText(s.title)}`}>
       {#each s.items as item, ii (item.id)}
-        <li class={{ done: done[item.id], critical: item.type === 'critical', bullet: item.indent === 1,
+        <li class={{ marked: marked?.items.has(item.id), done: done[item.id], critical: item.type === 'critical', bullet: item.indent === 1,
           abort: item.type === 'abort', caution: item.type === 'caution', warning: item.type === 'warning' }}
           data-sortable-item={editing || undefined} data-bullet={item.indent === 1 || undefined} data-flip-key={item.id}>
           {#if editing && active?.kind === 'item' && active.id === item.id}
@@ -509,6 +547,13 @@
 </div>
 {#if editing}<button type="button" class="add-btn" onclick={addSection}><Plus size={18} aria-hidden="true" />Add section</button>{/if}
 
+{#if marked?.rest.length}
+  <section class="rest">
+    <h2>Also changed since v{marked.from.revision}</h2>
+    <ChangeList only={marked.rest} label={`Also changed since v${marked.from.revision}`} />
+  </section>
+{/if}
+
 {#if !editing && !old && all.length && count === all.length}<p class="complete" role="status">Checklist complete.</p>{/if}
 
 <ChecklistDetailsDialog bind:open={detailsOpen} checklist={c} onbeforeedit={checkpoint}
@@ -563,6 +608,11 @@
 
 <style>
   .draft-tag { color: var(--draft-fg); font-weight: 700; }
+  /* Changed since the previous revision: a bar in the page margin, clear of the row's own colours. */
+  .marked { position: relative; }
+  .marked::before { content: ''; position: absolute; left: -10px; top: 0; bottom: 0; width: 4px; background: var(--fg); }
+  .change-note { display: block; color: var(--fg); font-size: .85rem; font-weight: 400; text-transform: none; letter-spacing: normal; }
+  .abort .change-note, .warning .change-note, .critical .change-note { font-weight: 400; }
   .old-tag { font-weight: 700; }
   .rev-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; padding: 8px 8px 8px 12px; border: 1px solid var(--draft-border); border-radius: 8px; background: var(--draft-bg); }
   .rev-note.old { border-color: var(--border); background: var(--card); }
