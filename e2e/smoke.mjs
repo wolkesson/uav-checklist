@@ -441,7 +441,7 @@ try {
   await page.getByRole('menuitem', { name: 'Print or export PDF / Word' }).click()
   await page.locator('.sheet').first().waitFor({ timeout: 5000 }).catch(() => fail('print preview rendered no pages'))
   if (!(await page.locator('.sheet .page-header img').count())) fail('logo missing from printed header')
-  if (!(await page.locator('.sheet .page-header .draft').count())) fail('DRAFT missing from the printed header of a draft')
+  if (!(await page.locator('.sheet .footer .draft').count())) fail('DRAFT missing from the printed footer of a draft')
   if (!(await page.locator('.sheet .cl-row.caution').count())) fail('caution row not highlighted in print')
   if (!(await page.locator('.sheet .box.notes').count())) fail('notes section not printed without a box')
 
@@ -580,7 +580,7 @@ try {
     const head = page.locator('.sheet .page-header').first()
     await head.waitFor({ timeout: 5000 }).catch(() => fail('print preview of the Word checklist rendered no pages'))
     if ((await head.locator('.safety-class').textContent()) !== 'K2') fail('class not printed')
-    if (!(await head.evaluate((h) => [...h.querySelectorAll('.rev, .safety-class')].every((e) => e.getBoundingClientRect().bottom <= h.getBoundingClientRect().bottom + 1)))) fail('the class does not fit in the header')
+    if (!(await head.evaluate((h) => [...h.querySelectorAll('.safety-class')].every((e) => e.getBoundingClientRect().bottom <= h.getBoundingClientRect().bottom + 1)))) fail('the class does not fit in the header')
     await page.goBack()
     await page.getByRole('heading', { name: 'Checklists' }).waitFor({ timeout: 3000 }).catch(() => fail('Back did not return to the list after printing'))
   }

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import { DEFAULT_PRINT, PAPER_SIZES, type Checklist, type PaperSize } from '../model'
+  import { isDraft } from '../revision'
   import { app, touch } from '../store.svelte'
   import { layout, type MeasuredSection, type Page } from './layout'
   import { geometry, PX_PER_MM } from './geometry'
@@ -120,7 +121,7 @@
         <PageHeader checklist={c} logo={app.logo} />
       </div>
       <div class="content" style:top="{g.contentTop}mm" style:left="{g.margin.side}mm" style:width="{g.contentWidth}mm"
-        style:height="{g.contentHeight}mm" style:column-gap="{g.columnGap}mm" style:grid-template-columns="repeat({settings.columns}, 1fr)">
+        style:height="{g.contentHeight}mm" style:column-gap="{g.columnGap}mm" style:grid-template-columns="repeat({settings.columns}, minmax(0, 1fr))">
         {#each page as column, ci (ci)}
           <div class={["column", { separator: ci > 0 }]} style:gap="{g.sectionGap}mm" style:--half-gap="{g.columnGap / 2}mm">
             {#each column as seg (seg.section + ':' + seg.from)}
@@ -130,8 +131,10 @@
         {/each}
       </div>
       <div class="footer" style:bottom="{g.margin.bottom}mm" style:left="{g.margin.side}mm" style:right="{g.margin.side}mm" style:height="{g.footer}mm">
-        <span><Markup text={c.effectivity ?? ''} /></span>
-        <span>Page {pi + 1}</span>
+        {#if c.effectivity}<div class="extra"><Markup text={c.effectivity} /></div>{/if}
+        <div class="rev">{#if isDraft(c)}<span class="draft">DRAFT</span>{' '}{/if}v{c.revision}</div>
+        <div>{c.revisionDate ?? ''}</div>
+        <div class="page-no">Page {pi + 1}</div>
       </div>
     </div>
   {/each}
@@ -150,7 +153,10 @@
   .content { display: grid; align-items: start; }
   .column { display: flex; flex-direction: column; position: relative; min-height: 0; }
   .column.separator::before { content: ''; position: absolute; left: calc(-1 * var(--half-gap)); top: 0; height: 100%; border-left: 0.75pt solid #000; }
-  .footer { display: flex; justify-content: space-between; align-items: flex-end; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; color: #000; }
+  .footer { display: grid; grid-template-columns: 1fr auto 1fr; align-content: end; line-height: 1.15; white-space: nowrap; font-family: Arial, Helvetica, sans-serif; font-size: 9pt; color: #000; }
+  .extra { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; }
+  .draft { color: #c00000; font-weight: 700; }
+  .page-no { text-align: right; }
 
   @media print {
     :global(body), :global(main) { margin: 0 !important; padding: 0 !important; max-width: none !important; background: #fff !important; }

@@ -231,8 +231,10 @@ class Reader {
     if (list?.ordered) this.log('numbering', clean(raw))
     const ind = child(pPr, 'w:ind')
     const left = Number(ind?.attrs['w:left'] ?? ind?.attrs['w:start'] ?? 0)
+    // With the bullet switched off, a hanging indent puts the first line back at the margin.
+    const start = left - Number(ind?.attrs['w:hanging'] ?? 0)
     // 300 twips = 5 mm; smaller indents in the template only fine-tune the alignment.
-    return { indented: !!list || left >= 300 || /^( {2,}|\s*[-•–]\s)/.test(raw), ordered: !!list?.ordered }
+    return { indented: !!list || start >= 300 || /^( {2,}|\s*[-•–]\s)/.test(raw), ordered: !!list?.ordered }
   }
 
   // ---- sections and rows
@@ -386,11 +388,12 @@ class Reader {
       made.push(this.add(text, answer, type, indented, flag))
     })
 
-    // A row without an answer that has rows under it is a heading.
-    made.forEach((item, i) => {
-      if (item.indent || item.kind !== 'check' || item.expected || item.type) return
-      if (made[i + 1]?.indent) setItemType(item, 'note')
-    })
+    // A row without an answer that has rows under it is a heading; so is a bold row just above such a heading.
+    for (let i = made.length - 2; i >= 0; i--) {
+      const [item, next] = [made[i], made[i + 1]]
+      if (item.indent || item.kind !== 'check' || item.expected || item.type) continue
+      if (next.indent || (next.kind === 'note' && !next.type && /^\*\*[^*]+\*\*$/.test(item.text))) setItemType(item, 'note')
+    }
   }
 
   /** Text outside the tables: a title starts a section, other lines are its rows. */
@@ -529,9 +532,9 @@ export async function readWord(data: ArrayBuffer, fileName: string): Promise<Wor
   /** Takes date and version out of a text and returns what is left. */
   const strip = (s: string, versionFirst: boolean) => {
     const d = DATE.exec(s)
-    if (d) { date ??= d[0]; s = s.replace(DATE, '') }
+    if (d && (!date || date === d[0])) { date ??= d[0]; s = s.replace(DATE, '') }
     const v = VERSION.exec(s)
-    if (v && (!versionFirst || v.index === 0)) { version ??= v[1]; s = s.replace(VERSION, '') }
+    if (v && (!versionFirst || v.index === 0) && (!version || version === v[1])) { version ??= v[1]; s = s.replace(VERSION, '') }
     return clean(s).replace(/^[\s,;·]+|[\s,;·]+$/g, '')
   }
   const core = await load('docProps/core.xml')
@@ -543,6 +546,8 @@ export async function readWord(data: ArrayBuffer, fileName: string): Promise<Wor
   const title = headerTitle || property || fileName.replace(/\.docx$/i, '')
   const headerRest = headerText.slice(1).map((s) => strip(s, false)).filter(Boolean)
   // In the footer a version stands first ("V2"); "App v2" is part of the effectivity text.
+  // Parts that are only a version or date are read first, so that one in the other text does not count instead.
+  for (const s of footerParts) if (/^v?\d[\d-]*$/i.test(s)) strip(s, true)
   const effectivity = footerParts.map((s) => strip(s, true)).filter(Boolean).join(' ')
   const aircraft = property !== title ? property : ''
 

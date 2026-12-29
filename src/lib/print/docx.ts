@@ -12,16 +12,16 @@ import { parseMarkup } from '../markup'
 import { bands } from './bands'
 import { geometry, LOGO_MAX, PX_PER_MM } from './geometry'
 import { safeFilename } from '../io'
-import { isDraft, revisionText } from '../revision'
+import { isDraft } from '../revision'
 import { isSvgDataUrl, logoToPng } from '../image'
 
 const FONT = 'Arial'
 const TITLE_FONT = 'Arial Black'
-const STYLE: Record<SectionStyle, { border: string; size: number; titleFill?: string }> = {
-  normal: { border: '000000', size: 4 },
-  info: { border: '00B0F0', size: 18, titleFill: '00B0F0' },
-  green: { border: '92D050', size: 18 },
-  emergency: { border: 'FF0000', size: 18, titleFill: 'FF0000' },
+const STYLE: Record<SectionStyle, { border: string; size: number; titleFill?: string; whiteTitle?: boolean }> = {
+  normal: { border: '000000', size: 4, titleFill: 'F2F2F2' },
+  info: { border: '00B0F0', size: 18, titleFill: '00B0F0', whiteTitle: true },
+  green: { border: '92D050', size: 18, titleFill: 'F2F2F2' },
+  emergency: { border: 'FF0000', size: 18, titleFill: 'FF0000', whiteTitle: true },
   notes: { border: 'FFFFFF', size: 0 },
 }
 const NONE = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }
@@ -49,7 +49,7 @@ function sectionTable(s: ChecklistSection, widthMm: number): Table {
   const border = st.size ? { style: BorderStyle.SINGLE, size: st.size, color: st.border } : NONE
   const cellMargins = { left: mm(2), right: mm(2), top: 0, bottom: 0 }
   const shade = bands(s.items, s.style)
-  const white = st.titleFill ? 'FFFFFF' : undefined
+  const white = st.whiteTitle ? 'FFFFFF' : undefined
 
   const title = new TableRow({
     cantSplit: true,
@@ -93,7 +93,7 @@ function sectionTable(s: ChecklistSection, widthMm: number): Table {
         margins: cellMargins,
         shading: fill ? { type: ShadingType.CLEAR, color: 'auto', fill } : undefined,
         children: [new Paragraph({
-          spacing: tight, keepNext: i === 0 || (keepWhole && i < last), tabStops,
+          spacing: tight, keepNext: i === 0 || (keepWhole && i < last) || s.items[i + 1]?.indent === 1, tabStops,
           indent: bullet ? { left: mm(6), hanging: mm(4.5) } : undefined,
           children,
         })],
@@ -164,12 +164,7 @@ async function header(c: Checklist, contentWidthMm: number, logoUrl?: string): P
       rows: [new TableRow({ children: [
         cell(side, [new Paragraph({ spacing: tight, children: logo })]),
         cell(middle, [new Paragraph({ spacing: tight, alignment: AlignmentType.CENTER, children: runs(c.title, { font: TITLE_FONT, size: 24 }) })]),
-        cell(side, [
-          ...(c.safetyClass ? [new Paragraph({ spacing: tight, alignment: AlignmentType.RIGHT, children: [new TextRun({ text: c.safetyClass, font: FONT, size: 21, bold: true })] })] : []),
-          new Paragraph({ spacing: tight, alignment: AlignmentType.RIGHT, children: [
-          ...(isDraft(c) ? [new TextRun({ text: 'DRAFT ', font: FONT, size: 21, bold: true, color: 'C00000' })] : []),
-          ...runs(revisionText(c), { size: 21 }),
-        ] })]),
+        cell(side, [new Paragraph({ spacing: tight, alignment: AlignmentType.RIGHT, children: [new TextRun({ text: c.safetyClass ?? '', font: FONT, size: 21, bold: true })] })]),
       ] })],
     })],
   })
@@ -177,14 +172,17 @@ async function header(c: Checklist, contentWidthMm: number, logoUrl?: string): P
 
 function footer(c: Checklist, contentWidthMm: number): Footer {
   return new Footer({
-    children: [new Paragraph({
-      spacing: tight,
-      tabStops: [{ type: TabStopType.RIGHT, position: mm(contentWidthMm) }],
-      children: [
-        ...runs(c.effectivity ?? '', { size: 18 }),
-        new TextRun({ font: FONT, size: 18, children: ['\tPage ', PageNumber.CURRENT] }),
-      ],
-    })],
+    children: [
+      ...(c.effectivity ? [new Paragraph({ spacing: tight, children: runs(c.effectivity, { size: 18 }) })] : []),
+      new Paragraph({
+        spacing: tight,
+        tabStops: [{ type: TabStopType.CENTER, position: mm(contentWidthMm / 2) }, { type: TabStopType.RIGHT, position: mm(contentWidthMm) }],
+        children: [
+          ...(isDraft(c) ? [new TextRun({ text: 'DRAFT ', font: FONT, size: 18, bold: true, color: 'C00000' })] : []),
+          new TextRun({ font: FONT, size: 18, children: [`v${c.revision}\t${c.revisionDate ?? ''}\tPage `, PageNumber.CURRENT] }),
+        ],
+      }),
+    ],
   })
 }
 

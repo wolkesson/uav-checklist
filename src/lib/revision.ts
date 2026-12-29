@@ -36,5 +36,5 @@ export function setRevision(c: Checklist, revision: number, date: string) {
   c.revisionDatePinned = true
 }
 
-/** Text for the printed header, e.g. "2026-11-27, v5". */
+/** Date and version in one text, e.g. "2026-11-27, v5". */
 export const revisionText = (c: Checklist) => [c.revisionDate, `v${c.revision}`].filter(Boolean).join(', ')

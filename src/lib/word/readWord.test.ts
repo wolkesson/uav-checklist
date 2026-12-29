@@ -34,6 +34,12 @@ describe('Word import: rows', () => {
     const off = '<w:pStyle w:val="Bullet"/><w:numPr><w:numId w:val="0"/></w:numPr>'
     expect(await rows(row(cell(p('Browser') + bullet('Range\t') + p('\tSAVE', off))))).toEqual(['note: Browser', 'check: • Range', 'check: • SAVE'])
   })
+  it('reads a list row with the bullet off and a hanging indent as an ordinary row', async () => {
+    const off = '<w:pStyle w:val="Bullet"/><w:numPr><w:numId w:val="0"/></w:numPr><w:ind w:left="357" w:hanging="357"/>'
+    expect(await rows(row(cell(p('Watch') + bullet('Wind') + p('Fuel\tMEASURE', off))))).toEqual(['note: Watch', 'check: • Wind', 'check: Fuel | MEASURE'])
+    // A bold row above such a row with bullets is still a heading.
+    expect(await rows(row(cell(p(r('Radio', '<w:b/>')) + p('Main:', off) + bullet('Band\tSET'))))).toEqual(['note: **Radio**', 'note: Main:', 'check: • Band | SET'])
+  })
   it('keeps text after a line break with the side it belongs to', async () => {
     expect(await rows(row('Sketch\tDRAW\non paper'), row('Bell\tRING\n\tTWICE'))).toEqual(['check: Sketch on paper | DRAW', 'check: Bell | RING TWICE'])
   })
@@ -150,6 +156,10 @@ describe('Word import: header, footer and file', () => {
     expect(w.checklist.description).not.toContain('K4')
     expect(finding(w, 'Text in the page header')).toBeUndefined()
     expect((await read(body)).checklist).not.toHaveProperty('safetyClass')
+  })
+  it('takes version and date from their own part of the footer, not from the other text', async () => {
+    const w = await read(box(row('Lens\tCLEAN')), { header: '\tT1', footer: 'v9 radio, manual 2020-01-01\tDRAFT v3\t2026-02-03\tPage 1' })
+    expect(w.checklist).toMatchObject({ revision: 3, revisionDate: '2026-02-03', effectivity: 'v9 radio, manual 2020-01-01' })
   })
   it('keeps other header text in the description', async () => {
     const w = await read(body, { header: '\tTEST2\tOnly for training\tv2' })

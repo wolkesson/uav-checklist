@@ -47,6 +47,19 @@ describe('layout', () => {
     expect(pages[0][0][0].to).toBe(7) // split before the parent (index 7), not inside the group
   })
 
+  it('moves the first row and its bullets to the next column together', () => {
+    // Column 1 has room for the title and two rows of the second section, not for the whole group.
+    const s = sec(10, [0, 1, 1, 1, 1, 1, 1, 1, 1, 0])
+    const pages = layout([sec(5), s], { columnHeight: 125, columns: 2, gap: 5 })
+    expect(pages[0][0].map((x) => x.section)).toEqual([0])
+    expect(pages[0][1][0]).toEqual({ section: 1, from: 0, to: 10, showTitle: true })
+  })
+
+  it('splits a bullet group that is taller than a column where the column ends', () => {
+    const segs = layout([sec(20, [0, ...Array(19).fill(1)])], { columnHeight: 102, columns: 2, gap: 5 }).flat(2)
+    expect(segs.map((s) => [s.from, s.to])).toEqual([[0, 9], [9, 19], [19, 20]])
+  })
+
   it('always returns at least one empty page', () => {
     expect(layout([], { columnHeight: 100, columns: 1, gap: 5 })).toEqual([[[]]])
   })

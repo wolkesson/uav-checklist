@@ -13,26 +13,29 @@
   {#if showTitle}<div class="cl-row cl-title"><span><Markup text={s.title} /></span></div>{/if}
   {#each s.items.slice(from, to) as item, j (item.id)}
     <div class={['cl-row', { shaded: shade[from + j], bullet: item.indent === 1, abort: item.type === 'abort', caution: item.type === 'caution', warning: item.type === 'warning', critical: item.type === 'critical' }]}>
-      <span class="text"><Markup text={item.text} /></span>
+      <span class={['text', { long: /\S{25}/.test(item.text) }]}><Markup text={item.text} /></span>
       {#if item.expected}<span class="value"><Markup text={item.expected} /></span>{/if}
     </div>
   {/each}
 </div>
 
 <style>
-  .box { border: 0.5pt solid #000; background: #fff; color: #000; font-family: Arial, Helvetica, 'Liberation Sans', sans-serif; font-size: 10pt; line-height: 1.15; } /* Word's 'single' spacing for Arial */
+  .box { border: 0.5pt solid #000; background: #fff; color: #000; font-family: Arial, Helvetica, 'Liberation Sans', sans-serif; font-size: 10pt; line-height: 1.15; overflow-wrap: break-word; } /* Word's 'single' spacing for Arial */
   .box.info { border: 2.25pt solid #00b0f0; }
   .box.green { border: 2.25pt solid #92d050; }
   .box.emergency { border: 2.25pt solid #ff0000; }
   .box.notes { border: none; background: none; }
   .cl-row { display: flex; flex-wrap: nowrap; gap: 1mm; margin: 0; padding: 0 2mm; break-inside: avoid; }
   .cl-title { font-family: 'Arial Black', 'Arial', sans-serif; font-weight: 900; text-transform: uppercase; font-size: 10.5pt; padding-top: 0.3mm; padding-bottom: 0.2mm; }
+  .normal .cl-title, .green .cl-title { background: #f2f2f2; }
   .info .cl-title { background: #00b0f0; color: #fff; }
   .emergency .cl-title { background: #ff0000; color: #fff; }
   .shaded { background: #f2f2f2; }
-  .text { flex: 1 1 auto; min-width: 0; }
-  /* Value keeps its natural width (up to 75 %); the description wraps first. */
-  .value { flex: 0 0 auto; text-align: right; max-width: 75%; }
+  /* Value keeps its natural width (up to 75 %); the description wraps first, but not inside ordinary
+     words: then the value wraps too. Very long words (web addresses) are broken. */
+  .text { flex: 1 1000 auto; min-width: min-content; }
+  .text.long { min-width: 0; }
+  .value { flex: 0 1 auto; text-align: right; max-width: 75%; }
   .emergency .value { font-weight: 700; }
   .bullet .text { position: relative; padding-left: 6mm; }
   .bullet .text::before { content: '•'; position: absolute; left: 1.5mm; }
