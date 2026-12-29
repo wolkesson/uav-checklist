@@ -108,7 +108,8 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   different: tracked changes, comments, pictures, words not found in the result. *Good to know* (blue)
   lists harmless differences.
 - **Guesses are flagged on their row** (amber bar, `TriangleAlert`) with the reason and an item type
-  dropdown to correct them; *Only rows to check* hides the rest.
+  dropdown to correct them. **Only these rows are shown**, each with the row before and after it for context
+  (`reviewRows.ts`); where rows are left out it says how many, and that all rows are imported.
 - The result is always a **Draft**.
 
 ## Saved data

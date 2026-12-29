@@ -5,6 +5,7 @@
   import { revisionText } from '../revision'
   import { app } from '../store.svelte'
   import { acceptWordImport, clearWordImport, wordImport } from '../wordImport.svelte'
+  import { reviewRows } from '../word/reviewRows'
   import IconButton from './IconButton.svelte'
   import Markup from './Markup.svelte'
 
@@ -18,7 +19,8 @@
   const important = $derived(current?.findings.filter((f) => f.important) ?? [])
   const minor = $derived(current?.findings.filter((f) => !f.important) ?? [])
   const sameTitle = $derived(!!c && app.checklists.some((x) => plainText(x.title).trim() === plainText(c.title).trim()))
-  let onlyFlagged = $state(false)
+  const toCheck = $derived(current && c ? reviewRows(c.sections, current.flags) : [])
+  const total = $derived(c?.sections.reduce((n, s) => n + s.items.length, 0) ?? 0)
   let heading: HTMLHeadingElement | undefined = $state()
 
   // A new file starts at the top, with focus on the heading so screen readers announce it.
@@ -84,30 +86,30 @@
     </section>
   {/if}
 
-  <div class="rows-head">
-    <h2>Rows</h2>
-    {#if flagged}
-      <label class="only"><input type="checkbox" bind:checked={onlyFlagged} />Only rows to check ({flagged})</label>
-    {:else}
-      <span class="muted">No uncertain rows found</span>
-    {/if}
-  </div>
+  <h2>Rows to check</h2>
+  {#if flagged}
+    <p class="muted">{flagged === 1 ? '1 row is' : `${flagged} rows are`} uncertain, shown with the row before and after. All {total} rows are imported.</p>
+  {:else}
+    <p class="muted">No uncertain rows found. All {total} rows are imported.</p>
+  {/if}
 
-  {#each c.sections as s (s.id)}
-    {const rows = $derived(onlyFlagged ? s.items.filter((i) => current.flags[i.id]) : s.items)}
-    {#if rows.length || !onlyFlagged}
-      <section class="box sec-{s.style ?? 'normal'}">
-        <h3><Markup text={s.title} /></h3>
-        <ul class="rows">
-          {#each rows as item (item.id)}
+  {#each toCheck as { section: s, rows } (s.id)}
+    <section class="box sec-{s.style ?? 'normal'}">
+      <h3><Markup text={s.title} /></h3>
+      <ul class="rows">
+        {#each rows as r, i ('hidden' in r ? `hidden-${i}` : r.item.id)}
+          {#if 'hidden' in r}
+            <li class="hidden-rows">{r.hidden === 1 ? '1 more row' : `${r.hidden} more rows`}</li>
+          {:else}
+            {const item = $derived(r.item)}
             {const why = $derived(current.flags[item.id])}
-            <li class={[`type-${itemType(item)}`, { indented: item.indent === 1, flagged: !!why }]}>
+            <li class={[`type-${itemType(item)}`, { indented: item.indent === 1, flagged: r.uncertain }]}>
               <div class="line">
                 <span class={["tick", { none: !isStep(s, item) }]} aria-hidden="true"></span>
                 <span class="text"><Markup text={item.text} />{#if itemType(item) !== 'check'}<span class="visually-hidden"> ({itemType(item)})</span>{/if}</span>
                 {#if item.expected}<span class="expected"><Markup text={item.expected} /></span>{/if}
               </div>
-              {#if why}
+              {#if r.uncertain}
                 <div class="why">
                   <span id="{uid}-{item.id}"><TriangleAlert size={16} aria-hidden="true" />{why}</span>
                   <select aria-label="Item type of {plainText(item.text)}" aria-describedby="{uid}-{item.id}" value={itemType(item)}
@@ -119,10 +121,10 @@
                 </div>
               {/if}
             </li>
-          {/each}
-        </ul>
-      </section>
-    {/if}
+          {/if}
+        {/each}
+      </ul>
+    </section>
   {/each}
 
   <div class="bottom">
@@ -151,10 +153,6 @@
   .panel h2 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 1rem; text-transform: none; letter-spacing: normal; }
   .panel ul { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
   .panel .examples { gap: 2px; margin-top: 4px; overflow-wrap: anywhere; }
-  .rows-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 16px; margin-top: 20px; }
-  .rows-head h2 { margin: 0; }
-  .only { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; }
-  .only input { width: 20px; height: 20px; }
   .box { border: 1px solid var(--border); border-left: 6px solid var(--bar, var(--border)); border-radius: 8px; background: var(--card); margin: 8px 0 12px; }
   .box h3 { margin: 0; padding: 8px 12px; font-size: 1rem; background: var(--tint, transparent); color: var(--ink, inherit); border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
   .sec-info { --bar: var(--box-info); --tint: var(--box-info-tint); --ink: var(--box-info-ink); }
@@ -175,12 +173,13 @@
   .type-abort .line { color: var(--abort); font-weight: 700; }
   .type-caution { background: var(--caution-tint); }
   .type-warning { background: var(--warning-tint); }
+  .rows .hidden-rows { padding-block: 4px; color: var(--muted); font-size: .85rem; text-align: center; }
   .rows li.flagged { box-shadow: inset 4px 0 0 var(--caution-bar); }
   .why { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin: 4px 0 2px 24px; font-size: .9rem; color: var(--caution); }
   .why span { flex: 1 1 240px; }
   .why :global(svg) { vertical-align: -3px; margin-right: 6px; }
   .why select { min-height: 40px; font-family: inherit; font-size: 1rem; color: var(--fg); background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 0 8px; }
-  .why select:focus-visible, .bottom button:focus-visible, .only input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .why select:focus-visible, .bottom button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .bottom {
     position: sticky; bottom: 0; z-index: 6; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px;
     padding: 12px 0; background: var(--bg); border-top: 1px solid var(--border);

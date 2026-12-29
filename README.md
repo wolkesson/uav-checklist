@@ -73,7 +73,7 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
   checklist and what is wrong, and SVG logos are stripped of scripts and links.
   A logo in a file never replaces yours without asking.
 - **Import Word files** (.docx) made with the box-per-phase Word template, or exported by this app. One file
-  at a time, read on your device and shown for review before it is saved: uncertain rows are marked, and tracked changes,
+  at a time, read on your device and shown for review before it is saved: only the uncertain rows are shown, with the rows around them, and tracked changes,
   comments, pictures and anything else that was not kept are listed. Pictures and step numbers are not imported.
 - **Back up all checklists** (in the ☰ menu) saves every checklist in one file, and the list shows when you
   last did; **Import checklists** restores it. Nothing is lost silently: if saved checklists can't be read (for example, saved by a
