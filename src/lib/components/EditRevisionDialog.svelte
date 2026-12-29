@@ -4,8 +4,9 @@
     open = $bindable(false),
     revision,
     date,
+    min = 1,
     onsave,
-  }: { open: boolean; revision: number; date: string; onsave: (revision: number, date: string) => void } = $props()
+  }: { open: boolean; revision: number; date: string; min?: number; onsave: (revision: number, date: string) => void } = $props()
 
   const uid = $props.id()
   let dialog: HTMLDialogElement | undefined = $state()
@@ -29,7 +30,7 @@
 
   function save(e: SubmitEvent) {
     e.preventDefault()
-    if (!Number.isSafeInteger(rev) || rev < 1) { error = 'Version must be a whole number of 1 or more.'; return }
+    if (!Number.isSafeInteger(rev) || rev < min) { error = `Version must be a whole number of ${min} or more${min > 1 ? `, as v${min - 1} is released` : ''}.`; return }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) { error = 'Choose a date.'; return }
     onsave(rev, day)
     open = false
@@ -41,7 +42,7 @@
     <h2 id="{uid}-title">Edit version and date</h2>
     <p class="hint">For corrections, for example to match a version on paper.</p>
     <div class="two">
-      <label>Version <input bind:this={firstInput} type="number" min="1" step="1" bind:value={rev} id="{uid}-rev" /></label>
+      <label>Version <input bind:this={firstInput} type="number" {min} step="1" bind:value={rev} id="{uid}-rev" /></label>
       <label>Date <input type="date" bind:value={day} id="{uid}-date" /></label>
     </div>
     {#if error}<p class="error" role="alert">{error}</p>{/if}

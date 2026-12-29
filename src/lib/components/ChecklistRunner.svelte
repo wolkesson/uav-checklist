@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount, tick, untrack, type Component } from 'svelte'
-  import { ArrowDown, ArrowLeft, ArrowUp, Bold, Check, CircleCheck, FilePlus, Info, Italic, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, Share, SquarePen, Trash2, TriangleAlert, Underline, Undo2 } from '@lucide/svelte'
+  import { ArrowDown, ArrowLeft, ArrowUp, Bold, Check, CircleCheck, FilePlus, History, Info, Italic, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, Share, SquarePen, Trash2, TriangleAlert, Underline, Undo2 } from '@lucide/svelte'
   import { isStep, itemType, newSection, SECTION_STYLES, setIndent, setItemType, type Checklist, type ChecklistItem, type ChecklistSection, type ItemType, type SectionStyle } from '../model'
   import { exportChecklist, touch } from '../store.svelte'
   import { plainText } from '../markup'
-  import { isDraft, release, setRevision, startNewDraft } from '../revision'
+  import { deleteDraft, findRevision, isDraft, nextRevision, release, setRevision, startNewDraft, type RevisionRef } from '../revision'
   import { moveBlock } from '../reorder'
   import { addItemAfter, canMoveItem, isEmptyItem, moveItemBy, moveSectionBy, restore, snapshotOf, UndoStack } from '../edit'
   import Markup from './Markup.svelte'
@@ -17,6 +17,9 @@
   import GuiButtonIcon from './GuiButtonIcon.svelte'
   import MenuButton, { type MenuItem } from './MenuButton.svelte'
   import ConfirmDialog from './ConfirmDialog.svelte'
+  import ReleaseDialog from './ReleaseDialog.svelte'
+  import RevisionsDialog from './RevisionsDialog.svelte'
+  import ExportDialog from './ExportDialog.svelte'
   import EditRevisionDialog from './EditRevisionDialog.svelte'
   import ChecklistDetailsDialog from './ChecklistDetailsDialog.svelte'
   import SortableRow, { type MoveFrom, type MoveTo } from './SortableRow.svelte'
@@ -27,19 +30,30 @@
    * Edit mode keeps the Run layout: tap a row to edit it in place; drag a row (touch: hold) to move it.
    * Ticks stay while editing but cannot change.
    */
-  let { checklist: c, editing, onDone, onEditing, onPrint, openDetails = false }: {
+  let { checklist: list, rev, editing, onDone, onEditing, onOpen, onPrint, openDetails = false }: {
     checklist: Checklist
+    /** The draft or an earlier revision, instead of the current one. */
+    rev?: RevisionRef
     editing: boolean
     onDone: () => void
     /** Switches between Run and edit mode (the view and the address follow). */
     onEditing: (on: boolean) => void
-    onPrint: () => void
+    /** Shows another revision of the checklist. */
+    onOpen: (rev: RevisionRef) => void
+    onPrint: (rev: RevisionRef) => void
     /** Open the details dialog right away (a new checklist). */
     openDetails?: boolean
   } = $props()
 
   // Run state is deliberately not persisted yet: a run starts clean every time.
-  let done = $state<Record<string, boolean>>({})
+  // The released checklist and a draft being tried out are separate runs. An earlier revision is only read.
+  const c = $derived(findRevision(list, rev))
+  const slot = $derived(c === list.draft ? 'draft' : 'current')
+  const old = $derived(c !== list && c !== list.draft)
+  /** `c` as the address shows it. */
+  const shownRev = $derived<RevisionRef>(old ? c.revision : c === list ? undefined : 'draft')
+  const ticks = $state<Record<'current' | 'draft', Record<string, boolean>>>({ current: {}, draft: {} })
+  const done = $derived<Record<string, boolean>>(old ? {} : ticks[slot])
   // Only check items get tick boxes; notes (and everything in a Notes section) are read, not done.
   const all = $derived(c.sections.flatMap((s) => s.items.filter((i) => isStep(s, i))))
   const count = $derived(all.filter((i) => done[i.id]).length)
@@ -49,6 +63,9 @@
   let detailsOpen = $state(false)
   // A new checklist opens with its details (title, aircraft).
   $effect(() => { if (openDetails) untrack(() => (detailsOpen = true)) })
+  let revisionsOpen = $state(false)
+  let exportOpen = $state(false)
+  let deleteDraftOpen = $state(false)
   let startDraftOpen = $state(false)
   let releaseOpen = $state(false)
   let editRevisionOpen = $state(false)
@@ -59,7 +76,7 @@
 
   // Released checklists are locked: Edit first starts a new draft (next version), after asking.
   function startEditing() {
-    if (isDraft(c)) onEditing(true)
+    if (isDraft(c) || (list.draft && !old)) onEditing(true)
     else startDraftOpen = true
   }
   // Opened in edit mode (list, address) while released: back to Run, and ask.
@@ -69,23 +86,54 @@
       startDraftOpen = true
     }
   })
+  /** From the revision shown: the current one, or an earlier one to go back to. */
   function newDraft() {
-    startNewDraft(c)
-    touch(c)
+    startNewDraft(list, c)
+    ticks.draft = old ? {} : { ...ticks.current } // a row corrected during a run: the ticks follow
+    clearUndo()
+    detailsOpen = false
+    onEditing(true)
+  }
+  function releaseDraft(note: string) {
+    const beside = slot === 'draft'
+    release(list, note)
+    if (beside) ticks.current = ticks.draft
+    ticks.draft = {}
+    clearUndo()
+    detailsOpen = false
+    active = null
+    onOpen(undefined)
+  }
+  function removeDraft() {
+    active = null
+    deleteDraft(list)
+    ticks.draft = {}
+    clearUndo()
+    onOpen(undefined)
+  }
+  function onExport() {
+    if (c === list && list.history?.length) exportOpen = true
+    else exportChecklist(list, c === list ? 'current' : 'draft')
   }
 
   const menuItems = $derived<MenuItem[]>([
     { label: 'Checklist details', icon: Info, onselect: () => (detailsOpen = true) },
-    { label: 'Print or export PDF / Word', icon: Printer, onselect: onPrint },
-    { label: 'Export checklist file', icon: Share, onselect: () => exportChecklist(c) },
-    isDraft(c)
-      ? { label: `Release v${c.revision}`, icon: CircleCheck, onselect: () => (releaseOpen = true) }
-      : { label: `New draft (v${c.revision + 1})`, icon: FilePlus, onselect: () => (startDraftOpen = true) },
+    { label: 'Print or export PDF / Word', icon: Printer, onselect: () => onPrint(shownRev) },
+    { label: 'Revisions', icon: History, onselect: () => (revisionsOpen = true) },
+    ...(old ? [] : [{ label: 'Export checklist file', icon: Share, onselect: onExport }]),
+    ...(isDraft(c) ? [{ label: `Release v${c.revision}`, icon: CircleCheck, onselect: () => (releaseOpen = true) }] : []),
+    ...(!isDraft(c) && !list.draft ? [{ label: `New draft (v${nextRevision(list)})`, icon: FilePlus, onselect: () => (startDraftOpen = true) }] : []),
+    ...(c === list.draft ? [{ label: `Delete draft v${c.revision}`, icon: Trash2, danger: true, onselect: () => (deleteDraftOpen = true) }] : []),
   ])
 
   // ---- undo --------------------------------------------------------------------------------------
-  const undo = new UndoStack()
+  let undo = new UndoStack()
   let undoSize = $state(0)
+  /** What is undone belongs to one draft. */
+  function clearUndo() {
+    undo = new UndoStack()
+    undoSize = 0
+  }
   /** Call before every change, so it can be undone. */
   function checkpoint() {
     undo.push(snapshotOf(c))
@@ -285,7 +333,8 @@
 
 {#snippet mark(s: ChecklistSection, item: ChecklistItem, real: boolean)}
   <span class="mark">
-    {#if isStep(s, item)}
+    {#if old && isStep(s, item)}<span class="tickbox"></span>
+    {:else if isStep(s, item)}
       {#if real}<input type="checkbox" bind:checked={done[item.id]} />{:else}<span class={["tickbox", { on: done[item.id] }]}></span>{/if}
     {:else if item.type === 'abort'}<OctagonX size={18} aria-hidden="true" />
     {:else if item.type === 'warning'}<TriangleAlert size={18} aria-hidden="true" />{/if}
@@ -310,11 +359,27 @@
 {:else}
   <div class="toolbar">
     <IconButton icon={ArrowLeft} label="Back to checklists" onclick={onDone} />
-    <IconButton icon={RotateCcw} label="Reset: untick all items" onclick={() => (done = {})} />
-    <button type="button" class="edit-btn" onclick={startEditing}><SquarePen size={18} aria-hidden="true" />Edit</button>
-    <MenuButton label="Checklist actions" items={menuItems} />
-    <span class="progress">{count} / {all.length}{criticalOpen ? ` · ${criticalOpen} critical open` : ''}</span>
+    {#if old}
+      <button type="button" class="edit-btn" onclick={() => (startDraftOpen = true)}><FilePlus size={18} aria-hidden="true" />New draft from v{c.revision}</button>
+      <MenuButton label="Checklist actions" items={menuItems} />
+    {:else}
+      <IconButton icon={RotateCcw} label="Reset: untick all items" onclick={() => (ticks[slot] = {})} />
+      <button type="button" class="edit-btn" onclick={startEditing}><SquarePen size={18} aria-hidden="true" />Edit</button>
+      <MenuButton label="Checklist actions" items={menuItems} />
+      <span class="progress">{count} / {all.length}{criticalOpen ? ` · ${criticalOpen} critical open` : ''}</span>
+    {/if}
   </div>
+  <!-- Another revision than the one to use must never be mistaken for it. -->
+  {#if old}
+    <div class="rev-note old"><p><strong>v{c.revision} is superseded.</strong> Only for reference; use v{list.revision}.</p>
+      <button type="button" onclick={() => onOpen(undefined)}>Open v{list.revision}</button></div>
+  {:else if c === list.draft}
+    <div class="rev-note"><p><strong>Draft, not released.</strong> v{list.revision} is the version to use.</p>
+      <button type="button" onclick={() => onOpen(undefined)}>Open v{list.revision}</button></div>
+  {:else if list.draft}
+    <div class="rev-note old"><p>Draft v{list.draft.revision} is being prepared.</p>
+      <button type="button" onclick={() => onOpen('draft')}>Open draft v{list.draft.revision}</button></div>
+  {/if}
 {/if}
 
 {#if editing}
@@ -324,7 +389,7 @@
   </button>
 {:else}
   <h1><Markup text={c.title} /></h1>
-  <p class="muted">{c.aircraft ? `${c.aircraft} · ` : ''}v{c.revision}{#if c.status !== 'released'} · <span class="draft-tag">DRAFT</span>{/if}</p>
+  <p class="muted">{c.aircraft ? `${c.aircraft} · ` : ''}v{c.revision}{#if c.status !== 'released'}{' · '}<span class="draft-tag">DRAFT</span>{:else if old}{' · '}<span class="old-tag">SUPERSEDED</span>{/if}</p>
 {/if}
 
 <div class={["sections", { editing }]}>
@@ -444,30 +509,36 @@
 </div>
 {#if editing}<button type="button" class="add-btn" onclick={addSection}><Plus size={18} aria-hidden="true" />Add section</button>{/if}
 
-{#if !editing && all.length && count === all.length}<p class="complete" role="status">Checklist complete.</p>{/if}
+{#if !editing && !old && all.length && count === all.length}<p class="complete" role="status">Checklist complete.</p>{/if}
 
 <ChecklistDetailsDialog bind:open={detailsOpen} checklist={c} onbeforeedit={checkpoint}
-  onEditRevision={() => (editRevisionOpen = true)} onRelease={() => (releaseOpen = true)} onNewDraft={() => (startDraftOpen = true)} />
+  onEditRevision={() => (editRevisionOpen = true)} onRelease={() => (releaseOpen = true)} onNewDraft={() => { if (list.draft && !old) { detailsOpen = false; onEditing(true) } else startDraftOpen = true }}
+  superseded={old} draftExists={!!list.draft} />
 
 <ConfirmDialog
   bind:open={startDraftOpen}
-  tone="primary"
-  title={`Edit v${c.revision}?`}
-  message={`v${c.revision} is released and locked. Editing starts draft v${c.revision + 1}; it prints as DRAFT until you release it. Your ticks stay.`}
-  confirmLabel={`Start draft v${c.revision + 1}`}
-  onconfirm={() => { newDraft(); detailsOpen = false; onEditing(true) }}
+  tone={list.draft ? 'danger' : 'primary'}
+  title={list.draft ? `Replace draft v${list.draft.revision}?` : old ? `New draft from v${c.revision}?` : `Edit v${c.revision}?`}
+  message={(list.draft
+    ? `There can be only one draft. The changes in draft v${list.draft.revision} are lost and cannot be restored. `
+    : '') + `Draft v${nextRevision(list)} starts as a copy of v${c.revision}. v${list.revision} stays the version to use until you release the draft.`}
+  confirmLabel={list.draft ? 'Replace draft' : `Start draft v${nextRevision(list)}`}
+  onconfirm={newDraft}
 />
 
 <ConfirmDialog
-  bind:open={releaseOpen}
-  tone="primary"
-  title={`Release v${c.revision}?`}
-  message={`A released checklist can't be edited. To change it later, Edit starts a new draft (v${c.revision + 1}).`}
-  confirmLabel={`Release v${c.revision}`}
-  onconfirm={() => { release(c); touch(c); if (editing) finishEditing() }}
+  bind:open={deleteDraftOpen}
+  title={`Delete draft v${list.draft?.revision}?`}
+  message={`The changes in the draft are lost and cannot be restored. v${list.revision} is not affected.`}
+  confirmLabel="Delete draft"
+  onconfirm={removeDraft}
 />
 
-<EditRevisionDialog bind:open={editRevisionOpen} revision={c.revision} date={c.revisionDate ?? ''}
+<ReleaseDialog bind:open={releaseOpen} checklist={list} onrelease={releaseDraft} />
+<RevisionsDialog bind:open={revisionsOpen} checklist={list} shown={c} onopen={onOpen} />
+<ExportDialog bind:open={exportOpen} checklist={list} />
+
+<EditRevisionDialog bind:open={editRevisionOpen} revision={c.revision} date={c.revisionDate ?? ''} min={c === list.draft ? nextRevision(list) : 1}
   onsave={(r, d) => { checkpoint(); setRevision(c, r, d); touch(c) }} />
 
 <ConfirmDialog
@@ -492,6 +563,11 @@
 
 <style>
   .draft-tag { color: var(--draft-fg); font-weight: 700; }
+  .old-tag { font-weight: 700; }
+  .rev-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; padding: 8px 8px 8px 12px; border: 1px solid var(--draft-border); border-radius: 8px; background: var(--draft-bg); }
+  .rev-note.old { border-color: var(--border); background: var(--card); }
+  .rev-note p { flex: 1 1 200px; margin: 0; }
+  .rev-note button { min-height: 40px; }
   .edit-btn, .done-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; font-weight: 600; }
   /* Edit mode: an amber bar replaces the toolbar, so the mode is always visible. */
   .editbar { background: var(--draft-bg); border: 1px solid var(--draft-border); border-radius: 8px; padding: 4px 4px 4px 12px; flex-wrap: nowrap; }

@@ -3,6 +3,7 @@
   import StorageBanner from './lib/components/StorageBanner.svelte'
   import { app, addChecklist, backUpAll, importFile } from './lib/store.svelte'
   import { readChecklistFile } from './lib/io'
+  import ImportDraftDialog from './lib/components/ImportDraftDialog.svelte'
   import MenuButton, { type MenuItem } from './lib/components/MenuButton.svelte'
   import ChecklistList from './lib/components/ChecklistList.svelte'
   import ChecklistRunner from './lib/components/ChecklistRunner.svelte'
@@ -42,6 +43,8 @@
   // App menu (☰ in the header): the actions that aren't about one checklist (docs/ui-guidelines.md).
   let importInput: HTMLInputElement | undefined = $state()
   let importError = $state('')
+  let importNotes = $state<string[]>([])
+  let draftDialog: ImportDraftDialog | undefined = $state()
   function newChecklist() {
     freshId = addChecklist().id
     go({ name: 'edit', id: freshId })
@@ -49,16 +52,19 @@
   async function onImport(e: Event) {
     const input = e.currentTarget as HTMLInputElement
     importError = ''
+    importNotes = []
+    const notes: string[] = []
     // Each file is imported whole or not at all; a bad file does not stop the others.
     const errors: string[] = []
     for (const f of [...(input.files ?? [])]) {
       try {
-        importFile(await readChecklistFile(f))
+        notes.push(...await importFile(await readChecklistFile(f), (m) => draftDialog!.ask(m)))
       } catch (err) {
         errors.push(`“${f.name}” was not imported. ${(err as Error).message}`)
       }
     }
     importError = errors.join('\n')
+    importNotes = notes
     input.value = ''
     if (view.name !== 'list') go({ name: 'list' }) // show what was imported (or why not)
   }
@@ -71,6 +77,7 @@
   ]
 
   function go(v: View) {
+    if (v.name !== 'list') { importError = ''; importNotes = [] }
     if (v.name === 'list') freshId = null
     if (v.name === 'list') {
       if (view.name !== 'list' && history.state?.fromList) history.back()
@@ -99,16 +106,19 @@
   <StorageBanner />
   <LogoBanner onChoose={() => (logoOpen = true)} />
   {#if view.name === 'print' && current}
-    <PrintView checklist={current} onDone={() => go({ name: 'list' })} />
+    <PrintView checklist={current} rev={view.rev} onDone={() => go({ name: 'list' })} />
   {:else if (view.name === 'run' || view.name === 'edit') && current}
     <!-- One view for Run and Edit, so ticks stay when switching (the address follows the mode). -->
     <ChecklistRunner checklist={current} editing={view.name === 'edit'} openDetails={current.id === freshId}
       onDone={() => go({ name: 'list' })}
-      onEditing={(on) => go({ name: on ? 'edit' : 'run', id: current.id })}
-      onPrint={() => go({ name: 'print', id: current.id })} />
+      rev={view.name === 'run' ? view.rev : 'draft'}
+      onEditing={(on) => go(on ? { name: 'edit', id: current.id } : { name: 'run', id: current.id, rev: current.draft && 'draft' })}
+      onOpen={(rev) => go({ name: 'run', id: current.id, rev })}
+      onPrint={(rev) => go({ name: 'print', id: current.id, rev })} />
   {:else}
     <ChecklistList
       {importError}
+      {importNotes}
       onNew={newChecklist}
       onEdit={(id) => go({ name: 'edit', id })}
       onRun={(id) => go({ name: 'run', id })}
@@ -117,6 +127,7 @@
   {/if}
 </main>
 
+<ImportDraftDialog bind:this={draftDialog} />
 <LogoDialog bind:open={logoOpen} />
 <VersionTag />
 {#if showAddToHome}<AddToHomeDialog bind:open={addToHomeOpen} />{/if}

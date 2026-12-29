@@ -5,13 +5,13 @@
  * Helvetica fonts (same widths as Arial), so nothing needs embedding and text stays selectable.
  */
 import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage, type RGB } from 'pdf-lib'
-import { DEFAULT_PRINT, type Checklist, type ChecklistItem, type ChecklistSection, type SectionStyle } from '../model'
+import { DEFAULT_PRINT, type PrintableChecklist, type ChecklistItem, type ChecklistSection, type SectionStyle } from '../model'
 import { parseMarkup, type Run } from '../markup'
 import { bands } from './bands'
 import { geometry } from './geometry'
 import { layout, type MeasuredSection } from './layout'
 import { safeFilename } from '../io'
-import { isDraft, revisionText } from '../revision'
+import { revisionMark, revisionText } from '../revision'
 import { logoToPng } from '../image'
 
 const PT = 72 / 25.4 // points per mm
@@ -212,7 +212,7 @@ async function embedLogo(doc: PDFDocument, logo: string): Promise<PDFImage | nul
   return null // logos are stored as SVG, PNG or JPEG; other formats are skipped
 }
 
-export async function buildPdf(c: Checklist, logoUrl?: string): Promise<Uint8Array> {
+export async function buildPdf(c: PrintableChecklist, logoUrl?: string): Promise<Uint8Array> {
   const settings = c.print ?? DEFAULT_PRINT
   const g = geometry(settings)
   const doc = await PDFDocument.create()
@@ -238,7 +238,10 @@ export async function buildPdf(c: Checklist, logoUrl?: string): Promise<Uint8Arr
   const W = g.width * PT
   const H = g.height * PT
   const rev = sanitize(revisionText(c), fonts.regular)
-  const draftMark = isDraft(c) ? 'DRAFT ' : ''
+  const mark = revisionMark(c)
+  // SUPERSEDED is too long to share the line with the date: it goes above.
+  const above = mark === 'SUPERSEDED'
+  const markText = above ? mark : mark && `${mark} `
 
   pages.forEach((columns, pi) => {
     const page = doc.addPage([W, H])
@@ -254,10 +257,10 @@ export async function buildPdf(c: Checklist, logoUrl?: string): Promise<Uint8Arr
     const title = wrap(parseMarkup(c.title), fonts, 12, (right - left) / 2, { bold: true })
     drawLines(page, title.slice(0, 1), 0, hMid + 6.9, 12, BLACK, 'right', (W + lineWidth(title[0] ?? [])) / 2)
     const revWidth = fonts.regular.widthOfTextAtSize(rev, 10.5)
-    drawLines(page, [[{ text: rev, font: fonts.regular, size: 10.5, rise: 0, width: revWidth }]], 0, hMid + 6, 10.5, BLACK, 'right', right)
-    if (draftMark) {
-      const w = fonts.bold.widthOfTextAtSize(draftMark, 10.5)
-      drawLines(page, [[{ text: draftMark, font: fonts.bold, size: 10.5, rise: 0, width: w }]], 0, hMid + 6, 10.5, DRAFT_RED, 'right', right - revWidth)
+    drawLines(page, [[{ text: rev, font: fonts.regular, size: 10.5, rise: 0, width: revWidth }]], 0, hMid + (above ? 0 : 6), 10.5, BLACK, 'right', right)
+    if (markText) {
+      const w = fonts.bold.widthOfTextAtSize(markText, 10.5)
+      drawLines(page, [[{ text: markText, font: fonts.bold, size: 10.5, rise: 0, width: w }]], 0, hMid + (above ? 12 : 6), 10.5, DRAFT_RED, 'right', above ? right : right - revWidth)
     }
 
     // Columns.
@@ -287,7 +290,7 @@ export async function buildPdf(c: Checklist, logoUrl?: string): Promise<Uint8Arr
   return doc.save()
 }
 
-export async function exportPdf(c: Checklist, logo?: string): Promise<void> {
+export async function exportPdf(c: PrintableChecklist, logo?: string): Promise<void> {
   const bytes = await buildPdf(c, logo)
   const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }))
   const a = Object.assign(document.createElement('a'), { href: url, download: safeFilename(c.title).replace(/\.json$/, '.pdf') })
