@@ -89,7 +89,7 @@ export function setRevision(r: Revision, revision: number, date: string) {
   r.revisionDatePinned = true
 }
 
-/** Text for the printed header, e.g. "2026-11-27, v5". */
+/** Date and version in one text, e.g. "2026-11-27, v5". */
 export const revisionText = (r: Revision) => [r.revisionDate, `v${r.revision}`].filter(Boolean).join(', ')
 
 /** The red mark in the printed header of anything that is not the current released revision. */
@@ -101,7 +101,7 @@ export const revisionMark = (c: PrintableChecklist): '' | 'DRAFT' | 'SUPERSEDED'
 /** Whether two revisions say the same. Ids and the time of the last change don't count. */
 export function sameContent(a: Revision, b: Revision, withDate = true): boolean {
   const key = (r: Revision) => JSON.stringify([
-    r.title, r.aircraft ?? '', r.description ?? '', r.effectivity ?? '', withDate ? (r.revisionDate ?? '') : '',
+    r.title, r.aircraft ?? '', r.description ?? '', r.effectivity ?? '', r.safetyClass ?? '', withDate ? (r.revisionDate ?? '') : '',
     r.sections.map((s) => [s.title, s.style ?? 'normal', s.items.map((i) => [i.kind, i.text, i.expected ?? '', i.type ?? '', i.indent ?? 0])]),
   ])
   return key(a) === key(b)

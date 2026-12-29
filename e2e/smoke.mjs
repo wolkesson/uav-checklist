@@ -4,6 +4,7 @@
 // does not send it, Cloudflare does). Usage: npm run e2e  (builds first)
 import { chromium, devices } from 'playwright'
 import { spawn } from 'node:child_process'
+import { bullet, cell, fakeDocx, p as para, row, table, title } from './fake-docx.ts'
 import { readFileSync } from 'node:fs'
 import { guardNetwork, isInBrowser, NO_DNS_ARGS } from './network-guard.mjs'
 
@@ -16,8 +17,9 @@ const csp = readFileSync(new URL('../public/_headers', import.meta.url), 'utf8')
 const SVG = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 50" onload="alert(1)"><script>alert(2)</script><rect width="200" height="50" fill="#1f6feb"/><circle cx="25" cy="25" r="18" fill="#ffc72c"/></svg>')
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DwnwEIGAEAHPAD/dK8i6IAAAAASUVORK5CYII=', 'base64')
 
-const server = spawn('npx', ['vite', 'preview', '--port', String(PORT), '--host', '127.0.0.1', '--strictPort'], {
-  stdio: 'ignore', shell: process.platform === 'win32',
+// Vite is started directly, not through npx and a shell: on Windows kill() would leave it running.
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--host', '127.0.0.1', '--strictPort'], {
+  stdio: 'ignore',
 })
 const fail = (msg) => { console.error('FAIL:', msg); process.exitCode = 1 }
 
@@ -110,7 +112,7 @@ try {
   await page.getByRole('menuitem', { name: 'Logo' }).click()
   const logoDlg = page.getByRole('dialog', { name: 'Logo', exact: true })
   await logoDlg.waitFor({ timeout: 3000 }).catch(() => fail('Logo in the app menu did not open its dialog'))
-  const logoBtn = (action) => logoDlg.getByRole('button', { name: `Logo (printed header) ${action}` })
+  const logoBtn = (action) => logoDlg.getByRole('button', { name: `Logo ${action}` })
   if (!(await logoBtn('Click to upload').count())) fail('logo upload area missing')
   await logoDlg.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG })
   await logoDlg.locator('.logo-pick img').waitFor({ timeout: 5000 }).catch(() => fail('logo upload did not show the logo'))
@@ -522,6 +524,76 @@ try {
   await page.keyboard.press('Escape')
   if (!(await page.locator('header').getByRole('button', { name: /^Switch to (dark|light) mode$/ }).count())) fail('the light switch should stay in the header')
   if (await page.getByRole('button', { name: 'Add to Home Screen' }).count()) fail('Add to Home Screen should only show on iOS')
+
+  // Word import: one file at a time, reviewed before anything is saved (invented content only).
+  {
+    const word = (name, header) => ({
+      name, mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      buffer: Buffer.from(fakeDocx(table('Black', row(title('Before flight')), row('Lens\tCLEAN'), row(cell(para('Limits') + bullet('Range\tSET'))), row(cell('Go on\tHOLD', '92D050'))),
+        { header, logo: PNG, comments: 'Ask Kim about this' })),
+    })
+    const chooseFiles = async (...files) => {
+      await page.getByRole('button', { name: 'Menu', exact: true }).click()
+      const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('menuitem', { name: 'Import checklists' }).click()])
+      await fc.setFiles(files)
+    }
+    const review = page.getByRole('heading', { name: 'Review Word import' })
+    const importWord = async (file) => {
+      await chooseFiles(file)
+      await review.waitFor({ timeout: 5000 }).catch(() => fail('Word import review did not open'))
+    }
+    const cards = await page.locator('.card').count()
+    await chooseFiles({ name: 'bad.docx', mimeType: '', buffer: Buffer.from('not a Word file') })
+    await page.getByRole('alert').filter({ hasText: 'bad.docx' }).waitFor({ timeout: 5000 }).catch(() => fail('unreadable Word file not reported'))
+    await chooseFiles(word('one.docx', '\tWORD-1\tv1'), word('two.docx', '\tWORD-2\tv1'))
+    await page.getByRole('alert').filter({ hasText: 'one Word file at a time' }).waitFor({ timeout: 5000 }).catch(() => fail('choosing two Word files should say to choose one'))
+    if ((await review.count()) || (await page.locator('.card').count()) !== cards) fail('choosing two Word files should import neither')
+    await importWord(word('one.docx', '\tWORD-1\tK4\tv4'))
+    if (await page.getByRole('alert').count()) fail('an earlier import error should go away')
+    if (!(await page.getByText('Ask Kim about this').isVisible())) fail('Word comment not listed in the review')
+    if (!(await page.getByRole('img', { name: 'Logo from the Word file' }).evaluate((img) => img.src.startsWith('data:image/png') && img.naturalWidth > 0))) fail('logo from the Word file not shown')
+    if ((await page.getByLabel('Class', { exact: true }).inputValue()) !== 'K4') fail('class not read from the Word header')
+    await page.getByLabel('Only rows to check (1)').check()
+    if ((await page.locator('.rows li').count()) !== 1) fail('filter should show only the uncertain row')
+    await page.getByRole('combobox', { name: 'Item type of Go on' }).selectOption('note')
+    await page.getByLabel('Title').fill('Word one')
+    await page.getByRole('button', { name: 'Import as draft' }).click()
+    await page.locator('.card').filter({ hasText: 'Word one' }).waitFor({ timeout: 3000 }).catch(() => fail('the Word checklist was not imported'))
+    // The logo in the Word file never replaces the user's own without asking.
+    const wordLogo = page.getByRole('status').filter({ hasText: 'An imported file has another logo' })
+    await wordLogo.waitFor({ timeout: 3000 }).catch(() => fail('another logo in a Word file should ask which one to use'))
+    await wordLogo.getByRole('button', { name: 'Choose logo' }).click()
+    const wordPick = page.getByRole('dialog', { name: 'Choose one logo' })
+    if (!(await wordPick.getByRole('radio', { name: 'From Word one' }).count())) fail('the logo from the Word file is not offered')
+    if (!(await wordPick.getByRole('radio', { name: 'Current logo' }).isChecked())) fail('the current logo should be preselected after a Word import')
+    await wordPick.getByRole('button', { name: 'Use this logo' }).click()
+    await importWord(word('two.docx', '\tWORD-2\tv1'))
+    await page.goBack() // Back cancels
+    await page.getByRole('heading', { name: 'Checklists' }).waitFor({ timeout: 3000 }).catch(() => fail('Back did not leave the Word review'))
+    if ((await page.locator('.card').count()) !== cards + 1) fail('exactly one Word checklist should have been imported')
+    // A reload during the review saves nothing and returns to the list.
+    await importWord(word('three.docx', '\tWORD-3\tv1'))
+    await page.reload()
+    await page.getByRole('heading', { name: 'Checklists' }).waitFor({ timeout: 3000 }).catch(() => fail('reload during the Word review did not return to the list'))
+    if ((await page.locator('.card').count()) !== cards + 1) fail('a reload during the review should not import anything')
+    const imported = page.locator('.card').filter({ hasText: 'Word one' })
+    if (!(await imported.textContent()).includes('v4')) fail('imported Word checklist not saved with its version')
+    await imported.locator('.card-main').click()
+    if ((await page.locator('.run input[type=checkbox]').count()) !== 2) fail('type chosen in the review was not kept, or a heading got a tick box')
+    await page.getByRole('button', { name: 'Checklist actions' }).click()
+    await page.getByRole('menuitem', { name: 'Checklist details' }).click()
+    const dlg = page.getByRole('dialog', { name: 'Checklist details' })
+    await dlg.getByLabel('Class', { exact: true }).fill('K2')
+    await dlg.getByRole('button', { name: 'Close' }).click()
+    await page.getByRole('button', { name: 'Checklist actions' }).click()
+    await page.getByRole('menuitem', { name: 'Print or export PDF / Word' }).click()
+    const head = page.locator('.sheet .page-header').first()
+    await head.waitFor({ timeout: 5000 }).catch(() => fail('print preview of the Word checklist rendered no pages'))
+    if ((await head.locator('.safety-class').textContent()) !== 'K2') fail('class not printed')
+    if (!(await head.evaluate((h) => [...h.querySelectorAll('.rev, .safety-class')].every((e) => e.getBoundingClientRect().bottom <= h.getBoundingClientRect().bottom + 1)))) fail('the class does not fit in the header')
+    await page.goBack()
+    await page.getByRole('heading', { name: 'Checklists' }).waitFor({ timeout: 3000 }).catch(() => fail('Back did not return to the list after printing'))
+  }
 
   // iPhone (not installed): the header offers the steps to add the app to the home screen.
   const ios = await browser.newContext({ ...devices['iPhone 13'] })
@@ -941,7 +1013,7 @@ try {
   if (blocked.length || blockedIos.length) fail(`the app tried to reach the network (blocked): ${[...blocked, ...blockedIos].join(', ')}`)
   await ctx.unrouteAll({ behavior: 'ignoreErrors' })
   await browser.close()
-  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, version label, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG; large logos stored at print size, photos as JPEG, old logos shrunk), print preview, PDF and Word export, Back button, data safety (unreadable or newer data kept, storage full warning, back up all and restore by import), revision history (draft beside the released version, changes and note on release, old revisions read-only and printed as SUPERSEDED, going back, deleting a draft, import never replaces a released version), strict import (whole file or nothing, specific errors, SVG logos cleaned), one logo for all checklists (choice between older logos, never replaced by an import), app menu, light switch, fields at least 16 px on phones (no iOS zoom), home screen icons and iOS Add to Home Screen, CSP applied)')
+  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, version label, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG; large logos stored at print size, photos as JPEG, old logos shrunk), print preview, PDF and Word export, Back button, data safety (unreadable or newer data kept, storage full warning, back up all and restore by import), revision history (draft beside the released version, changes and note on release, old revisions read-only and printed as SUPERSEDED, going back, deleting a draft, import never replaces a released version), strict import (whole file or nothing, specific errors, SVG logos cleaned), one logo for all checklists (choice between older logos, never replaced by an import), Word import with review, class printed, app menu, light switch, fields at least 16 px on phones (no iOS zoom), home screen icons and iOS Add to Home Screen, CSP applied)')
 } finally {
   server.kill()
 }

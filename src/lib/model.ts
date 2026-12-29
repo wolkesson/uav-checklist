@@ -3,7 +3,7 @@
  * files, so changes must bump SCHEMA_VERSION and add a migration in upgrade()
  * and a check for imported files in import.ts.
  */
-export const SCHEMA_VERSION = 9
+export const SCHEMA_VERSION = 10
 export const FILE_KIND = 'uav-checklist'
 
 /**
@@ -121,7 +121,7 @@ export interface Revision {
   description?: string
   revision: number
   /**
-   * Date shown next to the revision in the printed header, YYYY-MM-DD. Set automatically:
+   * Date of the revision, printed in the footer, YYYY-MM-DD. Set automatically:
    * a draft's date follows its edits; releasing fixes it to the release day.
    */
   revisionDate?: string
@@ -134,6 +134,8 @@ export interface Revision {
   revisionDatePinned?: boolean
   /** Footer text on every printed page, e.g. aircraft and app versions it applies to. */
   effectivity?: string
+  /** Safety classification of the aircraft, e.g. "K2" (similar to the C classes of commercial drones). Printed; plain text. */
+  safetyClass?: string
   /** What changed in this revision, written when it was released (optional). */
   changeNote?: string
   updatedAt: string
@@ -292,6 +294,8 @@ export function upgrade(data: RawData): void {
   }
   // v8 -> v9: optional draft, history and changeNote beside the current revision. No change to old data;
   // the bump makes older app versions refuse files whose history or draft they would lose.
+  // v9 -> v10: optional `safetyClass`. No change to old data; the bump makes older app
+  // versions refuse newer files, as they would drop the class without saying so.
 }
 
 /** Removes the logos from the checklists and returns the different ones, with who used them. */

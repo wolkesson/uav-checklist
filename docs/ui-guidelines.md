@@ -79,7 +79,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   **Alt + Arrow Up / Down** moves the row.
   A row left empty is removed.
 - **Tap a section heading** to edit its title and box style; its ⋯ menu moves it, the red button deletes it.
-- Title, aircraft, description, effectivity and revision are in **Checklist details** (⋯ menu,
+- Title, aircraft, description, class, additional footer and revision are in **Checklist details** (⋯ menu,
   or tap the title in edit mode). A new checklist opens with this dialog.
 - Every change can be undone (Undo, this session). Deleting an item or a section still always asks
   (`ConfirmDialog`), since a delete button is easy to hit by mistake.
@@ -95,6 +95,17 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - Tapping the checklist itself runs it. On narrow screens (≤ 520 px) that is the only Run control.
 - Under the list: *Saved in this browser only. Last backup: …*. **Back up all checklists** (app menu) saves one file
   with every checklist; Import restores it.
+
+## Importing Word files
+- Word shows how things look, not what they mean, so a Word file is **always reviewed before it is
+  saved** (`WordImportReview.svelte`), one file at a time: choosing several
+  imports none of them and says why (JSON files can be several). Leaving the review saves nothing.
+- **Nothing is lost silently.** *Not imported or changed* (amber, first) lists what may be missing or
+  different: tracked changes, comments, pictures, words not found in the result. *Good to know* (blue)
+  lists harmless differences.
+- **Guesses are flagged on their row** (amber bar, `TriangleAlert`) with the reason and an item type
+  dropdown to correct them; *Only rows to check* hides the rest.
+- The result is always a **Draft**.
 
 ## Saved data
 - **Never lose data silently.** Problems with saved data show a red banner (`StorageBanner.svelte`, `TriangleAlert`)
@@ -206,7 +217,8 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Move up / down | `ArrowUp` / `ArrowDown` |
   | Draft / Released | `LockOpen` / `Lock` |
   | Edit version and date | `Pen` |
-  | Warning in dialogs | `TriangleAlert` |
+  | Warning in dialogs, row to check in the Word review | `TriangleAlert` |
+  | Good to know (Word review) | `Info` |
   | Switch to dark / light mode | `Moon` / `Sun` |
   | Add to Home Screen (iOS only, app menu) | `SquarePlus` |
   | Abort note (when running) | `OctagonX` |

@@ -132,3 +132,13 @@ describe('schema v6 -> v7 (indent separate from type, yellow note is Caution)', 
     expect(items[1]).not.toHaveProperty('type')
   })
 })
+
+describe('schema v9 -> v10 (class)', () => {
+  it('loads v9 files unchanged and keeps the class in new ones', () => {
+    const c = { id: 'a', title: 'T', revision: 1, status: 'draft', updatedAt: '', sections: [] }
+    const file = (schemaVersion: number, extra = {}) => JSON.stringify({ kind: 'uav-checklist', schemaVersion, exportedAt: '', checklists: [{ ...c, ...extra }] })
+    expect(parseFile(file(9)).checklists).toEqual([c])
+    expect(parseFile(file(10, { safetyClass: 'K2' })).checklists[0].safetyClass).toBe('K2')
+    expect(() => parseFile(file(10, { safetyClass: 2 }))).toThrow('"safetyClass" must be text')
+  })
+})

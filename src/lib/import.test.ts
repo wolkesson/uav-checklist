@@ -15,7 +15,7 @@ const svg = (body: string, attrs = '') => `<svg ${NS} width="200" height="50" ${
 /** A checklist that uses every field of the model. */
 const full = (id = 'full'): Checklist => ({
   id, title: 'Full', aircraft: 'Quad', description: 'All fields', revision: 3, revisionDate: '2026-02-28',
-  status: 'released', revisionDatePinned: true, effectivity: 'App 1.2', print: { paper: 'Letter', columns: 1 },
+  status: 'released', revisionDatePinned: true, effectivity: 'App 1.2', safetyClass: 'K2', print: { paper: 'Letter', columns: 1 },
   updatedAt: '2026-02-28T10:00:00.000Z',
   sections: [
     { id: 's1', title: 'Pre-flight', style: 'emergency', items: [
@@ -68,6 +68,7 @@ describe('every schema version', () => {
     [7, old({ kind: 'note', type: 'warning' }, { status: 'draft' }), { sections: [{ items: [{ type: 'warning' }] }] }],
     [8, old({ kind: 'note', type: 'warning' }, { status: 'draft' }), { sections: [{ items: [{ type: 'warning' }] }] }],
     [9, old({ kind: 'note', type: 'warning' }, { status: 'draft' }), { sections: [{ items: [{ type: 'warning' }] }] }],
+    [10, old({}, { status: 'draft', safetyClass: 'K1' }), { safetyClass: 'K1' }],
   ]
   it('is covered here', () => expect(cases.map(([v]) => v)).toEqual(Array.from({ length: SCHEMA_VERSION }, (_, i) => i + 1)))
   it.each(cases)('imports schema v%i', (version, checklist, expected) => {

@@ -69,7 +69,12 @@ export function layout(sections: MeasuredSection[], o: LayoutOptions): Page[] {
       }
 
       // Never leave a title or a continuation with fewer than 2 rows at the bottom of a column.
-      const minNeed = head + sum(s.items, i, i + Math.min(2, n - i))
+      // The first row keeps its bullets with it too, if a column can hold them.
+      let group = i + 1
+      while (group < n && s.levels[group] === 1) group++
+      const two = head + sum(s.items, i, Math.min(i + 2, n))
+      const whole = head + sum(s.items, i, group)
+      const minNeed = whole <= o.columnHeight ? Math.max(two, whole) : two
       const fitsInEmptyColumn = s.border + s.title + sum(s.items, 0, n) <= o.columnHeight
       const unsplittable = first && fitsInEmptyColumn && (n <= keepTogether || s.keepTogether)
       if (used > 0 && (unsplittable || minNeed > avail)) {
@@ -82,8 +87,11 @@ export function layout(sections: MeasuredSection[], o: LayoutOptions): Page[] {
       let h = head
       while (k < n && h + s.items[k] <= avail) h += s.items[k++]
       if (k === i) k = i + 1
-      // Don't split inside a bullet group: move the break back to before its parent item.
-      while (k > i + 1 && k < n && s.levels[k] === 1) k--
+      // Don't split inside a bullet group: move the break back to before its parent item. A group
+      // that is taller than a column is split where the column ends.
+      let cut = k
+      while (cut > i && cut < n && s.levels[cut] === 1) cut--
+      if (cut > i) k = cut
 
       col.push({ section: si, from: i, to: k, showTitle: first })
       i = k

@@ -5,6 +5,7 @@ import { chromium } from 'playwright'
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
+import { fakeDocx, row, table, title } from './fake-docx.ts'
 import { guardNetwork, isInBrowser, NO_DNS_ARGS } from './network-guard.mjs'
 
 const FILE = pathToFileURL(resolve('dist-single/uav-checklist.html')).href
@@ -77,6 +78,13 @@ try {
   await page.goto(FILE)
   await page.getByText('Saved from file').first().waitFor({ timeout: 3000 }).catch(() => fail('a new checklist was not kept after reopening the file'))
 
+  // Word import works from the single file too (its reader is loaded on demand elsewhere).
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('menuitem', { name: 'Import checklists' }).click()])
+  await chooser.setFiles({ name: 'w.docx', mimeType: '', buffer: Buffer.from(fakeDocx(table('Black', row(title('Start')), row('Lens\tCLEAN')), { header: 'WORD-1\tK2' })) })
+  await page.getByRole('button', { name: 'Import as draft' }).click({ timeout: 5000 }).catch(() => fail('Word import did not open the review'))
+  await page.locator('.card').filter({ hasText: 'WORD-1' }).waitFor({ timeout: 3000 }).catch(() => fail('Word checklist was not imported'))
+
   if (blocked.length) fail(`the single file tried to reach the network (blocked): ${blocked.join(', ')}`)
   if (errors.length) fail(`page errors: ${errors.join(' | ')}`)
 } catch (e) {
@@ -84,4 +92,4 @@ try {
 } finally {
   await browser.close()
 }
-if (!process.exitCode) console.log('single-file test passed (opened from file://, CSP meta tag, no requests, inlined fonts, run, JSON / PDF / Word export, Back, saved after reopening)')
+if (!process.exitCode) console.log('single-file test passed (opened from file://, CSP meta tag, no requests, inlined fonts, run, JSON / PDF / Word export, Word import, Back, saved after reopening)')

@@ -35,9 +35,9 @@ describe('diffRevisions', () => {
   })
   it('compares details and sections', () => {
     const a = rev('A: a')
-    const b: Revision = { ...rev('A: a', 'B: b'), aircraft: 'Quad' }
+    const b: Revision = { ...rev('A: a', 'B: b'), aircraft: 'Quad', safetyClass: 'K2' }
     b.sections[0].style = 'green'
-    expect(kinds(a, b)).toEqual(['changed Aircraft/Quad', 'changed Box style of A/Procedure', 'added Section/B', 'added B/b'])
+    expect(kinds(a, b)).toEqual(['changed Aircraft/Quad', 'changed Class/K2', 'changed Box style of A/Procedure', 'added Section/B', 'added B/b'])
     expect(kinds(b, a)).toContain('removed Section/B')
   })
 })

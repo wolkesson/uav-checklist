@@ -21,7 +21,7 @@ export function checklistFile(c: Checklist, what: 'current' | 'history' | 'draft
 /** Fields always in this order, so a file changes only where the checklist did (it can be kept in git). */
 const FIELD_ORDER = [
   'id', 'kind', 'schemaVersion', 'exportedAt', 'logo', 'logoChoices', 'checklists',
-  'title', 'aircraft', 'description', 'effectivity', 'revision', 'revisionDate', 'revisionDatePinned', 'status', 'changeNote', 'updatedAt', 'print',
+  'title', 'aircraft', 'safetyClass', 'description', 'effectivity', 'revision', 'revisionDate', 'revisionDatePinned', 'status', 'changeNote', 'updatedAt', 'print',
   'style', 'type', 'indent', 'text', 'expected', 'sections', 'items', 'draft', 'history',
 ]
 const place = (k: string) => (FIELD_ORDER.indexOf(k) + 1 || FIELD_ORDER.length + 1)

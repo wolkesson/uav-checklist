@@ -98,7 +98,7 @@
       <h2 id="{uid}-title">Logo</h2>
       <p class="hint">Printed on every checklist, and included in exported files.</p>
       <div class="logo-col">
-        <span class="label" id="{uid}-logo">Logo (printed header)</span>
+        <span class="label" id="{uid}-logo">Logo</span>
         <div class={['logo-drop', { 'has-logo': !!app.logo }]} style={box}>
           <button type="button" class="logo-pick" aria-labelledby="{uid}-logo {uid}-logo-action" onclick={() => logoInput?.click()}>
             {#if app.logo}

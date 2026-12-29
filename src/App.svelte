@@ -8,6 +8,8 @@
   import ChecklistList from './lib/components/ChecklistList.svelte'
   import ChecklistRunner from './lib/components/ChecklistRunner.svelte'
   import PrintView from './lib/print/PrintView.svelte'
+  import WordImportReview from './lib/components/WordImportReview.svelte'
+  import { clearWordImport, isWordFile, loadWordFile, wordImport } from './lib/wordImport.svelte'
   import { formatHash, parseHash, type View } from './lib/route'
   import IconButton from './lib/components/IconButton.svelte'
   import { DatabaseBackup, ImageUp, Menu, Moon, Plus, SquarePlus, Sun, Upload } from '@lucide/svelte'
@@ -25,7 +27,12 @@
   // Opening a checklist view from the list pushes one history entry; moving between
   // edit/run/print replaces it. So browser Back always returns to the list.
   const url = (v: View) => location.pathname + location.search + formatHash(v)
-  const start = parseHash(location.hash)
+  let start = parseHash(location.hash)
+  // Reloaded during a Word import: nothing was saved and the files are gone, so back to the list.
+  if (start.name === 'import') {
+    start = { name: 'list' }
+    history.replaceState(null, '', url(start))
+  }
   // A view opened directly (bookmark/reload without our state) gets a list entry under it.
   if (start.name !== 'list' && !history.state?.fromList) {
     history.replaceState(null, '', url({ name: 'list' }))
@@ -34,11 +41,15 @@
   let view = $state<View>(start)
   // A checklist just created with New checklist: its details open first.
   let freshId = $state<string | null>(null)
-  window.addEventListener('popstate', () => { view = parseHash(location.hash); if (view.name === 'list') freshId = null })
+  window.addEventListener('popstate', () => { 
+    view = parseHash(location.hash)
+    if (view.name === 'list') freshId = null
+    if (view.name !== 'import') clearWordImport() // Back during the review cancels it
+  })
 
   const current = $derived.by(() => {
     const v = view
-    return v.name === 'list' ? undefined : app.checklists.find((c) => c.id === v.id)
+    return v.name === 'list' || v.name === 'import' ? undefined : app.checklists.find((c) => c.id === v.id)
   })
   // App menu (☰ in the header): the actions that aren't about one checklist (docs/ui-guidelines.md).
   let importInput: HTMLInputElement | undefined = $state()
@@ -56,17 +67,22 @@
     const notes: string[] = []
     // Each file is imported whole or not at all; a bad file does not stop the others.
     const errors: string[] = []
-    for (const f of [...(input.files ?? [])]) {
+    const files = [...(input.files ?? [])]
+    input.value = ''
+    for (const f of files.filter((f) => !isWordFile(f))) {
       try {
         notes.push(...await importFile(await readChecklistFile(f), (m) => draftDialog!.ask(m)))
       } catch (err) {
         errors.push(`“${f.name}” was not imported. ${(err as Error).message}`)
       }
     }
+    // A Word file is reviewed before it is saved, one at a time.
+    const wordError = await loadWordFile(files.filter(isWordFile))
+    if (wordError) errors.push(wordError)
     importError = errors.join('\n')
     importNotes = notes
-    input.value = ''
-    if (view.name !== 'list') go({ name: 'list' }) // show what was imported (or why not)
+    if (wordImport.current) go({ name: 'import' })
+    else if (view.name !== 'list') go({ name: 'list' }) // show what was imported (or why not)
   }
   const menuItems: MenuItem[] = [
     { label: 'New checklist', icon: Plus, onselect: newChecklist },
@@ -98,7 +114,7 @@
   <IconButton icon={theme.current === 'dark' ? Sun : Moon} tipAlign="end"
     label={theme.current === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'} onclick={toggleTheme} />
   <MenuButton label="Menu" icon={Menu} items={menuItems} />
-  <input bind:this={importInput} type="file" accept=".json,application/json" multiple hidden onchange={onImport}
+  <input bind:this={importInput} type="file" accept=".json,application/json,.docx,.doc" multiple hidden onchange={onImport}
     aria-label="Import checklists" />
 </header>
 
@@ -115,6 +131,8 @@
       onEditing={(on) => go(on ? { name: 'edit', id: current.id } : { name: 'run', id: current.id, rev: current.draft && 'draft' })}
       onOpen={(rev) => go({ name: 'run', id: current.id, rev })}
       onPrint={(rev) => go({ name: 'print', id: current.id, rev })} />
+  {:else if view.name === 'import' && wordImport.current}
+    <WordImportReview {importError} onDone={() => go({ name: 'list' })} />
   {:else}
     <ChecklistList
       {importError}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { contentOf, deleteDraft, draftEdited, draftOf, findRevision, isDraft, mergeRevisions, printable, release, revisionMark, revisionText, setRevision, startNewDraft, useOtherDraft } from './revision'
+import { sameContent, contentOf, deleteDraft, draftEdited, draftOf, findRevision, isDraft, mergeRevisions, printable, release, revisionMark, revisionText, setRevision, startNewDraft, useOtherDraft } from './revision'
 import { newChecklist, type Checklist } from './model'
 import { parseFile, toFile } from './io'
 
@@ -176,5 +176,13 @@ describe('importing revisions of a checklist that is already here', () => {
     const { checklist, notes } = mergeRevisions(list(5, 6), draftOnly(list(5, 5, 'old')))
     expect(numbers(checklist)).toEqual({ current: 6, history: [5], draft: undefined })
     expect(notes).toEqual(['draft v6 in the file was not imported, as v6 is already released'])
+  })
+})
+
+describe('sameContent', () => {
+  it('counts another class as another content', () => {
+    const r = contentOf(released())
+    expect(sameContent(r, { ...r })).toBe(true)
+    expect(sameContent(r, { ...r, safetyClass: 'K2' })).toBe(false)
   })
 })

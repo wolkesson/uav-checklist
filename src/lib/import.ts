@@ -185,6 +185,7 @@ function revisionFields(where: string): Fields<Revision> {
     status: optional(oneOf<NonNullable<Checklist['status']>>('draft', 'released')),
     revisionDatePinned: optional(flag),
     effectivity: optional(text),
+    safetyClass: optional(text),
     changeNote: optional(text),
     updatedAt: timestamp,
     sections: (sections) => readList(sections, where, 'section', new Set(), (s, at) => read(s, at, section)),

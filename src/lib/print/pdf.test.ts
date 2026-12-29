@@ -1,8 +1,8 @@
-import { describe, expect, it } from 'vitest'
-import { PDFDocument } from 'pdf-lib'
+import { describe, expect, it, vi } from 'vitest'
+import { PDFDocument, PDFPage } from 'pdf-lib'
 import { buildPdf } from './pdf'
 import { parseFile } from '../io'
-import { newId, type Checklist } from '../model'
+import { newId, type Checklist, type PrintableChecklist } from '../model'
 import sample from '../../../samples/quadcopter-basic.json'
 
 // 2x1 px PNG, generated, so no real logo is ever needed in the repo.
@@ -42,5 +42,61 @@ describe('PDF export', () => {
     const items = Array.from({ length: 150 }, (_, i) => item(`Item ${i}`))
     const c: Checklist = { id: 'y', title: 'Long', revision: 1, updatedAt: '', sections: [{ id: 's', title: 'All', items }] }
     expect((await PDFDocument.load(await buildPdf(c, PNG))).getPageCount()).toBeGreaterThan(1)
+  })
+
+  /** What is drawn as text, piece by piece, and the number of shapes. */
+  async function drawn(c: Partial<PrintableChecklist>) {
+    const text = vi.spyOn(PDFPage.prototype, 'drawText')
+    const shape = vi.spyOn(PDFPage.prototype, 'drawSvgPath')
+    try {
+      const bytes = await buildPdf({ id: 'z', title: 'T', revision: 7, revisionDate: '2026-02-03', updatedAt: '', sections: [], ...c })
+      return { bytes, shapes: shape.mock.calls.length, text: text.mock.calls.map(([t, o]) => ({ t, x: o!.x!, size: o!.size!, y: o!.y!, font: o!.font! })) }
+    } finally { text.mockRestore(); shape.mockRestore() }
+  }
+
+  it('prints arrows, minus, ticks and the pause sign instead of "?"', async () => {
+    const { text, shapes } = await drawn({ sections: [{ id: 's', title: 'Switch', items: [item('\u2191 \u2212 \u2193', { expected: 'HOLD \u23F8\uFE0Ffor 2 s' }), item('\u2713 [\u2191]'), item('\u4E2D')] }] })
+    const all = text.map((x) => x.t)
+    expect(all.filter((t) => t === '\u2191')).toHaveLength(2)
+    expect(all).toEqual(expect.arrayContaining(['\u2212', '\u2193', '\u2713']))
+    expect(shapes).toBe(1)
+    expect(all.filter((t) => t.includes('?'))).toEqual(['?']) // only the Chinese character
+  })
+
+  it('breaks a web address that is wider than the column', async () => {
+    const url = 'https://maps.example.com/a-very-long-folder-name/another-long-folder-name/file-name-that-goes-on.html'
+    const { text } = await drawn({ print: { paper: 'A5', columns: 2 }, sections: [{ id: 's', title: 'Maps', items: [item(`From: ${url}`, { expected: '' })] }] })
+    const parts = text.filter((x) => x.size === 10 && x.t !== 'From:')
+    expect(parts.map((x) => x.t).join('')).toBe(url)
+    for (const x of parts) expect(x.x + x.font.widthOfTextAtSize(x.t, x.size)).toBeLessThan(148 / 2 * 72 / 25.4)
+  })
+
+  it('wraps a wide answer rather than breaking an ordinary word', async () => {
+    const { text } = await drawn({ print: { paper: 'A5', columns: 2 }, sections: [{ id: 's', title: 'Radio', style: 'emergency', items: [item('Electromagnetic interference', { expected: 'Continue by hand until landed' })] }] })
+    expect(text.map((x) => x.t)).toEqual(expect.arrayContaining(['Electromagnetic', 'interference']))
+  })
+
+  it('leaves the full space after a comma', async () => {
+    const { text } = await drawn({ sections: [{ id: 's', title: 'Weather', items: [item('Temp, Wind', { expected: '' })] }] })
+    const [a, b] = ['Temp,', 'Wind'].map((t) => text.find((x) => x.t === t)!)
+    const drawnWidth = [...a.t].reduce((w, ch) => w + a.font.widthOfTextAtSize(ch, a.size), 0)
+    expect(b.x - a.x - drawnWidth).toBeCloseTo(a.font.widthOfTextAtSize(' ', a.size), 5)
+  })
+
+  it('prints DRAFT and version in the header, date and page in the footer, and the additional footer above', async () => {
+    const { text } = await drawn({ effectivity: 'App 1.2' })
+    const y = (t: string) => text.find((x) => x.t === t)!.y
+    for (const t of ['2026-02-03', 'Page']) expect(y(t)).toBeLessThan(40)
+    expect(y('App')).toBeGreaterThan(y('2026-02-03'))
+    expect(y('App')).toBeLessThan(60)
+    expect(y('DRAFT')).toBeGreaterThan(500)
+    expect(y('DRAFT')).toBe(y('v7'))
+    // Level with the title; with a class above it, a little lower.
+    expect(Math.abs(y('v7') - y('T'))).toBeLessThan(1)
+    const both = (await drawn({ safetyClass: 'K2' })).text
+    expect(both.find((x) => x.t === 'v7')!.y).toBeLessThan(both.find((x) => x.t === 'K2')!.y - 10)
+    expect((await drawn({ status: 'released' })).text.map((x) => x.t)).not.toContain('DRAFT')
+    const old = (await drawn({ status: 'released', superseded: true })).text
+    expect(old.find((x) => x.t === 'SUPERSEDED')!.y).toBe(old.find((x) => x.t === 'v7')!.y)
   })
 })

@@ -47,7 +47,7 @@ function movedIds(before: string[], after: string[]): Set<string> {
 
 export function diffRevisions(a: Revision, b: Revision): Change[] {
   const out: Change[] = []
-  const details: [string, keyof Revision][] = [['Title', 'title'], ['Aircraft', 'aircraft'], ['Description', 'description'], ['Effectivity', 'effectivity']]
+  const details: [string, keyof Revision][] = [['Title', 'title'], ['Aircraft', 'aircraft'], ['Class', 'safetyClass'], ['Description', 'description'], ['Additional footer', 'effectivity']]
   for (const [where, k] of details) {
     const [x, y] = [String(a[k] ?? ''), String(b[k] ?? '')]
     if (x !== y) out.push({ kind: 'changed', where, text: y, before: x })

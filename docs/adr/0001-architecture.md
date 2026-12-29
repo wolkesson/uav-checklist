@@ -41,8 +41,8 @@ Date: 2026-11-26 · Status: Accepted
 | Decision | Why |
 |----------|-----|
 | **Print uses one HTML layout**, paginated in JavaScript into fixed-size pages, printed through the browser's print dialog. | What you see in the preview is exactly what prints. Works offline. |
-| **PDF is generated directly** with `pdf-lib` (`src/lib/print/pdf.ts`, loaded on demand), using the same geometry, pagination engine and box styles, and the standard Helvetica fonts. *(Changed 2026-11-27: previously PDF went through the print dialog's "Save as PDF"; the owner wanted a one-click download.)* | One click, no print-dialog settings to get right. Text stays selectable; no fonts to embed. Characters outside the standard fonts' Latin set print as "?". Page breaks can differ slightly from the preview, as the PDF measures text with its own fonts. |
-| **Pagination is our own** (`src/lib/print/layout.ts`): rows are measured, then boxes are flowed into columns and pages. Short (≤ 8 rows) and emergency boxes never split; titles never sit alone at a column bottom; bullet groups stay with their parent. | CSS multi-column cannot repeat headers/footers with page numbers or keep these rules reliably. |
+| **PDF is generated directly** with `pdf-lib` (`src/lib/print/pdf.ts`, loaded on demand), using the same geometry, pagination engine and box styles, and the standard Helvetica fonts. *(Changed 2026-11-27: previously PDF went through the print dialog's "Save as PDF"; the owner wanted a one-click download.)* | One click, no print-dialog settings to get right. Text stays selectable; no fonts to embed. Titles are Helvetica Bold with an outline, to be as heavy as Word's Arial Black. Arrows, maths signs and ticks come from the standard Symbol and Dingbats fonts, and pause, stop, play and record signs are drawn; other characters outside the Latin set print as "?". Page breaks can differ slightly from the preview, as the PDF measures text with its own fonts. |
+| **Pagination is our own** (`src/lib/print/layout.ts`): rows are measured, then boxes are flowed into columns and pages. Short (≤ 8 rows) and emergency boxes never split; titles never sit alone at a column bottom; bullet groups stay with their parent (unless taller than a column). | CSS multi-column cannot repeat headers/footers with page numbers or keep these rules reliably. |
 | **Word export with the `docx` library**, loaded only when used. Rows are single cells with a right-aligned tab for the value, like the original Word template. | Produces an editable .docx that follows the same page size, columns and box styles. Word does its own pagination, so page breaks can differ slightly from the PDF. |
 | **The logo is stored inside each checklist** as a data URL: SVG as it is (cleaned); other images scaled down to the largest size they can print at (the 40 × 10 mm logo box at 600 dpi, 945 × 236 px) and stored as PNG, or as JPEG when that is much smaller and the image has no transparency (photos, gradients). Larger logos stored by older versions or in imported files are shrunk the same way when the app opens them. *(Changed 2026-12-21: before, only the height was limited, to 240 px, and every logo was PNG.)* | Shared checklist files print with the right logo. Customer logos and documents are never committed: `.gitignore` blocks `private/`, `*.docx`, `*.pdf` and image files. |
 
@@ -247,3 +247,28 @@ until the draft was released, a draft could not be dropped, and earlier versions
 the sample
 (37 items) takes about 5 000 characters per revision, of some 5 million in all. Older app versions can't read v9 files and say so. The
 browser's data can be edited by whoever has the device, so the history is a record, not a proof.
+
+---
+
+# ADR 0010: Word import
+
+Date: 2026-12-29 · Status: Accepted
+
+| Decision | Why |
+|----------|-----|
+| **Word files are read in the browser** (`src/lib/word/`, loaded on demand). | Checklists can be confidential and the app never uses the network (ADR 0005). |
+| **Built for one kind of document:** the box-per-phase template (a table per phase, "item, tab or column, answer" rows) and the app's own Word export. | These are the files users have. A general Word converter would guess more and be right less often. |
+| **Meaning comes from the colours as Word resolves them** (cell, paragraph, text and style), not from style names. | The same box is built in several ways in real files, and style names differ. |
+| **Review before saving**, with guesses flagged and losses listed. An independent word count compares the document with the result. | A step missing from a checklist is a safety problem; the user must be told, not find out later. |
+| **Tracked changes are accepted** and listed. | The new text is what Word shows as the final version. |
+| **The safety classification (K1, K2 …) has its own field, Class** (`safetyClass`, schema v10), printed with the checklist and read from the Word header. | It is part of the printed original. It works like the C classes of commercial drones. It is free text, so other classes fit too. Where it is printed may change, so the user interface doesn't say. |
+| **No new dependency:** the browser's `DecompressionStream` and a small XML reader. | Less to ship and update. |
+
+**Consequences:**
+- Not kept, but reported: pictures, step numbers, bullets below the first level, comments and other header text.
+- The file is untrusted (ADR 0007). The reader builds the checklist from plain text only, escapes markup characters
+  in it, limits the size of the file and of each part in it, and stores the logo as an upload would be.
+- A logo in a Word file follows ADR 0008: it never replaces the user's logo without asking.
+- Needs a browser with `DecompressionStream` (Chrome 103, Safari 16.4, Firefox 113 or later); in
+  older ones only the Word import fails, with a message.
+- Tests build their own Word files with invented content (`e2e/fake-docx.ts`), as real ones may not be committed.

@@ -34,7 +34,7 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
 - **Enter** adds the next row, **Escape** closes, **Undo** reverts any change in the session.
 - Reorder by dragging the row (on a phone: hold, then drag), with the arrow buttons, or with Alt + Arrow keys.
   Indented rows move with their parent.
-- Title, aircraft, description and footer text live in **Checklist details**. The company logo is the same for all checklists: **Logo** in the ☰ menu.
+- Title, aircraft, description, footer text and class live in **Checklist details**. The company logo is the same for all checklists: **Logo** in the ☰ menu.
 - Revisions: a checklist is a **Draft** until you **Release** it. A released list is locked; editing it starts
   the next draft (v4, v5 …) beside it, and the released version stays in use until the draft is released.
   Drafts can be deleted, and print with *DRAFT* in the header.
@@ -54,8 +54,9 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
 
 <img src="docs/screenshots/print.webp" width="520" align="right" alt="Print preview of an A5 page in two columns, with coloured section boxes for procedures and emergencies">
 
-- A printed layout that matches a classic Word checklist: header with your logo, title, date and revision;
-  boxed sections in black, blue, green or red; striped rows; footer with effectivity and page number.
+- A printed layout that matches a classic Word checklist: header with your logo, title, class, draft mark and version, footer with the date;
+  boxed sections in black, blue, green or red; striped rows; footer with your own text (such as effectivity) and page number. The class (safety
+  classification, such as K2) is printed too, if set.
 - Paper size A5 (default), A4 or Letter, in one or two columns.
 - **Print**, **Export PDF** (a real PDF file) and **Export Word** (.docx with the same geometry, for further editing).
 - The logo can be SVG (stays sharp) or PNG / JPG / GIF. Pictures are stored no larger than they can print
@@ -69,6 +70,9 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
   Files are checked before anything is imported: a file with an error is refused as a whole, with a message that says which
   checklist and what is wrong, and SVG logos are stripped of scripts and links.
   A logo in a file never replaces yours without asking.
+- **Import Word files** (.docx) made with the box-per-phase Word template, or exported by this app. One file
+  at a time, read on your device and shown for review before it is saved: uncertain rows are marked, and tracked changes,
+  comments, pictures and anything else that was not kept are listed. Pictures and step numbers are not imported.
 - **Back up all checklists** (in the ☰ menu) saves every checklist in one file, and the list shows when you
   last did; **Import checklists** restores it. Nothing is lost silently: if saved checklists can't be read (for example, saved by a
   newer version of the app) they are kept untouched and can be exported, and if the browser's storage is
