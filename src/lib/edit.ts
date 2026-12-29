@@ -2,7 +2,7 @@
  * Editing a checklist in place (Run view, edit mode): moving, adding and removing rows, and undo.
  * Pure functions on the data model, so they can be tested without the page.
  */
-import { newItem, type Checklist, type ChecklistItem, type ChecklistSection } from './model'
+import { newItem, type ChecklistItem, type ChecklistSection, type Revision } from './model'
 import { itemUnits, moveBlock, unitOf, type Unit } from './reorder'
 
 /** The rows that move with item i: a top-level item with its indented rows, or one indented row. */
@@ -73,13 +73,13 @@ export function moveSectionBy(sections: ChecklistSection[], sectionId: string, d
 // ---- undo ------------------------------------------------------------------------------------
 
 /** The checklist as undo stores it. The change time is left out: it changes on every edit. */
-export const snapshotOf = (c: Checklist) => JSON.stringify({ ...c, updatedAt: undefined })
+export const snapshotOf = (c: Revision) => JSON.stringify({ ...c, updatedAt: undefined })
 
 /** Puts a stored snapshot back into the (reactive) checklist, keeping its change time. */
-export function restore(c: Checklist, snapshot: string) {
-  const o = JSON.parse(snapshot) as Partial<Checklist>
+export function restore(c: Revision, snapshot: string) {
+  const o = JSON.parse(snapshot) as Partial<Revision>
   const keep = c.updatedAt
-  for (const k of Object.keys(c) as (keyof Checklist)[]) if (!(k in o)) delete c[k]
+  for (const k of Object.keys(c) as (keyof Revision)[]) if (!(k in o)) delete c[k]
   Object.assign(c, o, { updatedAt: keep })
 }
 

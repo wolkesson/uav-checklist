@@ -3,7 +3,7 @@
  * files, so changes must bump SCHEMA_VERSION and add a migration in upgrade()
  * and a check for imported files in import.ts.
  */
-export const SCHEMA_VERSION = 8
+export const SCHEMA_VERSION = 9
 export const FILE_KIND = 'uav-checklist'
 
 /**
@@ -113,8 +113,8 @@ export interface ChecklistSection {
   items: ChecklistItem[]
 }
 
-export interface Checklist {
-  id: string
+/** The content of one revision of a checklist: what a draft changes and a release locks. */
+export interface Revision {
   title: string
   /** Aircraft / platform the list applies to. */
   aircraft?: string
@@ -134,10 +134,28 @@ export interface Checklist {
   revisionDatePinned?: boolean
   /** Footer text on every printed page, e.g. aircraft and app versions it applies to. */
   effectivity?: string
-  print?: PrintSettings
+  /** What changed in this revision, written when it was released (optional). */
+  changeNote?: string
   updatedAt: string
   sections: ChecklistSection[]
 }
+
+/**
+ * A checklist: its current revision, which is run and printed, with the rest beside it (revision.ts,
+ * ADR 0009). The current revision is the latest released one, or a draft if none has been released.
+ */
+export interface Checklist extends Revision {
+  id: string
+  /** How it is printed: the same for every revision, and not locked by a release. */
+  print?: PrintSettings
+  /** The next revision being prepared, if any. Its number is higher than the current one's. */
+  draft?: Revision
+  /** Earlier released revisions, newest first. Never changed. */
+  history?: Revision[]
+}
+
+/** One revision to print (revision.ts, printable). */
+export type PrintableChecklist = Checklist & { superseded?: boolean }
 
 /** A logo to choose from, and the titles of the checklists it came with. */
 export interface LogoChoice { logo: string; usedBy: string[] }
@@ -161,7 +179,8 @@ export interface AppData {
 export interface ChecklistFile extends AppData {
   kind: typeof FILE_KIND
   schemaVersion: number
-  exportedAt: string
+  /** Backups only: a checklist file changes only when the checklist does, which suits version control. */
+  exportedAt?: string
 }
 
 /** Data of any schema version, before it is upgraded and checked. */
@@ -193,6 +212,15 @@ export function assertChecklist(value: unknown): asserts value is Checklist {
   const c = value as Checklist
   if (!c || typeof c !== 'object') throw new Error('Checklist is not an object')
   if (typeof c.id !== 'string' || typeof c.title !== 'string') throw new Error('Checklist needs id and title')
+  assertSections(c)
+  if (c.history !== undefined && !Array.isArray(c.history)) throw new Error(`Bad history in "${c.title}"`)
+  for (const r of [...(c.draft === undefined ? [] : [c.draft]), ...(c.history ?? [])]) {
+    if (!r || typeof r !== 'object' || typeof r.title !== 'string') throw new Error(`Bad revision of "${c.title}"`)
+    assertSections(r)
+  }
+}
+
+function assertSections(c: Revision) {
   if (!Array.isArray(c.sections)) throw new Error(`Checklist "${c.title}" has no sections`)
   for (const s of c.sections) {
     if (typeof s.title !== 'string' || !Array.isArray(s.items)) throw new Error(`Bad section in "${c.title}"`)
@@ -262,6 +290,8 @@ export function upgrade(data: RawData): void {
     if (logos.length === 1) data.logo = logos[0].logo
     else if (logos.length > 1) data.logoChoices = logos
   }
+  // v8 -> v9: optional draft, history and changeNote beside the current revision. No change to old data;
+  // the bump makes older app versions refuse files whose history or draft they would lose.
 }
 
 /** Removes the logos from the checklists and returns the different ones, with who used them. */

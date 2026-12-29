@@ -1,9 +1,9 @@
-import { draftEdited } from './revision'
-import { mergeLogos, newChecklist, type AppData, type Checklist } from './model'
+import { draftEdited, type Merge } from './revision'
+import { mergeLogos, newChecklist, type AppData, type Checklist, type Revision } from './model'
 import { LocalStorageRepository, lastBackup, markBackedUp, requestPersistentStorage } from './storage'
 import { Persistence, type PersistStatus } from './persistence'
 import sample from '../../samples/quadcopter-basic.json'
-import { backupFilename, download, mergeImported, parseFile, safeFilename } from './io'
+import { backupFilename, checklistFile, download, parseFile, planImport, safeFilename } from './io'
 import { shrinkLogo } from './image'
 
 /** Load and save state, shown by StorageBanner.svelte. */
@@ -44,7 +44,7 @@ export const backup = $state({ last: lastBackup() })
 
 /** Downloads one file with every checklist; Import restores it. */
 export function backUpAll() {
-  download($state.snapshot(app), backupFilename())
+  download($state.snapshot(app), backupFilename(), new Date().toISOString())
   backup.last = markBackedUp()
 }
 
@@ -63,22 +63,27 @@ export function removeChecklist(id: string) {
   app.checklists = app.checklists.filter((c) => c.id !== id)
 }
 
-/** Adds the (validated) contents of one file, all in one step. Another logo than the app's becomes a choice. */
-export function importFile(file: AppData) {
+/**
+ * Adds the (validated) contents of one file, all in one step, and returns what it did. Another logo than
+ * the app's becomes a choice. `chooseDraft` rejects to cancel; then nothing is changed.
+ */
+export async function importFile(file: AppData, chooseDraft: (m: Merge) => Promise<Merge>): Promise<string[]> {
+  const { checklists, notes } = await planImport($state.snapshot(app.checklists) as Checklist[], file.checklists, chooseDraft)
   const { logo, logoChoices } = mergeLogos($state.snapshot(app), file)
-  app.checklists = mergeImported(app.checklists, file.checklists)
+  app.checklists = checklists
   app.logo = logo
   app.logoChoices = logoChoices
   void shrinkAppLogo()
+  return notes
 }
 
 /** Downloads one checklist as a file, with the logo. */
-export function exportChecklist(c: Checklist) {
-  download({ checklists: [$state.snapshot(c) as Checklist], logo: app.logo }, safeFilename(c.title))
+export function exportChecklist(c: Checklist, what: 'current' | 'history' | 'draft' = 'current') {
+  download(checklistFile($state.snapshot(c) as Checklist, what, app.logo), safeFilename((what === 'draft' && c.draft ? c.draft : c).title))
 }
 
 /** Call after every change to a checklist. A draft's revision date follows its edits. */
-export function touch(c: Checklist) {
+export function touch(c: Revision) {
   c.updatedAt = new Date().toISOString()
   draftEdited(c)
 }

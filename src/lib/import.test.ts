@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { LIMITS } from './import'
-import { mergeImported, parseFile, readChecklistFile, toFile } from './io'
+import { checklistFile, fileText, parseFile, planImport, readChecklistFile, toFile } from './io'
+import type { Merge } from './revision'
 import { cleanCss, cleanSvg, svgToDataUrl } from './image'
-import { mergeLogos, migrate, newChecklist, newItem, newSection, SCHEMA_VERSION, type Checklist } from './model'
+import { mergeLogos, migrate, newChecklist, newItem, newSection, SCHEMA_VERSION, type Checklist, type Revision } from './model'
 import { LocalStorageRepository } from './storage'
 import sample from '../../samples/quadcopter-basic.json'
 
@@ -66,13 +67,14 @@ describe('every schema version', () => {
     [6, old({ type: 'bullet' }, { status: 'draft', logo: JPEG }), { sections: [{ items: [{ indent: 1 }] }] }],
     [7, old({ kind: 'note', type: 'warning' }, { status: 'draft' }), { sections: [{ items: [{ type: 'warning' }] }] }],
     [8, old({ kind: 'note', type: 'warning' }, { status: 'draft' }), { sections: [{ items: [{ type: 'warning' }] }] }],
+    [9, old({ kind: 'note', type: 'warning' }, { status: 'draft' }), { sections: [{ items: [{ type: 'warning' }] }] }],
   ]
   it('is covered here', () => expect(cases.map(([v]) => v)).toEqual(Array.from({ length: SCHEMA_VERSION }, (_, i) => i + 1)))
   it.each(cases)('imports schema v%i', (version, checklist, expected) => {
     expect(parseFile(file([checklist], version)).checklists[0]).toMatchObject({ title: 'Old', revision: 2, ...expected })
   })
   it('gives readable errors for broken old files too', () => {
-    for (const v of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    for (const v of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
       expect(() => parseFile(file([{ id: 'a', title: 'T', sections: 5 }], v))).toThrow('Checklist 1 ("T"): "sections" must be a list, but is 5.')
       expect(() => parseFile(file([{ id: 'a', title: 'T', updatedAt: 5, sections: [] }], v))).toThrow(/"updatedAt" must be a date and time/)
       expect(() => parseFile(file([null], v))).toThrow('Checklist 1 is not a checklist.')
@@ -166,6 +168,8 @@ describe('limits', () => {
     const quota = 5 * 1024 * 1024 // characters
     const fits = (o: unknown) => Math.ceil(quota / (JSON.stringify(o).length + 1))
     expect(LIMITS.checklists).toBeGreaterThan(fits({ ...newChecklist(''), sections: [] }))
+    const { id: _id, print: _print, ...revision } = newChecklist('')
+    expect(LIMITS.revisions).toBeGreaterThan(fits({ title: '', revision: 1, status: 'released', updatedAt: revision.updatedAt, sections: [] }))
     expect(LIMITS.sections).toBeGreaterThan(fits({ ...newSection(), items: [] }))
     expect(LIMITS.items).toBeGreaterThan(fits(newItem()))
     // Text that takes the most bytes, and lists that grow the most from indenting.
@@ -184,12 +188,19 @@ describe('limits', () => {
 })
 
 describe('merging an import', () => {
-  it('replaces by id, adds the rest at the end and leaves the current list alone', () => {
+  const keepMine = async (m: Merge) => m
+  it('merges by id, adds the rest at the end and leaves the current list alone', async () => {
     const current = [full('a'), full('b')]
     const before = structuredClone(current)
-    const next = mergeImported(current, [{ ...full('c'), title: 'New' }, { ...full('a'), title: 'Replaced' }])
-    expect(next.map((c) => [c.id, c.title])).toEqual([['a', 'Replaced'], ['b', 'Full'], ['c', 'New']])
+    const { checklists, notes } = await planImport(current, [{ ...full('c'), title: 'New' }, { ...full('a'), title: 'Newer', revision: 4 }, full('b')], keepMine)
+    expect(checklists.map((c) => [c.id, c.title, c.revision])).toEqual([['a', 'Newer', 4], ['b', 'Full', 3], ['c', 'New', 3]])
+    expect(notes).toEqual(['“Newer”: v4 is now the current version.', '1 checklist added.', '1 checklist was already here, unchanged.'])
     expect(current).toEqual(before)
+  })
+  it('refuses the whole file before asking anything, if a released version would be replaced', async () => {
+    const mine = [{ ...full('a'), status: 'draft' as const }, full('b')]
+    const file = [{ ...full('a'), status: 'draft' as const, title: 'Other' }, { ...full('b'), title: 'Other' }]
+    await expect(planImport(mine, file, () => { throw new Error('asked') })).rejects.toThrow('v3 is already released here')
   })
 })
 
@@ -335,5 +346,53 @@ describe('one logo for the app (schema v8)', () => {
     const choices = [{ logo: PNG, usedBy: ['A'] }, { logo: JPEG, usedBy: ['B'] }]
     expect(mergeLogos({ logoChoices: choices }, from(PNG)).logoChoices).toEqual([{ logo: PNG, usedBy: ['A', 'Full'] }, choices[1]])
     expect(mergeLogos({}, from(undefined, choices))).toEqual({ logoChoices: choices })
+  })
+})
+
+describe('draft and earlier revisions (schema v9)', () => {
+  const { id: _id, print: _print, ...content } = full()
+  const r = (revision: number, extra: Partial<Revision> = {}): Revision => ({ ...structuredClone(content), revision, ...extra })
+  const all = (): Checklist => ({ ...full(), changeNote: 'Why', draft: r(4, { status: 'draft' }), history: [r(2, { changeNote: 'Old' }), r(1)] })
+  const why = (change: (c: any) => void) => { const c = all(); change(c); return () => parseFile(file([c])) }
+
+  it('round-trips them, in a file and in saved data', () => {
+    expect(parseFile(file([all()])).checklists).toEqual([all()])
+    expect(migrate({ schemaVersion: 9, checklists: [all()] })).toEqual({ checklists: [all()] })
+  })
+  it('checks each as strictly as the current revision, naming it', () => {
+    expect(why((c) => (c.draft.sections[0].items[0].kind = 'x'))).toThrow('Checklist 1 ("Full"), draft, section 1, item 1: "kind" must be')
+    expect(why((c) => (c.history[1].title = 5))).toThrow('Checklist 1 ("Full"), earlier revision 2: "title" must be text')
+    expect(why((c) => (c.history = 'x'))).toThrow('"history" must be a list')
+    expect(why((c) => (c.history[0] = 1))).toThrow('earlier revision 1 is not a revision')
+    expect(why((c) => (c.draft = null))).toThrow('draft is not a revision')
+    expect(why((c) => (c.history = Array(LIMITS.revisions + 1).fill(0)))).toThrow('too many revisions')
+  })
+  it('refuses revisions that contradict each other', () => {
+    expect(why((c) => (c.status = 'draft'))).toThrow('only a released checklist can have a draft')
+    expect(why((c) => (c.draft.revision = 3))).toThrow('must be a draft with a higher version than v3')
+    expect(why((c) => (c.draft.status = 'released'))).toThrow('must be a draft')
+    expect(why((c) => (c.history[0].status = 'draft'))).toThrow('earlier revision 1: is not released')
+    expect(why((c) => (c.history[0].revision = 5))).toThrow('v5 is newer than the current version v3')
+    expect(why((c) => (c.history[0].revision = 1))).toThrow('v1 is in the file more than once')
+  })
+  it('drops such fields from older versions, which did not have them', () => {
+    expect(parseFile(file([{ ...full(), draft: 'x', history: 5, changeNote: 1 }], 8)).checklists).toEqual([full()])
+  })
+  it('does not load saved data the app could not show', () => {
+    expect(() => migrate({ schemaVersion: 9, checklists: [{ ...full(), draft: { title: 'x' } }] })).toThrow('has no sections')
+  })
+
+  it('a file has the current revision only, the history if asked for, or the draft', () => {
+    const [c] = checklistFile(all(), 'current').checklists
+    expect([c.revision, c.draft, c.history]).toEqual([3, undefined, undefined])
+    expect(checklistFile(all(), 'history').checklists[0]).toMatchObject({ history: all().history })
+    expect(checklistFile(all(), 'draft').checklists).toEqual([{ ...full(), revision: 4, status: 'draft' }])
+    for (const what of ['current', 'history', 'draft'] as const) expect(() => parseFile(fileText(toFile(checklistFile(all(), what))))).not.toThrow()
+  })
+  it('an unchanged checklist gives exactly the same file, whatever order its fields were set in', () => {
+    const c = full()
+    const shuffled = Object.fromEntries(Object.entries(c).reverse()) as unknown as Checklist
+    expect(fileText(toFile({ checklists: [shuffled] }))).toBe(fileText(toFile({ checklists: [c] })))
+    expect(fileText(toFile({ checklists: [c] }))).not.toContain('exportedAt')
   })
 })
