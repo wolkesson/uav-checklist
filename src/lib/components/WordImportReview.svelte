@@ -28,8 +28,8 @@
     heading?.focus({ preventScroll: true })
   })
 
-  function accept() {
-    acceptWordImport()
+  async function accept() {
+    await acceptWordImport()
     onDone()
   }
   function cancel() {

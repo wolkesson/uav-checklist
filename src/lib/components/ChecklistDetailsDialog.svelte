@@ -1,6 +1,6 @@
 <script lang="ts">
   import { CircleCheck, FilePlus, Lock, LockOpen, Pen } from '@lucide/svelte'
-  import type { Checklist } from '../model'
+  import type { Revision } from '../model'
   import { touch } from '../store.svelte'
   import { isDraft } from '../revision'
   import IconButton from './IconButton.svelte'
@@ -17,14 +17,20 @@
     onEditRevision,
     onRelease,
     onNewDraft,
+    superseded = false,
+    draftExists = false,
   }: {
     open: boolean
-    checklist: Checklist
+    checklist: Revision
     /** Called before a change, so it can be undone. */
     onbeforeedit: () => void
     onEditRevision: () => void
     onRelease: () => void
     onNewDraft: () => void
+    /** An earlier revision, replaced by a later one. */
+    superseded?: boolean
+    /** A draft is being prepared beside this released revision. */
+    draftExists?: boolean
   } = $props()
 
   const uid = $props.id()
@@ -57,18 +63,20 @@
     <p class="hint">The logo is the same for all checklists: <strong>Logo</strong> in the app menu (☰).</p>
 
     <div class="label">Revision</div>
-    <div class={["rev-line", { released: locked }]} role="group" aria-label="Revision">
+    <div class={["rev-line", { released: locked, superseded }]} role="group" aria-label="Revision">
       <span class="badge">
-        {#if locked}<Lock size={14} aria-hidden="true" />Released{:else}<LockOpen size={14} aria-hidden="true" />Draft{/if}
+        {#if locked}<Lock size={14} aria-hidden="true" />{superseded ? 'Superseded' : 'Released'}{:else}<LockOpen size={14} aria-hidden="true" />Draft{/if}
       </span>
       <span class="rev-text">v{c.revision} · {c.revisionDate ?? '—'}</span>
       {#if locked}
-        <button type="button" class="rev-btn" onclick={onNewDraft}><FilePlus size={18} aria-hidden="true" />New draft</button>
+        <button type="button" class="rev-btn" onclick={onNewDraft}><FilePlus size={18} aria-hidden="true" />{draftExists && !superseded ? 'Edit draft' : 'New draft'}</button>
       {:else}
         <IconButton icon={Pen} label="Edit version and date" tipAlign="end" onclick={onEditRevision} />
         <button type="button" class="rev-btn release" onclick={onRelease}><CircleCheck size={18} aria-hidden="true" />Release</button>
       {/if}
     </div>
+
+    {#if c.changeNote}<p class="hint note">{c.changeNote}</p>{/if}
 
     <div class="buttons">
       <button type="button" class="primary" onclick={() => (open = false)}>Close</button>
@@ -100,8 +108,11 @@
     border: 1px solid var(--draft-border); border-radius: 6px; background: var(--draft-bg);
   }
   .rev-line.released { border-color: var(--released-border); background: var(--released-bg); }
+  .rev-line.superseded { border-color: var(--border); background: var(--card); }
+  .note { white-space: pre-line; overflow-wrap: anywhere; }
   .badge { display: inline-flex; align-items: center; gap: 4px; font-size: .8rem; font-weight: 700; color: var(--draft-fg); white-space: nowrap; flex: none; }
   .released .badge { color: var(--released-fg); }
+  .superseded .badge { color: var(--muted); }
   .rev-text { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rev-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 6px 10px; white-space: nowrap; flex: none; }
   .rev-btn.release { background: var(--released-solid); border-color: var(--released-solid); color: #fff; font-weight: 600; }

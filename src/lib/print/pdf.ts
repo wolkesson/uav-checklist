@@ -8,13 +8,13 @@ import {
   PDFDocument, StandardFonts, TextRenderingMode, popGraphicsState, pushGraphicsState, rgb, setCharacterSpacing, setLineWidth,
   setStrokingColor, setTextRenderingMode, type PDFFont, type PDFImage, type PDFPage, type RGB,
 } from 'pdf-lib'
-import { DEFAULT_PRINT, type Checklist, type ChecklistItem, type ChecklistSection, type SectionStyle } from '../model'
+import { DEFAULT_PRINT, type PrintableChecklist, type ChecklistItem, type ChecklistSection, type SectionStyle } from '../model'
 import { parseMarkup, type Run } from '../markup'
 import { bands } from './bands'
 import { geometry } from './geometry'
 import { layout, type MeasuredSection } from './layout'
 import { safeFilename } from '../io'
-import { isDraft } from '../revision'
+import { revisionMark } from '../revision'
 import { logoToPng } from '../image'
 
 const PT = 72 / 25.4 // points per mm
@@ -313,7 +313,7 @@ async function embedLogo(doc: PDFDocument, logo: string): Promise<PDFImage | nul
   return null // logos are stored as SVG, PNG or JPEG; other formats are skipped
 }
 
-export async function buildPdf(c: Checklist, logoUrl?: string): Promise<Uint8Array> {
+export async function buildPdf(c: PrintableChecklist, logoUrl?: string): Promise<Uint8Array> {
   const settings = c.print ?? DEFAULT_PRINT
   const g = geometry(settings)
   const doc = await PDFDocument.create()
@@ -342,7 +342,8 @@ export async function buildPdf(c: Checklist, logoUrl?: string): Promise<Uint8Arr
   const H = g.height * PT
   const line = (text: string, size: number, width: number, bold = false) => wrap([{ text }], fonts, size, width, { bold }).slice(0, 1)
   const safetyClass = line(c.safetyClass ?? '', 10.5, g.contentWidth * PT / 4, true)
-  const draftMark = isDraft(c) ? line('DRAFT', 10.5, W, true) : []
+  const mark = revisionMark(c)
+  const markLine = mark ? line(mark, 10.5, W, true) : []
   const version = line(`v${c.revision}`, 10.5, W)
   const date = line(c.revisionDate ?? '', FOOTER_SIZE, W)
 
@@ -362,7 +363,7 @@ export async function buildPdf(c: Checklist, logoUrl?: string): Promise<Uint8Arr
     const revTop = hMid + (c.safetyClass ? 0 : 6)
     drawLines(page, safetyClass, 0, revTop + 10.5 * LINE, 10.5, BLACK, 'right', right)
     drawLines(page, version, 0, revTop, 10.5, BLACK, 'right', right)
-    drawLines(page, draftMark, 0, revTop, 10.5, DRAFT_RED, 'right', right - lineWidth(version[0]) - 3)
+    drawLines(page, markLine, 0, revTop, 10.5, DRAFT_RED, 'right', right - lineWidth(version[0]) - 3)
 
     // Columns.
     const contentTop = H - g.contentTop * PT
@@ -392,7 +393,7 @@ export async function buildPdf(c: Checklist, logoUrl?: string): Promise<Uint8Arr
   return doc.save()
 }
 
-export async function exportPdf(c: Checklist, logo?: string): Promise<void> {
+export async function exportPdf(c: PrintableChecklist, logo?: string): Promise<void> {
   const bytes = await buildPdf(c, logo)
   const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }))
   const a = Object.assign(document.createElement('a'), { href: url, download: safeFilename(c.title).replace(/\.json$/, '.pdf') })

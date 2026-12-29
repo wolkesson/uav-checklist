@@ -7,12 +7,12 @@ import {
   LineRuleType, ShadingType, Table, TableCell, TableLayoutType, TableRow, TabStopType, TextRun, VerticalAlign, WidthType,
   convertMillimetersToTwip as mm,
 } from 'docx'
-import { DEFAULT_PRINT, type Checklist, type ChecklistSection, type SectionStyle } from '../model'
+import { DEFAULT_PRINT, type PrintableChecklist, type ChecklistSection, type SectionStyle } from '../model'
 import { parseMarkup } from '../markup'
 import { bands } from './bands'
 import { geometry, LOGO_MAX, PX_PER_MM } from './geometry'
 import { safeFilename } from '../io'
-import { isDraft } from '../revision'
+import { revisionMark } from '../revision'
 import { isSvgDataUrl, logoToPng } from '../image'
 
 const FONT = 'Arial'
@@ -131,9 +131,10 @@ async function imageSize(url: string): Promise<{ w: number; h: number }> {
   return { w: img.naturalWidth, h: img.naturalHeight }
 }
 
-async function header(c: Checklist, contentWidthMm: number, logoUrl?: string): Promise<Header> {
+async function header(c: PrintableChecklist, contentWidthMm: number, logoUrl?: string): Promise<Header> {
   const total = mm(contentWidthMm)
-  const side = Math.round(total / 4)
+  const mark = revisionMark(c)
+  const side = Math.round(total * (mark === 'SUPERSEDED' ? 0.3 : 0.25)) // room for the mark and version on one line
   const middle = total - 2 * side
   let logo: Paragraph['options']['children'] = []
   if (logoUrl) {
@@ -167,7 +168,7 @@ async function header(c: Checklist, contentWidthMm: number, logoUrl?: string): P
         cell(side, [
           ...(c.safetyClass ? [new Paragraph({ spacing: tight, alignment: AlignmentType.RIGHT, children: [new TextRun({ text: c.safetyClass, font: FONT, size: 21, bold: true })] })] : []),
           new Paragraph({ spacing: tight, alignment: AlignmentType.RIGHT, children: [
-            ...(isDraft(c) ? [new TextRun({ text: 'DRAFT ', font: FONT, size: 21, bold: true, color: 'C00000' })] : []),
+            ...(mark ? [new TextRun({ text: `${mark} `, font: FONT, size: 21, bold: true, color: 'C00000' })] : []),
             new TextRun({ text: `v${c.revision}`, font: FONT, size: 21 }),
           ] }),
         ]),
@@ -176,7 +177,7 @@ async function header(c: Checklist, contentWidthMm: number, logoUrl?: string): P
   })
 }
 
-function footer(c: Checklist, contentWidthMm: number): Footer {
+function footer(c: PrintableChecklist, contentWidthMm: number): Footer {
   return new Footer({
     children: [
       ...(c.effectivity ? [new Paragraph({ spacing: tight, children: runs(c.effectivity, { size: 18 }) })] : []),
@@ -191,7 +192,7 @@ function footer(c: Checklist, contentWidthMm: number): Footer {
   })
 }
 
-export async function buildDocx(c: Checklist, logoUrl?: string): Promise<Blob> {
+export async function buildDocx(c: PrintableChecklist, logoUrl?: string): Promise<Blob> {
   const settings = c.print ?? DEFAULT_PRINT
   const g = geometry(settings)
   const body: (Paragraph | Table)[] = []
@@ -222,7 +223,7 @@ export async function buildDocx(c: Checklist, logoUrl?: string): Promise<Blob> {
   return Packer.toBlob(doc)
 }
 
-export async function exportDocx(c: Checklist, logo?: string): Promise<void> {
+export async function exportDocx(c: PrintableChecklist, logo?: string): Promise<void> {
   const blob = await buildDocx(c, logo)
   const url = URL.createObjectURL(blob)
   const a = Object.assign(document.createElement('a'), { href: url, download: safeFilename(c.title).replace(/\.json$/, '.docx') })

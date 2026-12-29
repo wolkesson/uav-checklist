@@ -161,6 +161,12 @@ describe('Word import: header, footer and file', () => {
     const w = await read(box(row('Lens\tCLEAN')), { header: '\tT1', footer: 'v9 radio, manual 2020-01-01\tDRAFT v3\t2026-02-03\tPage 1' })
     expect(w.checklist).toMatchObject({ revision: 3, revisionDate: '2026-02-03', effectivity: 'v9 radio, manual 2020-01-01' })
   })
+  it('leaves out the mark of an exported draft or earlier revision', async () => {
+    for (const mark of ['DRAFT', 'SUPERSEDED']) {
+      const w = await read(box(row('Lens\tCLEAN')), { header: `\tT1\t${mark} v3` })
+      expect([w.checklist.title, w.checklist.revision, w.checklist.description?.includes('Page header')]).toEqual(['T1', 3, false])
+    }
+  })
   it('keeps other header text in the description', async () => {
     const w = await read(body, { header: '\tTEST2\tOnly for training\tv2' })
     expect(w.checklist.description).toContain('Only for training')

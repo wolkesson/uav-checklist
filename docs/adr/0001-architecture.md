@@ -221,7 +221,36 @@ separate browsers or profiles. Older app versions can't read v8 files and say th
 
 ---
 
-# ADR 0009: Word import
+# ADR 0009: Revision history
+
+Date: 2026-12-29 · Status: Accepted.
+
+**Context:** Starting a new draft used to turn the released checklist into the draft: the version to use was gone
+until the draft was released, a draft could not be dropped, and earlier versions existed only as exported files.
+
+**Decision:**
+- A checklist holds its **current revision**, one optional **draft** beside it and its earlier released revisions
+  (`draft` and `history`, schema v9, rules in `revision.ts`). Run and Print use the current revision; the others are
+  opened on purpose and say on screen and on paper that they are DRAFT or SUPERSEDED.
+- **A released revision is never changed.** Going back means a new draft, with a new number, copied from the old one.
+  Paper size and columns belong to the checklist, not to a revision, so they can always be changed. So does the logo (ADR 0008).
+- **Import never replaces a released revision.** Revisions the app lacks are added, the highest number becomes the
+  current one, and the same number with different content refuses the file. If both sides have a draft the user chooses.
+  An own draft whose number has been taken by an imported release gets the next number, with a message.
+- Revisions are never deleted automatically. When storage is full the app says so, as before (StorageBanner).
+- An exported file has the current revision; the history is optional, and a draft is exported on its own. A backup has
+  everything. Files have no export time and a fixed field order, so an unchanged checklist gives an identical file and
+  files can be kept in version control such as git. Backups keep `exportedAt`.
+- Each revision is stored whole, not as differences: simple to check, and one damaged revision can't affect another.
+
+**Consequences:** The history starts with the first release made in this version. Storage use grows with every release;
+the sample
+(37 items) takes about 5 000 characters per revision, of some 5 million in all. Older app versions can't read v9 files and say so. The
+browser's data can be edited by whoever has the device, so the history is a record, not a proof.
+
+---
+
+# ADR 0010: Word import
 
 Date: 2026-12-29 · Status: Accepted
 
@@ -232,7 +261,7 @@ Date: 2026-12-29 · Status: Accepted
 | **Meaning comes from the colours as Word resolves them** (cell, paragraph, text and style), not from style names. | The same box is built in several ways in real files, and style names differ. |
 | **Review before saving**, with guesses flagged and losses listed. An independent word count compares the document with the result. | A step missing from a checklist is a safety problem; the user must be told, not find out later. |
 | **Tracked changes are accepted** and listed. | The new text is what Word shows as the final version. |
-| **The safety classification (K1, K2 …) has its own field, Class** (`safetyClass`), printed with the checklist and read from the Word header. | It is part of the printed original. It works like the C classes of commercial drones. It is free text, so other classes fit too. Where it is printed may change, so the user interface doesn't say. |
+| **The safety classification (K1, K2 …) has its own field, Class** (`safetyClass`, schema v10), printed with the checklist and read from the Word header. | It is part of the printed original. It works like the C classes of commercial drones. It is free text, so other classes fit too. Where it is printed may change, so the user interface doesn't say. |
 | **No new dependency:** the browser's `DecompressionStream` and a small XML reader. | Less to ship and update. |
 
 **Consequences:**

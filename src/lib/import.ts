@@ -14,7 +14,7 @@
 import { importedLogo } from './image'
 import {
   FILE_KIND, PAPER_SIZES, SCHEMA_VERSION, SECTION_STYLES, upgrade,
-  type AppData, type Checklist, type ChecklistItem, type ChecklistSection, type ItemKind, type LogoChoice, type PaperSize, type PrintSettings, type RawData, type SectionStyle,
+  type AppData, type Checklist, type ChecklistItem, type ChecklistSection, type ItemKind, type LogoChoice, type PaperSize, type PrintSettings, type RawData, type Revision, type SectionStyle,
 } from './model'
 
 /**
@@ -25,6 +25,8 @@ import {
 export const LIMITS = {
   fileBytes: 50 * 1024 * 1024,
   checklists: 30_000,
+  /** Drafts and earlier revisions, in the whole file. */
+  revisions: 100_000,
   /** In the whole file. */
   sections: 100_000,
   /** In the whole file. */
@@ -165,7 +167,8 @@ function readItem(v: unknown, where: string): ChecklistItem {
   return item
 }
 
-function readChecklist(v: unknown, where: string): Checklist {
+/** The fields of one revision. `where` names it, e.g. "Checklist 1 ("Quad"), v3". */
+function revisionFields(where: string): Fields<Revision> {
   const itemIds = new Set<string>() // unique in the whole checklist: ticks and moves go by item id
   const section: Fields<ChecklistSection> = {
     id,
@@ -173,8 +176,7 @@ function readChecklist(v: unknown, where: string): Checklist {
     style: optional(oneOf<SectionStyle>(...SECTION_STYLES.map((s) => s.value))),
     items: (items, at) => readList(items, at, 'item', itemIds, readItem),
   }
-  return read<Checklist>(v, where, {
-    id,
+  return {
     title: text,
     aircraft: optional(text),
     description: optional(text),
@@ -184,10 +186,39 @@ function readChecklist(v: unknown, where: string): Checklist {
     revisionDatePinned: optional(flag),
     effectivity: optional(text),
     safetyClass: optional(text),
-    print: optional(print),
+    changeNote: optional(text),
     updatedAt: timestamp,
     sections: (sections) => readList(sections, where, 'section', new Set(), (s, at) => read(s, at, section)),
+  }
+}
+
+function readChecklist(v: unknown, where: string): Checklist {
+  const c = read<Checklist>(v, where, {
+    ...revisionFields(where),
+    id,
+    print: optional(print),
+    draft: optional((d) => read(d, `${where}, draft`, revisionFields(`${where}, draft`))),
+    history: optional((list) => (list as unknown[]).map((r, i) => {
+      const at = `${where}, earlier revision ${i + 1}`
+      return read(r, at, revisionFields(at))
+    })),
   })
+  // The rules revision.ts keeps: one released revision per number, the current one highest, the draft above it.
+  if ((c.draft || c.history) && c.status !== 'released') throw new Error(`${where}: only a released checklist can have a draft or earlier revisions beside it.`)
+  if (c.draft && (c.draft.status !== 'draft' || c.draft.revision <= c.revision)) {
+    throw new Error(`${where}, draft: must be a draft with a higher version than v${c.revision}.`)
+  }
+  const numbers = new Set([c.revision])
+  for (const [i, r] of (c.history ?? []).entries()) {
+    const at = `${where}, earlier revision ${i + 1}`
+    if (r.status !== 'released') throw new Error(`${at}: is not released.`)
+    if (r.revision > c.revision) throw new Error(`${at}: v${r.revision} is newer than the current version v${c.revision}.`)
+    if (numbers.has(r.revision)) throw new Error(`${at}: v${r.revision} is in the file more than once.`)
+    numbers.add(r.revision)
+  }
+  c.history?.sort((a, b) => b.revision - a.revision)
+  if (!c.history?.length) delete c.history
+  return c
 }
 
 /** "Checklist 2 ("Before flight")": by position, as titles can be missing or the same. */
@@ -206,11 +237,9 @@ function checkShape(checklists: unknown[], schemaVersion: number) {
   if (checklists.length > LIMITS.checklists) throw tooMany('checklists', LIMITS.checklists)
   let sections = 0
   let items = 0
-  checklists.forEach((c, ci) => {
-    const where = nameOf(c, ci)
-    if (!isObject(c)) throw new Error(`${where} is not a checklist.`)
+  let revisions = 0
+  const checkRevision = (c: Obj, where: string) => {
     timestamp(c.updatedAt, where, 'updatedAt')
-    if (schemaVersion < 8 && c.logo !== undefined) c.logo = logo(c.logo, where, 'logo')
     if (!Array.isArray(c.sections)) throw bad(where, 'sections', 'a list', c.sections)
     if ((sections += c.sections.length) > LIMITS.sections) throw tooMany('sections', LIMITS.sections)
     c.sections.forEach((s: unknown, si) => {
@@ -222,6 +251,31 @@ function checkShape(checklists: unknown[], schemaVersion: number) {
         if (!isObject(item)) throw new Error(`${at}, item ${ii + 1} is not an item.`)
       })
     })
+  }
+  checklists.forEach((c, ci) => {
+    const where = nameOf(c, ci)
+    if (!isObject(c)) throw new Error(`${where} is not a checklist.`)
+    if (schemaVersion < 8 && c.logo !== undefined) c.logo = logo(c.logo, where, 'logo')
+    checkRevision(c, where)
+    if (schemaVersion < 9) {
+      // Not fields of these versions, so unknown ones: dropped like any other.
+      delete c.draft
+      delete c.history
+      delete c.changeNote
+      return
+    }
+    const others: [unknown, string][] = []
+    if (c.draft !== undefined) others.push([c.draft, `${where}, draft`])
+    if (c.history !== undefined) {
+      if (!Array.isArray(c.history)) throw bad(where, 'history', 'a list', c.history)
+      if (revisions + c.history.length > LIMITS.revisions) throw tooMany('revisions', LIMITS.revisions)
+      c.history.forEach((r: unknown, i) => others.push([r, `${where}, earlier revision ${i + 1}`]))
+    }
+    if ((revisions += others.length) > LIMITS.revisions) throw tooMany('revisions', LIMITS.revisions)
+    for (const [r, at] of others) {
+      if (!isObject(r)) throw new Error(`${at} is not a revision.`)
+      checkRevision(r, at)
+    }
   })
 }
 

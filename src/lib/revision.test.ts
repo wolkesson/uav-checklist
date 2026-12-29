@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { draftEdited, isDraft, release, revisionText, setRevision, startNewDraft } from './revision'
+import { sameContent, contentOf, deleteDraft, draftEdited, draftOf, findRevision, isDraft, mergeRevisions, printable, release, revisionMark, revisionText, setRevision, startNewDraft, useOtherDraft } from './revision'
 import { newChecklist, type Checklist } from './model'
 import { parseFile, toFile } from './io'
 
@@ -9,36 +9,82 @@ describe('revision handling', () => {
   it('new checklists start as a draft', () => {
     expect(isDraft(newChecklist())).toBe(true)
   })
-  it('a new draft bumps the revision and sets the date', () => {
+  it('a new draft is put beside the released revision, which stays as it is', () => {
     const c = released()
-    startNewDraft(c, '2026-11-27')
-    expect([c.revision, c.status, c.revisionDate]).toEqual([5, 'draft', '2026-11-27'])
+    const before = structuredClone(c)
+    startNewDraft(c, c, '2026-11-27')
+    expect(c.draft).toMatchObject({ revision: 5, status: 'draft', revisionDate: '2026-11-27' })
+    c.draft!.sections[0].title = 'Changed'
+    expect({ ...c, draft: undefined }).toEqual({ ...before, draft: undefined })
+    expect(c.draft).not.toHaveProperty('id')
+    deleteDraft(c)
+    expect(c).toEqual(before)
   })
   it("a draft's date follows its edits; a released date does not change", () => {
-    const d = released()
-    startNewDraft(d, '2026-11-01')
-    draftEdited(d, '2026-11-27')
-    expect(d.revisionDate).toBe('2026-11-27')
-    const r = released()
-    draftEdited(r, '2026-11-27')
-    expect(r.revisionDate).toBe('2026-01-10')
-  })
-  it('release locks and fixes the date', () => {
     const c = released()
-    startNewDraft(c, '2026-11-01')
-    release(c, '2026-11-27')
-    expect([c.status, c.revisionDate, c.revision]).toEqual(['released', '2026-11-27', 5])
+    startNewDraft(c, c, '2026-11-01')
+    draftEdited(c.draft!, '2026-11-27')
+    draftEdited(c, '2026-11-27')
+    expect([c.draft!.revisionDate, c.revisionDate]).toEqual(['2026-11-27', '2026-01-10'])
+  })
+  it('release makes the draft current and keeps the old revision in the history', () => {
+    const c = released()
+    const v4 = contentOf(structuredClone(c))
+    startNewDraft(c)
+    c.draft!.title = 'T5'
+    release(c, ' Lower limit ', '2026-11-27')
+    expect(c).toMatchObject({ title: 'T5', status: 'released', revisionDate: '2026-11-27', revision: 5, changeNote: 'Lower limit', history: [v4] })
+    expect(c).not.toHaveProperty('draft')
+    startNewDraft(c)
+    expect(c.draft).not.toHaveProperty('changeNote')
+    release(c)
+    expect(c).not.toHaveProperty('changeNote')
+    expect(c.history!.map((r) => r.revision)).toEqual([5, 4])
+  })
+  it('the first release of a new checklist has no history', () => {
+    const c = newChecklist('New')
+    expect(draftOf(c)).toBe(c)
+    release(c, '', '2026-11-27')
+    expect([c.status, c.revisionDate, c.history]).toEqual(['released', '2026-11-27', undefined])
+  })
+  it('goes back to an earlier revision with a new, higher number', () => {
+    const c = released()
+    startNewDraft(c)
+    c.draft!.title = 'T5'
+    release(c)
+    startNewDraft(c, c.history![0])
+    expect(c.draft).toMatchObject({ title: 'T', revision: 6, status: 'draft' })
+    expect(c.history![0]).toMatchObject({ title: 'T', revision: 4, status: 'released' })
   })
   it('a date set by hand is pinned: edits and release keep it; a new draft unpins', () => {
     const c = released()
-    startNewDraft(c, '2026-11-01')
-    setRevision(c, 12, '2026-11-20')
-    draftEdited(c, '2026-11-27')
-    release(c, '2026-11-28')
+    startNewDraft(c)
+    setRevision(c.draft!, 12, '2026-11-20')
+    draftEdited(c.draft!, '2026-11-27')
+    release(c, '', '2026-11-28')
     expect([c.revision, c.revisionDate]).toEqual([12, '2026-11-20'])
-    startNewDraft(c, '2026-12-01')
-    draftEdited(c, '2026-12-02')
-    expect([c.revision, c.revisionDate, c.revisionDatePinned]).toEqual([13, '2026-12-02', undefined])
+    startNewDraft(c, c, '2026-12-01')
+    draftEdited(c.draft!, '2026-12-02')
+    expect(c.draft).toMatchObject({ revision: 13, revisionDate: '2026-12-02' })
+    expect(c.draft).not.toHaveProperty('revisionDatePinned')
+  })
+  it('finds a revision, falling back to the current one', () => {
+    const c = released()
+    startNewDraft(c)
+    release(c)
+    startNewDraft(c)
+    expect([undefined, 'draft' as const, 4, 99].map((r) => findRevision(c, r).revision)).toEqual([5, 6, 4, 5])
+  })
+  it('marks what is printed: nothing on the current revision, DRAFT or SUPERSEDED on the others', () => {
+    const c = released()
+    startNewDraft(c)
+    release(c)
+    startNewDraft(c)
+    c.print = { paper: 'A4', columns: 1 }
+    expect(revisionMark(printable(c, c))).toBe('')
+    expect(revisionMark(printable(c, c.draft!))).toBe('DRAFT')
+    expect(revisionMark(printable(c, c.history![0]))).toBe('SUPERSEDED')
+    expect(printable(c, c.history![0]).print).toEqual(c.print)
   })
   it('formats the header text', () => {
     expect(revisionText(released())).toBe('2026-01-10, v4')
@@ -54,5 +100,89 @@ describe('revision handling', () => {
     delete c.revisionDate
     const file = { ...toFile({ checklists: [c as Checklist] }), schemaVersion: 3 }
     expect(parseFile(JSON.stringify(file)).checklists[0].revisionDate).toBe('2026-03-04')
+  })
+})
+
+describe('importing revisions of a checklist that is already here', () => {
+  /** v`from`…v`to` released, each with its number as the title of the section. */
+  const list = (from: number, to: number, draft?: string): Checklist => {
+    const c: Checklist = { ...newChecklist('L'), id: 'x', revision: from, status: 'released', revisionDate: '2026-01-01' }
+    c.sections[0].title = `S${from}`
+    while (c.revision < to) {
+      startNewDraft(c)
+      c.draft!.sections[0].title = `S${c.draft!.revision}`
+      release(c, '', '2026-01-01')
+    }
+    if (draft) { startNewDraft(c); c.draft!.sections[0].title = draft }
+    return c
+  }
+  const numbers = (c: Checklist) => ({ current: c.revision, history: (c.history ?? []).map((r) => r.revision), draft: c.draft?.revision })
+  /** Only the current revision, as an exported file has. */
+  const alone = (c: Checklist): Checklist => ({ id: c.id, ...contentOf(c) })
+  const draftOnly = (c: Checklist): Checklist => ({ id: c.id, ...c.draft! })
+
+  it('a newer released version becomes the current one', () => {
+    const mine = list(5, 5)
+    mine.print = { paper: 'A4', columns: 1 }
+    const { checklist, notes } = mergeRevisions(mine, alone(list(5, 6)))
+    expect(numbers(checklist)).toEqual({ current: 6, history: [5], draft: undefined })
+    expect(checklist.print).toEqual(mine.print)
+    expect(notes).toEqual(['v6 is now the current version'])
+  })
+  it('the same version is already there', () => {
+    const mine = list(4, 5, 'my draft')
+    const m = mergeRevisions(mine, structuredClone(mine))
+    expect(m).toEqual({ checklist: mine, notes: [], otherDraft: undefined })
+  })
+  it('refuses the same version with other content, also in the history', () => {
+    const other = list(5, 5)
+    other.sections[0].title = 'Other'
+    expect(() => mergeRevisions(list(5, 5), other)).toThrow('“L”: v5 is already released here with different content')
+    expect(() => mergeRevisions(list(5, 7), other)).toThrow('v5 is already released here')
+  })
+  it('missing older versions go to the history', () => {
+    const { checklist, notes } = mergeRevisions(alone(list(5, 5)), list(3, 4))
+    expect(numbers(checklist)).toEqual({ current: 5, history: [4, 3], draft: undefined })
+    expect(notes).toEqual(['v3, v4 added to the earlier revisions'])
+  })
+  it('a draft is added; with two different drafts the user chooses', () => {
+    const file = draftOnly(list(5, 5, 'theirs'))
+    expect(numbers(mergeRevisions(list(5, 5), file).checklist)).toEqual({ current: 5, history: [], draft: 6 })
+    const m = mergeRevisions(list(5, 5, 'mine'), file)
+    expect(m.checklist.draft!.sections[0].title).toBe('mine')
+    expect(useOtherDraft(m).checklist.draft!.sections[0].title).toBe('theirs')
+    expect(mergeRevisions(list(5, 5, 'theirs'), file).otherDraft).toBeUndefined()
+  })
+  it('two different drafts of a checklist that was never released', () => {
+    const mine = { ...newChecklist('Mine'), id: 'x' }
+    const m = mergeRevisions(mine, { ...newChecklist('Theirs'), id: 'x' })
+    expect(m.checklist).toEqual(mine)
+    expect(useOtherDraft(m).checklist).toMatchObject({ id: 'x', title: 'Theirs', print: mine.print })
+  })
+  it('my draft goes when it was released, and is renumbered when another version took its number', () => {
+    const newer = alone(list(5, 6))
+    const same = mergeRevisions(list(5, 5, 'S6'), newer)
+    expect(numbers(same.checklist)).toEqual({ current: 6, history: [5], draft: undefined })
+    const other = mergeRevisions(list(5, 5, 'mine'), newer)
+    expect(numbers(other.checklist)).toEqual({ current: 6, history: [5], draft: 7 })
+    expect(other.checklist.draft!.sections[0].title).toBe('mine')
+    expect(other.notes).toContain('your draft v6 is now v7, as v6 has been released')
+  })
+  it('my draft of a never released checklist is kept beside an imported release', () => {
+    const { checklist } = mergeRevisions(draftOnly(list(4, 4, 'mine')), alone(list(4, 4)))
+    expect(numbers(checklist)).toEqual({ current: 4, history: [], draft: 5 })
+  })
+  it('says so when an outdated draft is not imported', () => {
+    const { checklist, notes } = mergeRevisions(list(5, 6), draftOnly(list(5, 5, 'old')))
+    expect(numbers(checklist)).toEqual({ current: 6, history: [5], draft: undefined })
+    expect(notes).toEqual(['draft v6 in the file was not imported, as v6 is already released'])
+  })
+})
+
+describe('sameContent', () => {
+  it('counts another class as another content', () => {
+    const r = contentOf(released())
+    expect(sameContent(r, { ...r })).toBe(true)
+    expect(sameContent(r, { ...r, safetyClass: 'K2' })).toBe(false)
   })
 })

@@ -1,9 +1,10 @@
 <script lang="ts">
-  import type { Checklist } from '../model'
+  import type { PrintableChecklist } from '../model'
   import Markup from '../components/Markup.svelte'
-  import { isDraft } from '../revision'
+  import { revisionMark } from '../revision'
   import { LOGO_MAX } from './geometry'
-  let { checklist: c, logo }: { checklist: Checklist; logo?: string } = $props()
+  let { checklist: c, logo }: { checklist: PrintableChecklist; logo?: string } = $props()
+  const mark = $derived(revisionMark(c))
 </script>
 
 <div class="page-header">
@@ -11,7 +12,7 @@
   <div class="title"><Markup text={c.title} /></div>
   <div class="rev">
     {#if c.safetyClass}<div class="safety-class">{c.safetyClass}</div>{/if}
-    <div>{#if isDraft(c)}<span class="draft">DRAFT</span>{' '}{/if}v{c.revision}</div>
+    <div>{#if mark}<span class="draft">{mark}</span>{' '}{/if}v{c.revision}</div>
   </div>
 </div>
 

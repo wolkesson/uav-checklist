@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { PDFDocument, PDFPage } from 'pdf-lib'
 import { buildPdf } from './pdf'
 import { parseFile } from '../io'
-import { newId, type Checklist } from '../model'
+import { newId, type Checklist, type PrintableChecklist } from '../model'
 import sample from '../../../samples/quadcopter-basic.json'
 
 // 2x1 px PNG, generated, so no real logo is ever needed in the repo.
@@ -45,7 +45,7 @@ describe('PDF export', () => {
   })
 
   /** What is drawn as text, piece by piece, and the number of shapes. */
-  async function drawn(c: Partial<Checklist>) {
+  async function drawn(c: Partial<PrintableChecklist>) {
     const text = vi.spyOn(PDFPage.prototype, 'drawText')
     const shape = vi.spyOn(PDFPage.prototype, 'drawSvgPath')
     try {
@@ -96,5 +96,7 @@ describe('PDF export', () => {
     const both = (await drawn({ safetyClass: 'K2' })).text
     expect(both.find((x) => x.t === 'v7')!.y).toBeLessThan(both.find((x) => x.t === 'K2')!.y - 10)
     expect((await drawn({ status: 'released' })).text.map((x) => x.t)).not.toContain('DRAFT')
+    const old = (await drawn({ status: 'released', superseded: true })).text
+    expect(old.find((x) => x.t === 'SUPERSEDED')!.y).toBe(old.find((x) => x.t === 'v7')!.y)
   })
 })

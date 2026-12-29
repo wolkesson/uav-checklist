@@ -31,10 +31,16 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - A checklist is a **Draft** (editable, amber) or **Released** (locked, green). Status, version
   and date are in *Checklist details* (⋯ menu); the Run view shows the version and DRAFT under the title.
 - Draft (open padlock): a pen button *Edit version and date* next to the version, then **Release**
-  (also in the ⋯ menu; asks for confirmation, then leaves edit mode). The date follows the latest edit
-  unless it was set by hand.
+  (also in the ⋯ menu; the dialog lists the changes since the released version and takes an optional note, then
+  edit mode ends). The date follows the latest edit unless it was set by hand.
 - Released (closed padlock): nothing can be changed. **Edit** asks *"Edit v5?"* and starts the next
-  draft (v6) on confirmation; the ticks of the current run stay.
+  draft (v6) on confirmation. v5 stays the version to use, and its ticks stay; the draft starts with the same ticks.
+- **The version to use is what opens.** With a draft beside it, Run shows the released version and a line with
+  *Open draft v6*; **Edit** opens the draft. The draft can be run to try it, under an amber line that names the version to use.
+- **Revisions** (⋯ menu, `History`) lists the draft, the current version and the superseded ones, with date and note.
+  A superseded version is read-only, without tick boxes, says SUPERSEDED on screen and paper, and offers *New draft from v3*.
+- Deleting or replacing a draft is destructive: red and confirmed. A released version is never changed or deleted on its own.
+- An import says what it did in a line under the page title. Two different drafts are a question (*Keep my draft* / *Replace my draft*).
 - Drafts can be run and printed; printouts, PDF and Word show **DRAFT** next to the date.
 
 ## Editing (in the Run view)
@@ -193,6 +199,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Undo | `Undo2` |
   | Checklist details | `Info` |
   | Release / New draft | `CircleCheck` / `FilePlus` |
+  | Revisions | `History` (⋯ menu) |
   | Print / print page | `Printer` |
   | Export file | `Share` |
   | Back up all checklists | `DatabaseBackup` (app menu; with text in the storage warning) |

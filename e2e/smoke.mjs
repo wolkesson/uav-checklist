@@ -428,6 +428,13 @@ try {
   await page.getByRole('dialog').getByRole('button', { name: 'Start draft v13' }).click()
     .catch(() => fail('Edit on a released checklist should offer to start draft v13'))
   if (!(await page.locator('.editbar').textContent()).includes('Editing v13')) fail('Start draft did not open edit mode on v13')
+  // The draft is beside the released version (ADR 0009), which is still what runs.
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.getByText('v12 is the version to use').waitFor({ timeout: 3000 }).catch(() => fail('a draft should say which version to use'))
+  await page.getByRole('button', { name: 'Open v12' }).click()
+  await page.getByText('Draft v13 is being prepared').waitFor({ timeout: 3000 }).catch(() => fail('the released version should mention the draft'))
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  if (!(await page.locator('.editbar').textContent()).includes('Editing v13')) fail('Edit should open the draft that exists')
 
   // Caution notes and Notes sections: shown in print, but no tick boxes when running (checked at the end).
   await rowBtn(0).click()
@@ -478,7 +485,10 @@ try {
   if (!page.url().startsWith(BASE)) fail(`Back left the app: ${page.url()}`)
 
   // Run: the caution note (A) and the Notes section (_, B, C) have no tick boxes, so nothing is to do.
+  // They are in the draft; Run opens the released version, which has a link to it.
   await page.locator('.card').first().getByRole('button', { name: 'Run checklist' }).click()
+  await page.getByRole('button', { name: 'Open draft v13' }).click()
+  await page.getByText('v12 is the version to use').waitFor({ timeout: 3000 }).catch(() => fail('Open draft did not open the draft'))
   const ticks = await page.locator('.run input[type=checkbox]').count()
   if (ticks !== 0) fail(`notes and Notes sections should have no tick boxes, found ${ticks}`)
   if (!(await page.locator('.run .caution').count())) fail('caution row not shown when running')
@@ -804,6 +814,103 @@ try {
     await bad.setFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"foo":1}') })
     await p.getByRole('alert').filter({ hasText: 'Not a UAV checklist file' }).waitFor({ timeout: 3000 }).catch(() => fail('a bad import file should say why'))
 
+    // Revision history (ADR 0009): release with a note, look at and print an old revision, go back to it, delete the draft.
+    {
+      const release = (id, revision, text, extra) => ({ id, title: 'History', revision, revisionDate: '2026-01-01', status: 'released', updatedAt: '',
+        sections: [{ id: 's', title: 'Limits', items: [{ id: 'i', kind: 'check', text }] }], ...extra })
+      const importList = async (...lists) => {
+        await p.getByRole('button', { name: 'Menu', exact: true }).click()
+        const [fc] = await Promise.all([p.waitForEvent('filechooser'), p.getByRole('menuitem', { name: 'Import checklists' }).click()])
+        await fc.setFiles({ name: 'history.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ kind: 'uav-checklist', schemaVersion: 9, checklists: lists })) })
+      }
+      const status = async (text) => p.getByRole('status').filter({ hasText: text }).waitFor({ timeout: 3000 }).catch(() => fail(`import should say: ${text}`))
+      const menu = async (name) => { await p.getByRole('button', { name: 'Checklist actions' }).click(); await p.getByRole('menuitem', { name }).click() }
+      const card = p.locator('.card').filter({ hasText: 'History' })
+      const row = (text) => p.locator('.run').getByText(text, { exact: true }).waitFor({ timeout: 3000 }).catch(() => fail(`expected the row ${text}`))
+      await importList(release('hist', 4, 'Wind 10'))
+      await status('1 checklist added.')
+      await card.locator('.card-main').click()
+      await p.locator('.run input[type=checkbox]').check()
+      await p.getByRole('button', { name: 'Edit', exact: true }).click()
+      await p.getByRole('dialog').getByRole('button', { name: 'Start draft v5' }).click()
+      await p.locator('.row-grab').click()
+      await p.getByLabel('Item text').fill('Wind 8')
+      await menu('Release v5')
+      const rel = p.getByRole('dialog', { name: 'Release v5?' })
+      const changes = await rel.getByRole('region', { name: 'Changes since v4' }).textContent()
+      if (!/Changed\s*Limits\s*Wind 10.*Wind 8/s.test(changes)) fail(`release should show what changed: ${changes}`)
+      await rel.getByLabel('What changed and why').fill('Lower wind limit')
+      if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/release.png` })
+      await rel.getByRole('button', { name: 'Release v5' }).click()
+      await row('Wind 8')
+      if (!(await p.locator('.run input[type=checkbox]').isChecked())) fail('ticks should follow a correction made during a run')
+      await menu('Revisions')
+      const revs = p.getByRole('dialog', { name: 'Revisions' })
+      const shown = await revs.getByRole('listitem').allTextContents()
+      if (shown.length !== 2 || !/v5\s*Current.*Lower wind limit/s.test(shown[0]) || !/v4\s*Superseded/.test(shown[1])) fail(`revision list: ${shown.join(' | ')}`)
+      if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/revisions.png` })
+      await revs.getByRole('button', { name: /^v4/ }).click()
+      await row('Wind 10')
+      if (await p.locator('.run li.done').count()) fail('ticks of the current version should not show on an old one')
+      await p.getByText('v4 is superseded.').waitFor({ timeout: 3000 }).catch(() => fail('an old revision should say it is superseded'))
+      if (await p.locator('.run input[type=checkbox]').count()) fail('an old revision should not be tickable')
+      if (await p.getByRole('button', { name: 'Edit', exact: true }).count()) fail('an old revision should not be editable')
+      if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/old.png` })
+      await p.reload()
+      await row('Wind 10') // the address keeps the revision
+      await menu('Print or export PDF / Word')
+      await p.locator('.sheet .page-header').getByText('SUPERSEDED').waitFor({ timeout: 5000 }).catch(() => fail('an old revision should print as SUPERSEDED'))
+      if (process.env.SHOTS) await p.locator('.sheet').first().screenshot({ path: `${process.env.SHOTS}/print.png` })
+      for (const [button, end] of [['Export PDF', '.pdf'], ['Export Word', '.docx']]) {
+        const [d] = await Promise.all([p.waitForEvent('download', { timeout: 15000 }), p.getByRole('button', { name: button }).click()]).catch(() => [null])
+        if (!d?.suggestedFilename().endsWith(end)) fail(`${button} of an old revision failed`)
+        else if (process.env.SHOTS) await d.saveAs(`${process.env.SHOTS}/old${end}`)
+      }
+      await p.goBack()
+      // Back to v4 as a new draft, then delete it: the current version is untouched.
+      await card.locator('.card-main').click()
+      await menu('Revisions')
+      await revs.getByRole('button', { name: /^v4/ }).click()
+      await p.getByRole('button', { name: 'New draft from v4' }).click()
+      await p.getByRole('dialog').getByRole('button', { name: 'Start draft v6' }).click()
+      await row('Wind 10')
+      await p.getByRole('button', { name: 'Done', exact: true }).click()
+      if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/draft.png` })
+      await p.getByRole('button', { name: 'Back to checklists' }).click()
+      if (!(await card.textContent()).includes('v5 · Draft v6')) fail(`the list should show both versions: ${await card.textContent()}`)
+      // A file with another draft: the user's own is only replaced if they say so; a changed released version never is.
+      await importList(release('hist', 6, 'Wind 6', { status: 'draft' }))
+      const two = p.getByRole('dialog', { name: /Two drafts/ })
+      await two.waitFor({ timeout: 3000 }).catch(() => fail('two drafts should be a question'))
+      await p.keyboard.press('Escape')
+      await p.getByRole('alert').filter({ hasText: 'You cancelled the import' }).waitFor({ timeout: 3000 }).catch(() => fail('Escape should cancel the import'))
+      await importList(release('hist', 6, 'Wind 6', { status: 'draft' }))
+      await two.getByRole('button', { name: 'Keep my draft' }).click()
+      await status('your own draft was kept')
+      await importList(release('hist', 5, 'Wind 99'))
+      await p.getByRole('alert').filter({ hasText: 'v5 is already released here with different content' }).waitFor({ timeout: 3000 }).catch(() => fail('a released version must not be replaced'))
+      await card.locator('.card-main').click()
+      await row('Wind 8')
+      await p.getByRole('button', { name: 'Open draft v6' }).click()
+      await row('Wind 10')
+      await menu('Delete draft v6')
+      await p.getByRole('dialog').getByRole('button', { name: 'Delete draft' }).click()
+      await row('Wind 8')
+      if (await p.getByText('is being prepared').count()) fail('the draft was not deleted')
+      if (await p.locator('dialog[open]').count()) fail('no dialog should open after deleting a draft')
+      // Export: the current version, with the history if asked for.
+      await menu('Export checklist file')
+      const exp = p.getByRole('dialog', { name: 'Export v5' })
+      await exp.getByLabel('Include 1 earlier revision').check()
+      const [f] = await Promise.all([p.waitForEvent('download'), exp.getByRole('button', { name: 'Export', exact: true }).click()])
+      const out = JSON.parse(readFileSync(await f.path(), 'utf8'))
+      if (out.checklists[0].history?.[0]?.revision !== 4 || 'exportedAt' in out) fail('the exported history is wrong')
+      await p.getByRole('button', { name: 'Back to checklists' }).click()
+      await card.getByRole('button', { name: 'Checklist actions' }).click()
+      await p.getByRole('menuitem', { name: 'Delete checklist' }).click()
+      if (!(await p.getByRole('dialog').filter({ hasText: 'all its 2 revisions' }).count())) fail('deleting should say how many revisions go')
+      await p.getByRole('dialog').getByRole('button', { name: 'Delete checklist' }).click()
+    }
     // Imported files are untrusted (import.ts). Each file is taken whole or not at all, and the error
     // names the file, the checklist and the problem; other files chosen at the same time still import.
     const importFiles = async (...files) => {
@@ -906,7 +1013,7 @@ try {
   if (blocked.length || blockedIos.length) fail(`the app tried to reach the network (blocked): ${[...blocked, ...blockedIos].join(', ')}`)
   await ctx.unrouteAll({ behavior: 'ignoreErrors' })
   await browser.close()
-  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, version label, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG; large logos stored at print size, photos as JPEG, old logos shrunk), print preview, PDF and Word export, Back button, data safety (unreadable or newer data kept, storage full warning, back up all and restore by import), strict import (whole file or nothing, specific errors, SVG logos cleaned), one logo for all checklists (choice between older logos, never replaced by an import), Word import with review, class printed, app menu, light switch, fields at least 16 px on phones (no iOS zoom), home screen icons and iOS Add to Home Screen, CSP applied)')
+  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, version label, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG; large logos stored at print size, photos as JPEG, old logos shrunk), print preview, PDF and Word export, Back button, data safety (unreadable or newer data kept, storage full warning, back up all and restore by import), revision history (draft beside the released version, changes and note on release, old revisions read-only and printed as SUPERSEDED, going back, deleting a draft, import never replaces a released version), strict import (whole file or nothing, specific errors, SVG logos cleaned), one logo for all checklists (choice between older logos, never replaced by an import), Word import with review, class printed, app menu, light switch, fields at least 16 px on phones (no iOS zoom), home screen icons and iOS Add to Home Screen, CSP applied)')
 } finally {
   server.kill()
 }

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { tick } from 'svelte'
-  import { DEFAULT_PRINT, PAPER_SIZES, type Checklist, type PaperSize } from '../model'
+  import { DEFAULT_PRINT, PAPER_SIZES, type Checklist, type PaperSize, type PrintableChecklist } from '../model'
   import { app, touch } from '../store.svelte'
+  import { findRevision, printable, type RevisionRef } from '../revision'
   import { layout, type MeasuredSection, type Page } from './layout'
   import { geometry, PX_PER_MM } from './geometry'
   import SectionBox from './SectionBox.svelte'
@@ -10,7 +11,13 @@
   import IconButton from '../components/IconButton.svelte'
   import { ArrowLeft, FileDown, FileText, Printer } from '@lucide/svelte'
 
-  let { checklist: c, onDone }: { checklist: Checklist; onDone: () => void } = $props()
+  let { checklist: list, rev, onDone }: {
+    checklist: Checklist
+    /** The draft or an earlier revision, instead of the current one. */
+    rev?: RevisionRef
+    onDone: () => void
+  } = $props()
+  const c = $derived(printable(list, findRevision(list, rev)))
 
   const settings = $derived(c.print ?? DEFAULT_PRINT)
   const g = $derived(geometry(settings))
@@ -55,12 +62,12 @@
   })
 
   function setPaper(p: PaperSize) {
-    c.print = { ...settings, paper: p }
-    touch(c)
+    list.print = { ...settings, paper: p }
+    touch(list)
   }
   function setColumns(n: 1 | 2) {
-    c.print = { ...settings, columns: n }
-    touch(c)
+    list.print = { ...settings, columns: n }
+    touch(list)
   }
 
   // Both exporters are loaded only when used, so pdf-lib and docx stay out of the main bundle.
@@ -68,7 +75,7 @@
     exporting = kind
     error = ''
     try {
-      const snapshot = $state.snapshot(c) as Checklist
+      const snapshot = $state.snapshot(c) as PrintableChecklist
       if (kind === 'pdf') await (await import('./pdf')).exportPdf(snapshot, app.logo)
       else await (await import('./docx')).exportDocx(snapshot, app.logo)
     } catch (e) {

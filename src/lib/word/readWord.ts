@@ -4,7 +4,7 @@
  *
  * Word files say how things look, not what they mean, so some rows are guesses. Nothing is dropped
  * silently: everything uncertain is flagged on its row (`flags`) and everything that could not be
- * kept is listed (`findings`), for the review screen. See ADR 0009 in docs/adr/.
+ * kept is listed (`findings`), for the review screen. See ADR 0010 in docs/adr/.
  */
 import {
   DEFAULT_PRINT, newId, setItemType,
@@ -474,11 +474,11 @@ const DATE = /\b\d{4}-\d{2}-\d{2}\b/
 const SAFETY_CLASS = /^K\s?\d{1,2}$/i
 const VERSION = /\bv(?:er(?:sion)?)?\.?\s?(\d+)\b(?!\.\d)/i
 
-/** The parts of a header or footer, split at paragraphs and tabs, with page numbers and "DRAFT" left out. */
+/** The parts of a header or footer, split at paragraphs and tabs, with page numbers and the "DRAFT" or "SUPERSEDED" mark left out. */
 function parts(reader: Reader, root: XmlNode | undefined): string[] {
   return descendants(root, 'w:p', ['mc:Fallback', 'w:txbxContent'])
     .flatMap((p) => reader.rich(p).map((x) => x.c).join('').split(/[\t\n]/))
-    .map((s) => clean(s.replace(/\bDRAFT\b/, '').replace(/\b(page|sida)\s*\d*(\s*(of|av|\/)\s*\d+)?\s*$/i, '')))
+    .map((s) => clean(s.replace(/\b(DRAFT|SUPERSEDED)\b/, '').replace(/\b(page|sida)\s*\d*(\s*(of|av|\/)\s*\d+)?\s*$/i, '')))
     .filter(Boolean)
 }
 

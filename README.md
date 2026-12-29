@@ -36,7 +36,12 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
   Indented rows move with their parent.
 - Title, aircraft, description, footer text and class live in **Checklist details**. The company logo is the same for all checklists: **Logo** in the ☰ menu.
 - Revisions: a checklist is a **Draft** until you **Release** it. A released list is locked; editing it starts
-  the next draft (v4, v5 …), and drafts print with *DRAFT* in the header.
+  the next draft (v4, v5 …) beside it, and the released version stays in use until the draft is released.
+  Drafts can be deleted, and print with *DRAFT* in the header.
+- Revision history: every released version is kept and can be opened, printed (marked *SUPERSEDED*) or used as the
+  start of a new draft. Releasing shows what changed and takes an optional note.
+- Import adds the versions you don't have and never replaces a released one. An unchanged checklist always exports to
+  an identical file, so files can be kept in git.
 - Inline formatting in any text: `*italic*`, `**bold**`, `__underline__`, and the ground station's GUI:
   `[Land]` shows as a button, `{Settings}` as text on the screen (a label or tab), `[Maps > Elevation Database > Download]`
   as a menu path. The row being edited
