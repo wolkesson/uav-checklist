@@ -1,7 +1,7 @@
 <script lang="ts">
   import VersionTag from './lib/components/VersionTag.svelte'
   import StorageBanner from './lib/components/StorageBanner.svelte'
-  import { app, addChecklist, backUpAll, importChecklists } from './lib/store.svelte'
+  import { app, addChecklist, backUpAll, importFile } from './lib/store.svelte'
   import { readChecklistFile } from './lib/io'
   import MenuButton, { type MenuItem } from './lib/components/MenuButton.svelte'
   import ChecklistList from './lib/components/ChecklistList.svelte'
@@ -11,7 +11,9 @@
   import { clearWordImport, isWordFile, loadWordFile, wordImport } from './lib/wordImport.svelte'
   import { formatHash, parseHash, type View } from './lib/route'
   import IconButton from './lib/components/IconButton.svelte'
-  import { DatabaseBackup, Menu, Moon, Plus, SquarePlus, Sun, Upload } from '@lucide/svelte'
+  import { DatabaseBackup, ImageUp, Menu, Moon, Plus, SquarePlus, Sun, Upload } from '@lucide/svelte'
+  import LogoBanner from './lib/components/LogoBanner.svelte'
+  import LogoDialog from './lib/components/LogoDialog.svelte'
   import AddToHomeDialog from './lib/components/AddToHomeDialog.svelte'
   import { canAddToHomeScreen } from './lib/install'
   import { theme, toggleTheme } from './lib/theme.svelte'
@@ -19,6 +21,7 @@
   // iOS / iPadOS in a browser tab: offer the steps to add the app to the home screen.
   const showAddToHome = canAddToHomeScreen()
   let addToHomeOpen = $state(false)
+  let logoOpen = $state(false)
 
   // Opening a checklist view from the list pushes one history entry; moving between
   // edit/run/print replaces it. So browser Back always returns to the list.
@@ -63,7 +66,7 @@
     input.value = ''
     for (const f of files.filter((f) => !isWordFile(f))) {
       try {
-        importChecklists(await readChecklistFile(f))
+        importFile(await readChecklistFile(f))
       } catch (err) {
         errors.push(`“${f.name}” was not imported. ${(err as Error).message}`)
       }
@@ -79,6 +82,7 @@
     { label: 'New checklist', icon: Plus, onselect: newChecklist },
     { label: 'Import checklists', icon: Upload, onselect: () => importInput?.click() },
     { label: 'Back up all checklists', icon: DatabaseBackup, onselect: backUpAll },
+    { label: 'Logo', icon: ImageUp, onselect: () => (logoOpen = true) },
     ...(showAddToHome ? [{ label: 'Add to Home Screen', icon: SquarePlus, onselect: () => (addToHomeOpen = true) }] : []),
   ]
 
@@ -109,6 +113,7 @@
 
 <main>
   <StorageBanner />
+  <LogoBanner onChoose={() => (logoOpen = true)} />
   {#if view.name === 'print' && current}
     <PrintView checklist={current} onDone={() => go({ name: 'list' })} />
   {:else if (view.name === 'run' || view.name === 'edit') && current}
@@ -130,5 +135,6 @@
   {/if}
 </main>
 
+<LogoDialog bind:open={logoOpen} />
 <VersionTag />
 {#if showAddToHome}<AddToHomeDialog bind:open={addToHomeOpen} />{/if}

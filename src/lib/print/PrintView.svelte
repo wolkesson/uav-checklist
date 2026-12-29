@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import { DEFAULT_PRINT, PAPER_SIZES, type Checklist, type PaperSize } from '../model'
-  import { touch } from '../store.svelte'
+  import { app, touch } from '../store.svelte'
   import { layout, type MeasuredSection, type Page } from './layout'
   import { geometry, PX_PER_MM } from './geometry'
   import SectionBox from './SectionBox.svelte'
@@ -69,8 +69,8 @@
     error = ''
     try {
       const snapshot = $state.snapshot(c) as Checklist
-      if (kind === 'pdf') await (await import('./pdf')).exportPdf(snapshot)
-      else await (await import('./docx')).exportDocx(snapshot)
+      if (kind === 'pdf') await (await import('./pdf')).exportPdf(snapshot, app.logo)
+      else await (await import('./docx')).exportDocx(snapshot, app.logo)
     } catch (e) {
       console.error(e)
       error = `${kind === 'pdf' ? 'PDF' : 'Word'} export failed: ${(e as Error).message}`
@@ -117,7 +117,7 @@
   {#each pages as page, pi (pi)}
     <div class="sheet" style:width="{g.width}mm" style:height="{g.height}mm">
       <div class="header" style:top="{g.margin.top}mm" style:left="{g.margin.side}mm" style:right="{g.margin.side}mm" style:height="{g.header}mm">
-        <PageHeader checklist={c} />
+        <PageHeader checklist={c} logo={app.logo} />
       </div>
       <div class="content" style:top="{g.contentTop}mm" style:left="{g.margin.side}mm" style:width="{g.contentWidth}mm"
         style:height="{g.contentHeight}mm" style:column-gap="{g.columnGap}mm" style:grid-template-columns="repeat({settings.columns}, 1fr)">

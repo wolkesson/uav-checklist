@@ -3,11 +3,11 @@
   import Markup from '../components/Markup.svelte'
   import { LOGO_MAX } from './geometry'
   import { isDraft, revisionText } from '../revision'
-  let { checklist: c }: { checklist: Checklist } = $props()
+  let { checklist: c, logo }: { checklist: Checklist; logo?: string } = $props()
 </script>
 
 <div class="page-header">
-  <div class="logo">{#if c.logo}<img src={c.logo} alt="Logo" style:max-width="{LOGO_MAX.width}mm" style:max-height="{LOGO_MAX.height}mm" />{/if}</div>
+  <div class="logo">{#if logo}<img src={logo} alt="Logo" style:max-width="{LOGO_MAX.width}mm" style:max-height="{LOGO_MAX.height}mm" />{/if}</div>
   <div class="title"><Markup text={c.title} /></div>
   <div class="rev">
     {#if c.safetyClass}<div class="safety-class">{c.safetyClass}</div>{/if}

@@ -81,12 +81,12 @@ describe('undo', () => {
     const undo = new UndoStack()
     undo.push(snapshotOf(c))
     c.title = 'Changed'
-    c.logo = 'data:x'
+    c.revisionDatePinned = true
     undo.push(snapshotOf(c)) // e.g. focus without typing
     const s = undo.pop(snapshotOf(c))!
     restore(c, s)
     expect(c.title).toBe('T')
-    expect('logo' in c).toBe(false)
+    expect('revisionDatePinned' in c).toBe(false)
     expect(undo.pop(snapshotOf(c))).toBeUndefined()
   })
   it('keeps at most the limit', () => {

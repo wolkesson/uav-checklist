@@ -1,10 +1,13 @@
 /** The Word file being reviewed. Nothing is saved until the user imports it. */
 import { imageFileToLogo } from './image'
 import { LIMITS } from './import'
-import { importChecklists } from './store.svelte'
+import { importFile } from './store.svelte'
 import type { WordImport } from './word/readWord'
 
-export const wordImport = $state<{ current: WordImport | null }>({ current: null })
+/** What the reader found, with the logo ready to store (`logoUrl`) instead of as it is in the file. */
+type Review = Omit<WordImport, 'logo'> & { logoUrl?: string }
+
+export const wordImport = $state<{ current: Review | null }>({ current: null })
 
 /** .doc is included so that it gets an explanation instead of "not valid JSON". */
 export const isWordFile = (f: File) => /\.docx?$/i.test(f.name)
@@ -20,16 +23,16 @@ export async function loadWordFile(files: File[]): Promise<string | undefined> {
   try {
     if (f.size > LIMITS.fileBytes) throw new Error(`File is too large (the limit is ${LIMITS.fileBytes / 1024 / 1024} MB)`)
     const { readWord, logoFinding } = await import('./word/readWord')
-    const w = await readWord(await f.arrayBuffer(), f.name)
-    if (w.logo) {
+    const { logo, ...w }: WordImport = await readWord(await f.arrayBuffer(), f.name)
+    const review: Review = w
+    if (logo) {
       try {
-        w.checklist.logo = await imageFileToLogo(new File([w.logo.data], w.logo.name, { type: mime(w.logo.name) }))
+        review.logoUrl = await imageFileToLogo(new File([logo.data], logo.name, { type: mime(logo.name) }))
       } catch {
-        w.findings.unshift(logoFinding(w.logo.name))
+        review.findings.unshift(logoFinding(logo.name))
       }
-      delete w.logo
     }
-    wordImport.current = w
+    wordImport.current = review
   } catch (e) {
     return `“${f.name}” was not imported. ${(e as Error).message}`
   }
@@ -40,9 +43,10 @@ const mime = (name: string) => {
   return `image/${ext === 'jpg' ? 'jpeg' : ext === 'svg' ? 'svg+xml' : ext}`
 }
 
-/** Saves the reviewed checklist as a draft. */
+/** Saves the reviewed checklist as a draft. Its logo never replaces the user's without asking (ADR 0008). */
 export function acceptWordImport() {
-  if (wordImport.current) importChecklists([$state.snapshot(wordImport.current.checklist)])
+  const w = $state.snapshot(wordImport.current)
+  if (w) importFile({ checklists: [w.checklist], logo: w.logoUrl })
   clearWordImport()
 }
 

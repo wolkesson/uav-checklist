@@ -199,7 +199,29 @@ Validation shows that a file is well-formed, not who made it or that its content
 
 ---
 
-# ADR 0008: Word import
+# ADR 0008: One logo for the whole app
+
+Date: 2026-12-28 · Status: Accepted. Replaces "the logo is stored inside each checklist" in ADR 0002.
+
+**Context:** The logo belongs to the organisation, not to a checklist or one of its revisions. Each checklist kept
+its own copy, which could differ and took most of the browser's storage. With a revision history, every revision
+would have carried one too.
+
+**Decision:**
+- The app stores one logo (`logo` next to `checklists`, schema v8). It is set in the app menu, printed on every
+  checklist and can be changed when a checklist is released: it is not part of the revision.
+- Exported files and backups contain it. **An import never replaces the user's logo without asking**; only an app
+  without a logo takes the one in the file.
+- Older data: a logo shared by all checklists that have one moves to the app. If there were several, they are kept
+  (`logoChoices`) and printouts have none until the user chooses, as the wrong organisation's logo on a printout is
+  worse than none. The placeholder logo of the old sample checklist is dropped.
+
+**Consequences:** An old revision prints with today's logo. Lists for several organisations with different logos need
+separate browsers or profiles. Older app versions can't read v8 files and say that the app needs an update.
+
+---
+
+# ADR 0009: Word import
 
 Date: 2026-12-29 · Status: Accepted
 
@@ -217,6 +239,7 @@ Date: 2026-12-29 · Status: Accepted
 - Not kept, but reported: pictures, step numbers, bullets below the first level, comments and other header text.
 - The file is untrusted (ADR 0007). The reader builds the checklist from plain text only, escapes markup characters
   in it, limits the size of the file and of each part in it, and stores the logo as an upload would be.
+- A logo in a Word file follows ADR 0008: it never replaces the user's logo without asking.
 - Needs a browser with `DecompressionStream` (Chrome 103, Safari 16.4, Firefox 113 or later); in
   older ones only the Word import fails, with a message.
 - Tests build their own Word files with invented content (`e2e/fake-docx.ts`), as real ones may not be committed.

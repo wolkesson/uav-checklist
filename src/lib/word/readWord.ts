@@ -4,7 +4,7 @@
  *
  * Word files say how things look, not what they mean, so some rows are guesses. Nothing is dropped
  * silently: everything uncertain is flagged on its row (`flags`) and everything that could not be
- * kept is listed (`findings`), for the review screen. See ADR 0008 in docs/adr/.
+ * kept is listed (`findings`), for the review screen. See ADR 0009 in docs/adr/.
  */
 import {
   DEFAULT_PRINT, newId, setItemType,
@@ -44,7 +44,7 @@ const FINDINGS = {
   noVersion: ['No version found', 'Version 1 is used.', true],
   hidden: ['Hidden text not imported', 'This text is hidden in Word.', true],
   footnote: ['Footnotes not imported', 'The Word file has footnotes or endnotes.', true],
-  logo: ['Logo not imported', 'The picture format could not be read. Add the logo in the editor.', true],
+  logo: ['Logo not imported', 'The picture format could not be read. Add it with Logo in the app menu.', true],
   numbering: ['Step numbers not kept', 'The steps keep their order.', false],
   nesting: ['Sub-levels made one level', 'Checklists have one level of indented rows.', false],
   untitled: ['Text without a title', 'It was put in a section named “Notes” or “Untitled section”.', false],

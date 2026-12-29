@@ -142,7 +142,7 @@ describe('Word import: header, footer and file', () => {
     const w = await read(body, { logo: new Uint8Array([1, 2, 3]) })
     expect(w.checklist).toMatchObject({ title: 'TEST1', aircraft: 'Test Drone 1', revision: 3, revisionDate: '2026-02-03', status: 'draft', effectivity: 'Effectivity: Test App v2.1.5' })
     expect(w.logo).toEqual({ name: 'image1.png', data: new Uint8Array([1, 2, 3]) })
-    expect(parseFile(JSON.stringify(toFile([w.checklist])))).toHaveLength(1)
+    expect(parseFile(JSON.stringify(toFile({ checklists: [w.checklist] }))).checklists).toHaveLength(1)
   })
   it('reads the class (K4) into its own field, wherever the version is', async () => {
     const w = await read(body, { header: '\tTEST2\tk4', footer: 'V7\t2026-01-02\tPage 1' })
@@ -174,8 +174,8 @@ describe('Word import: header, footer and file', () => {
     await expect(read(p(''))).rejects.toThrow(/No checklist rows/)
   })
   it('reads back what the app exports to Word', async () => {
-    const [c] = parseFile(JSON.stringify(sample))
-    const { checklist: back, findings } = await readWord(await (await buildDocx({ ...c, logo: undefined, safetyClass: 'K2' })).arrayBuffer(), 'x.docx')
+    const { checklists: [c] } = parseFile(JSON.stringify(sample))
+    const { checklist: back, findings } = await readWord(await (await buildDocx({ ...c, safetyClass: 'K2' })).arrayBuffer(), 'x.docx')
     expect(back).toMatchObject({ title: c.title, safetyClass: 'K2', revision: c.revision, revisionDate: c.revisionDate, effectivity: c.effectivity })
     // Titles are exported in capitals and plain notes look like checks in Word; the rest survives.
     const same = (s: ChecklistSection) => ({ title: s.title.toUpperCase(), style: s.style ?? 'normal', rows: show(s).map((x) => x.replace(/^(note|check): /, '')) })

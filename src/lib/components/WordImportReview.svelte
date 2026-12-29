@@ -67,7 +67,7 @@
   </div>
   <p class="muted meta">
     {revisionText(c)}{#if c.effectivity}{' · '}{c.effectivity}{/if}
-    {#if c.logo}<img src={c.logo} alt="Logo from the Word file" />{/if}
+    {#if current.logoUrl}<img src={current.logoUrl} alt="Logo from the Word file" />{/if}
   </p>
   {#if sameTitle}<p class="note-line">A checklist with this title is already in the app. This one is added as a separate checklist.</p>{/if}
 

@@ -131,23 +131,23 @@ async function imageSize(url: string): Promise<{ w: number; h: number }> {
   return { w: img.naturalWidth, h: img.naturalHeight }
 }
 
-async function header(c: Checklist, contentWidthMm: number): Promise<Header> {
+async function header(c: Checklist, contentWidthMm: number, logoUrl?: string): Promise<Header> {
   const total = mm(contentWidthMm)
   const side = Math.round(total / 4)
   const middle = total - 2 * side
   let logo: Paragraph['options']['children'] = []
-  if (c.logo) {
-    const { w, h } = await imageSize(c.logo)
+  if (logoUrl) {
+    const { w, h } = await imageSize(logoUrl)
     const maxH = LOGO_MAX.height * PX_PER_MM
     const maxW = LOGO_MAX.width * PX_PER_MM
     const scale = Math.min(maxH / h, maxW / w)
     const transformation = { width: Math.round(w * scale), height: Math.round(h * scale) }
-    if (isSvgDataUrl(c.logo)) {
+    if (isSvgDataUrl(logoUrl)) {
       // Word shows the SVG; the PNG fallback is for programs that cannot.
-      const fallback = dataUrlToBytes(await logoToPng(c.logo))
-      logo = [new ImageRun({ type: 'svg', data: svgBytes(c.logo), fallback: { type: fallback.type, data: fallback.data }, transformation })]
+      const fallback = dataUrlToBytes(await logoToPng(logoUrl))
+      logo = [new ImageRun({ type: 'svg', data: svgBytes(logoUrl), fallback: { type: fallback.type, data: fallback.data }, transformation })]
     } else {
-      const { data, type } = dataUrlToBytes(c.logo)
+      const { data, type } = dataUrlToBytes(logoUrl)
       logo = [new ImageRun({ type, data, transformation })]
     }
   }
@@ -188,7 +188,7 @@ function footer(c: Checklist, contentWidthMm: number): Footer {
   })
 }
 
-export async function buildDocx(c: Checklist): Promise<Blob> {
+export async function buildDocx(c: Checklist, logoUrl?: string): Promise<Blob> {
   const settings = c.print ?? DEFAULT_PRINT
   const g = geometry(settings)
   const body: (Paragraph | Table)[] = []
@@ -211,7 +211,7 @@ export async function buildDocx(c: Checklist): Promise<Blob> {
         },
         column: { count: settings.columns, space: mm(g.columnGap), separate: settings.columns > 1, equalWidth: true },
       },
-      headers: { default: await header(c, g.contentWidth) },
+      headers: { default: await header(c, g.contentWidth, logoUrl) },
       footers: { default: footer(c, g.contentWidth) },
       children: body,
     }],
@@ -219,8 +219,8 @@ export async function buildDocx(c: Checklist): Promise<Blob> {
   return Packer.toBlob(doc)
 }
 
-export async function exportDocx(c: Checklist): Promise<void> {
-  const blob = await buildDocx(c)
+export async function exportDocx(c: Checklist, logo?: string): Promise<void> {
+  const blob = await buildDocx(c, logo)
   const url = URL.createObjectURL(blob)
   const a = Object.assign(document.createElement('a'), { href: url, download: safeFilename(c.title).replace(/\.json$/, '.docx') })
   a.click()

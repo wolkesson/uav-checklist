@@ -36,7 +36,7 @@
     <div class="body">
       <strong>{storage.saveError.message}</strong>
       {#if storage.saveError.reason === 'quota'}
-        <p>Logos take the most space: use a smaller logo, or delete checklists you don't need. Back up now so nothing is lost.</p>
+        <p>Delete checklists you don't need, or use a smaller logo. Back up now so nothing is lost.</p>
       {:else}
         <p>The browser may be in private mode or set to block site data. Back up now so nothing is lost.</p>
       {/if}
