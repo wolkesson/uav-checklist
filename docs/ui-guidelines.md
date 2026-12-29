@@ -38,8 +38,10 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - **The version to use is what opens.** With a draft beside it, Run shows the released version and a line with
   *Open draft v6*; **Edit** opens the draft. The draft can be run to try it, under an amber line that names the version to use.
 - **Revisions** (⋯ menu, `History`) lists the draft, the current version and the superseded ones, with date and note.
-  A superseded version is read-only, without tick boxes, says SUPERSEDED on screen and paper, and offers *New draft from v3*.
-- Deleting or replacing a draft is destructive: red and confirmed. A released version is never changed or deleted on its own.
+  A superseded version can't be edited. It can be run (with ticks of its own), exported on its own and printed, says SUPERSEDED
+  on screen and paper, and offers *New draft from v3*. Its trash button in the list deletes it, after confirmation.
+- **The line that says *superseded* or *draft* stays at the top while scrolling**, so it is always clear which version is shown.
+- Deleting or replacing a draft is destructive: red and confirmed. A released version is never changed, and never deleted automatically.
 - An import says what it did in a line under the page title. Two different drafts are a question (*Keep my draft* / *Replace my draft*).
 - Drafts can be run and printed; printouts, PDF and Word show **DRAFT** next to the date.
 

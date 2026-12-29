@@ -4,7 +4,7 @@
   import { isStep, itemType, newSection, SECTION_STYLES, setIndent, setItemType, type Checklist, type ChecklistItem, type ChecklistSection, type ItemType, type SectionStyle } from '../model'
   import { exportChecklist, touch } from '../store.svelte'
   import { plainText } from '../markup'
-  import { deleteDraft, findRevision, isDraft, nextRevision, release, setRevision, startNewDraft, type RevisionRef } from '../revision'
+  import { deleteDraft, deleteEarlier, findRevision, isDraft, nextRevision, release, setRevision, startNewDraft, type RevisionRef } from '../revision'
   import { moveBlock } from '../reorder'
   import { addItemAfter, canMoveItem, isEmptyItem, moveItemBy, moveSectionBy, restore, snapshotOf, UndoStack } from '../edit'
   import Markup from './Markup.svelte'
@@ -46,14 +46,15 @@
   } = $props()
 
   // Run state is deliberately not persisted yet: a run starts clean every time.
-  // The released checklist and a draft being tried out are separate runs. An earlier revision is only read.
+  // Every version is a run of its own: ticks in one never show in another.
   const c = $derived(findRevision(list, rev))
-  const slot = $derived(c === list.draft ? 'draft' : 'current')
   const old = $derived(c !== list && c !== list.draft)
+  const slot = $derived(c === list.draft ? 'draft' : old ? `v${c.revision}` : 'current')
   /** `c` as the address shows it. */
   const shownRev = $derived<RevisionRef>(old ? c.revision : c === list ? undefined : 'draft')
-  const ticks = $state<Record<'current' | 'draft', Record<string, boolean>>>({ current: {}, draft: {} })
-  const done = $derived<Record<string, boolean>>(old ? {} : ticks[slot])
+  const ticks = $state<Record<string, Record<string, boolean>>>({ current: {}, draft: {} })
+  $effect.pre(() => { ticks[slot] ??= {} }) // an earlier version opened for the first time
+  const done = $derived<Record<string, boolean>>(ticks[slot] ?? {})
   // Only check items get tick boxes; notes (and everything in a Notes section) are read, not done.
   const all = $derived(c.sections.flatMap((s) => s.items.filter((i) => isStep(s, i))))
   const count = $derived(all.filter((i) => done[i.id]).length)
@@ -111,16 +112,22 @@
     clearUndo()
     onOpen(undefined)
   }
+  function removeEarlier(revision: number) {
+    const shown = old && c.revision === revision
+    deleteEarlier(list, revision)
+    delete ticks[`v${revision}`]
+    if (shown) onOpen(undefined)
+  }
   function onExport() {
     if (c === list && list.history?.length) exportOpen = true
-    else exportChecklist(list, c === list ? 'current' : 'draft')
+    else exportChecklist(list, c === list ? 'current' : old ? c.revision : 'draft')
   }
 
   const menuItems = $derived<MenuItem[]>([
     { label: 'Checklist details', icon: Info, onselect: () => (detailsOpen = true) },
     { label: 'Print or export PDF / Word', icon: Printer, onselect: () => onPrint(shownRev) },
     { label: 'Revisions', icon: History, onselect: () => (revisionsOpen = true) },
-    ...(old ? [] : [{ label: 'Export checklist file', icon: Share, onselect: onExport }]),
+    { label: 'Export checklist file', icon: Share, onselect: onExport },
     ...(isDraft(c) ? [{ label: `Release v${c.revision}`, icon: CircleCheck, onselect: () => (releaseOpen = true) }] : []),
     ...(!isDraft(c) && !list.draft ? [{ label: `New draft (v${nextRevision(list)})`, icon: FilePlus, onselect: () => (startDraftOpen = true) }] : []),
     ...(c === list.draft ? [{ label: `Delete draft v${c.revision}`, icon: Trash2, danger: true, onselect: () => (deleteDraftOpen = true) }] : []),
@@ -333,8 +340,7 @@
 
 {#snippet mark(s: ChecklistSection, item: ChecklistItem, real: boolean)}
   <span class="mark">
-    {#if old && isStep(s, item)}<span class="tickbox"></span>
-    {:else if isStep(s, item)}
+    {#if isStep(s, item)}
       {#if real}<input type="checkbox" bind:checked={done[item.id]} />{:else}<span class={["tickbox", { on: done[item.id] }]}></span>{/if}
     {:else if item.type === 'abort'}<OctagonX size={18} aria-hidden="true" />
     {:else if item.type === 'warning'}<TriangleAlert size={18} aria-hidden="true" />{/if}
@@ -359,22 +365,21 @@
 {:else}
   <div class="toolbar">
     <IconButton icon={ArrowLeft} label="Back to checklists" onclick={onDone} />
+    <IconButton icon={RotateCcw} label="Reset: untick all items" onclick={() => (ticks[slot] = {})} />
     {#if old}
       <button type="button" class="edit-btn" onclick={() => (startDraftOpen = true)}><FilePlus size={18} aria-hidden="true" />New draft from v{c.revision}</button>
-      <MenuButton label="Checklist actions" items={menuItems} />
     {:else}
-      <IconButton icon={RotateCcw} label="Reset: untick all items" onclick={() => (ticks[slot] = {})} />
       <button type="button" class="edit-btn" onclick={startEditing}><SquarePen size={18} aria-hidden="true" />Edit</button>
-      <MenuButton label="Checklist actions" items={menuItems} />
-      <span class="progress">{count} / {all.length}{criticalOpen ? ` · ${criticalOpen} critical open` : ''}</span>
     {/if}
+    <MenuButton label="Checklist actions" items={menuItems} />
+    <span class="progress">{count} / {all.length}{criticalOpen ? ` · ${criticalOpen} critical open` : ''}</span>
   </div>
-  <!-- Another revision than the one to use must never be mistaken for it. -->
+  <!-- Another revision than the one to use must never be mistaken for it: the line stays in view. -->
   {#if old}
-    <div class="rev-note old"><p><strong>v{c.revision} is superseded.</strong> Only for reference; use v{list.revision}.</p>
+    <div class="rev-note old stay"><p><strong>v{c.revision} is superseded.</strong> v{list.revision} is the version to use.</p>
       <button type="button" onclick={() => onOpen(undefined)}>Open v{list.revision}</button></div>
   {:else if c === list.draft}
-    <div class="rev-note"><p><strong>Draft, not released.</strong> v{list.revision} is the version to use.</p>
+    <div class="rev-note stay"><p><strong>Draft v{c.revision}, not released.</strong> v{list.revision} is the version to use.</p>
       <button type="button" onclick={() => onOpen(undefined)}>Open v{list.revision}</button></div>
   {:else if list.draft}
     <div class="rev-note old"><p>Draft v{list.draft.revision} is being prepared.</p>
@@ -509,7 +514,7 @@
 </div>
 {#if editing}<button type="button" class="add-btn" onclick={addSection}><Plus size={18} aria-hidden="true" />Add section</button>{/if}
 
-{#if !editing && !old && all.length && count === all.length}<p class="complete" role="status">Checklist complete.</p>{/if}
+{#if !editing && all.length && count === all.length}<p class="complete" role="status">Checklist complete{old ? ` (superseded v${c.revision})` : ''}.</p>{/if}
 
 <ChecklistDetailsDialog bind:open={detailsOpen} checklist={c} onbeforeedit={checkpoint}
   onEditRevision={() => (editRevisionOpen = true)} onRelease={() => (releaseOpen = true)} onNewDraft={() => { if (list.draft && !old) { detailsOpen = false; onEditing(true) } else startDraftOpen = true }}
@@ -535,7 +540,7 @@
 />
 
 <ReleaseDialog bind:open={releaseOpen} checklist={list} onrelease={releaseDraft} />
-<RevisionsDialog bind:open={revisionsOpen} checklist={list} shown={c} onopen={onOpen} />
+<RevisionsDialog bind:open={revisionsOpen} checklist={list} shown={c} onopen={onOpen} ondelete={removeEarlier} />
 <ExportDialog bind:open={exportOpen} checklist={list} />
 
 <EditRevisionDialog bind:open={editRevisionOpen} revision={c.revision} date={c.revisionDate ?? ''} min={c === list.draft ? nextRevision(list) : 1}
@@ -566,6 +571,9 @@
   .old-tag { font-weight: 700; }
   .rev-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; padding: 8px 8px 8px 12px; border: 1px solid var(--draft-border); border-radius: 8px; background: var(--draft-bg); }
   .rev-note.old { border-color: var(--border); background: var(--card); }
+  .rev-note.stay { position: sticky; top: 0; z-index: 5; }
+  /* A row reached with the keyboard is not hidden under that line. */
+  .rev-note.stay ~ .sections input { scroll-margin-top: 120px; }
   .rev-note p { flex: 1 1 200px; margin: 0; }
   .rev-note button { min-height: 40px; }
   .edit-btn, .done-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; font-weight: 600; }

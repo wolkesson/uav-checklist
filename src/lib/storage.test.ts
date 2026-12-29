@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { LocalStorageRepository, STORAGE_KEY, isQuotaError, lastBackup, markBackedUp } from './storage'
 import { Persistence, type PersistStatus } from './persistence'
 import { newChecklist, SCHEMA_VERSION, type Checklist } from './model'
+import { deleteEarlier, release, startNewDraft } from './revision'
 import { backupFilename, parseFile, toFile } from './io'
 
 /** In-memory Storage; `quota` (characters) makes setItem fail like a full browser storage. */
@@ -139,6 +140,30 @@ describe('Persistence: never overwrite what could not be loaded', () => {
     s.quota = Infinity
     p.save({ checklists: [newChecklist('Fits')] })
     expect(p.status.saveError).toBeNull()
+  })
+
+  it('a release that does not fit keeps every version: what was saved stays, and the user makes room', () => {
+    const s = new MemoryStorage()
+    const { p } = setup(s)
+    p.start(sample)
+    const c = newChecklist('A')
+    release(c) // v1
+    startNewDraft(c)
+    release(c) // v2
+    p.save({ checklists: [c] })
+    const before = s.getItem(STORAGE_KEY)!
+    s.quota = before.length + 50
+    startNewDraft(c)
+    release(c) // v3
+    p.save({ checklists: [c] })
+    expect(p.status.saveError?.reason).toBe('quota')
+    expect(s.getItem(STORAGE_KEY)).toBe(before)
+    expect(c.history!.map((r) => r.revision)).toEqual([2, 1])
+    expect(parseFile(JSON.stringify(toFile({ checklists: [c] }))).checklists).toEqual([c]) // the backup the warning offers
+    deleteEarlier(c, 1)
+    p.save({ checklists: [c] })
+    expect(p.status.saveError).toBeNull()
+    expect(new LocalStorageRepository(() => s).load()).toEqual({ ok: true, checklists: [c] })
   })
 
   it('reports blocked storage on the first save', () => {

@@ -853,9 +853,22 @@ try {
       await row('Wind 10')
       if (await p.locator('.run li.done').count()) fail('ticks of the current version should not show on an old one')
       await p.getByText('v4 is superseded.').waitFor({ timeout: 3000 }).catch(() => fail('an old revision should say it is superseded'))
-      if (await p.locator('.run input[type=checkbox]').count()) fail('an old revision should not be tickable')
+      // It can be run, as a run of its own, and exported on its own.
+      await p.locator('.run input[type=checkbox]').check()
+      await p.getByText('Checklist complete (superseded v4).').waitFor({ timeout: 3000 }).catch(() => fail('a finished run of an old revision should say which one it was'))
+      const [oldFile] = await Promise.all([p.waitForEvent('download'), menu('Export checklist file')])
+      const oldOut = JSON.parse(readFileSync(await oldFile.path(), 'utf8')).checklists[0]
+      if (oldFile.suggestedFilename() !== 'History_v4.json' || oldOut.revision !== 4 || oldOut.history || oldOut.draft) fail(`the file of an old revision should hold only that one: ${oldFile.suggestedFilename()}`)
       if (await p.getByRole('button', { name: 'Edit', exact: true }).count()) fail('an old revision should not be editable')
       if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/old.png` })
+      if (process.env.SHOTS) {
+        await p.setViewportSize({ width: 360, height: 640 })
+        await p.screenshot({ path: `${process.env.SHOTS}/old-phone.png` })
+        await menu('Revisions')
+        await p.screenshot({ path: `${process.env.SHOTS}/revisions-phone.png` })
+        await p.keyboard.press('Escape')
+        await p.setViewportSize({ width: 1280, height: 720 })
+      }
       await p.reload()
       await row('Wind 10') // the address keeps the revision
       await menu('Print or export PDF / Word')
@@ -905,10 +918,38 @@ try {
       const [f] = await Promise.all([p.waitForEvent('download'), exp.getByRole('button', { name: 'Export', exact: true }).click()])
       const out = JSON.parse(readFileSync(await f.path(), 'utf8'))
       if (out.checklists[0].history?.[0]?.revision !== 4 || 'exportedAt' in out) fail('the exported history is wrong')
+      // Paper and columns are no part of a revision: choosing them leaves the released one as it was.
+      const stored = () => p.evaluate(() => JSON.parse(localStorage.getItem('uav-checklist:v1')).checklists.find((c) => c.id === 'hist'))
+      const { print: _p, ...unprinted } = await stored()
+      await menu('Print or export PDF / Word')
+      await p.getByLabel('Columns').selectOption('1')
+      await p.waitForFunction(() => JSON.parse(localStorage.getItem('uav-checklist:v1')).checklists.find((c) => c.id === 'hist').print?.columns === 1)
+      const { print: _q, ...printed } = await stored()
+      if (JSON.stringify(printed) !== JSON.stringify(unprinted)) fail('a print setting changed a released revision')
       await p.getByRole('button', { name: 'Back to checklists' }).click()
       await card.getByRole('button', { name: 'Checklist actions' }).click()
       await p.getByRole('menuitem', { name: 'Delete checklist' }).click()
       if (!(await p.getByRole('dialog').filter({ hasText: 'all its 2 revisions' }).count())) fail('deleting should say how many revisions go')
+      await p.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
+      // One earlier version can be deleted on request; the page showing it goes to the current one.
+      await card.locator('.card-main').click()
+      await menu('Revisions')
+      await revs.getByRole('button', { name: /^v4/ }).click()
+      await row('Wind 10')
+      await menu('Revisions')
+      const del = p.getByRole('dialog', { name: 'Delete v4?' })
+      await revs.getByRole('button', { name: 'Delete v4' }).click()
+      await del.getByRole('button', { name: 'Cancel' }).click()
+      if ((await revs.getByRole('listitem').count()) !== 2) fail('Cancel should keep the version')
+      await revs.getByRole('button', { name: 'Delete v4' }).click()
+      await del.getByRole('button', { name: 'Delete v4' }).click()
+      if ((await revs.getByRole('listitem').count()) !== 1) fail('the version was not deleted')
+      await revs.getByRole('button', { name: 'Close' }).click()
+      await row('Wind 8')
+      if ((await stored()).history) fail('the deleted version is still saved')
+      await p.getByRole('button', { name: 'Back to checklists' }).click()
+      await card.getByRole('button', { name: 'Checklist actions' }).click()
+      await p.getByRole('menuitem', { name: 'Delete checklist' }).click()
       await p.getByRole('dialog').getByRole('button', { name: 'Delete checklist' }).click()
     }
     // Imported files are untrusted (import.ts). Each file is taken whole or not at all, and the error
@@ -1013,7 +1054,7 @@ try {
   if (blocked.length || blockedIos.length) fail(`the app tried to reach the network (blocked): ${[...blocked, ...blockedIos].join(', ')}`)
   await ctx.unrouteAll({ behavior: 'ignoreErrors' })
   await browser.close()
-  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, version label, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG; large logos stored at print size, photos as JPEG, old logos shrunk), print preview, PDF and Word export, Back button, data safety (unreadable or newer data kept, storage full warning, back up all and restore by import), revision history (draft beside the released version, changes and note on release, old revisions read-only and printed as SUPERSEDED, going back, deleting a draft, import never replaces a released version), strict import (whole file or nothing, specific errors, SVG logos cleaned), one logo for all checklists (choice between older logos, never replaced by an import), Word import with review, class printed, app menu, light switch, fields at least 16 px on phones (no iOS zoom), home screen icons and iOS Add to Home Screen, CSP applied)')
+  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, version label, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG; large logos stored at print size, photos as JPEG, old logos shrunk), print preview, PDF and Word export, Back button, data safety (unreadable or newer data kept, storage full warning, back up all and restore by import), revision history (draft beside the released version, changes and note on release, old revisions run, exported alone, printed as SUPERSEDED and deleted on request, going back, deleting a draft, import never replaces a released version), strict import (whole file or nothing, specific errors, SVG logos cleaned), one logo for all checklists (choice between older logos, never replaced by an import), Word import with review, class printed, app menu, light switch, fields at least 16 px on phones (no iOS zoom), home screen icons and iOS Add to Home Screen, CSP applied)')
 } finally {
   server.kill()
 }

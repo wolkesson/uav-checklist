@@ -78,6 +78,32 @@ try {
   await page.goto(FILE)
   await page.getByText('Saved from file').first().waitFor({ timeout: 3000 }).catch(() => fail('a new checklist was not kept after reopening the file'))
 
+  // The released v4 is what runs while v5 is a draft, also after reopening the file (ADR 0009).
+  const wind = (revision, text, extra) => ({ title: 'Two versions', revision, revisionDate: '2026-01-01', status: 'released', updatedAt: '',
+    sections: [{ id: 's', title: 'Limits', items: [{ id: 'i', kind: 'check', text }] }], ...extra })
+  const versions = { kind: 'uav-checklist', schemaVersion: 10, checklists: [{ id: 'two', ...wind(4, 'Wind 10'), draft: wind(5, 'Wind 8', { status: 'draft' }), history: [wind(3, 'Wind 12')] }] }
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  const [pick] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('menuitem', { name: 'Import checklists' }).click()])
+  await pick.setFiles({ name: 'v.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(versions)) })
+  const two = page.locator('.card').filter({ hasText: 'Two versions' })
+  await two.filter({ hasText: 'v4 · Draft v5' }).waitFor({ timeout: 3000 }).catch(() => fail('the list should show v4 and the draft v5'))
+  await page.goto(FILE)
+  const shows = (text) => page.locator('.run').getByText(text, { exact: true }).waitFor({ timeout: 3000 }).catch(() => fail(`expected the row ${text}`))
+  await two.locator('.card-main').click()
+  await shows('Wind 10')
+  await page.locator('.run input[type=checkbox]').check()
+  await page.getByText('Checklist complete.').waitFor({ timeout: 3000 }).catch(() => fail('v4 could not be run while v5 is a draft'))
+  await page.getByRole('button', { name: 'Open draft v5' }).click()
+  await shows('Wind 8')
+  if (await page.locator('.run input[type=checkbox]').isChecked()) fail('ticks of v4 should not show in the draft')
+  await page.getByText('v4 is the version to use').waitFor({ timeout: 3000 }).catch(() => fail('the draft should name the version to use'))
+  await page.getByRole('button', { name: 'Checklist actions' }).click()
+  await page.getByRole('menuitem', { name: 'Revisions' }).click()
+  await page.getByRole('dialog', { name: 'Revisions' }).getByRole('button', { name: /^v3/ }).click()
+  await shows('Wind 12')
+  await page.getByText('v3 is superseded.').waitFor({ timeout: 3000 }).catch(() => fail('v3 should say it is superseded'))
+  await page.goBack()
+
   // Word import works from the single file too (its reader is loaded on demand elsewhere).
   await page.getByRole('button', { name: 'Menu', exact: true }).click()
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('menuitem', { name: 'Import checklists' }).click()])
@@ -92,4 +118,4 @@ try {
 } finally {
   await browser.close()
 }
-if (!process.exitCode) console.log('single-file test passed (opened from file://, CSP meta tag, no requests, inlined fonts, run, JSON / PDF / Word export, Word import, Back, saved after reopening)')
+if (!process.exitCode) console.log('single-file test passed (opened from file://, CSP meta tag, no requests, inlined fonts, run, JSON / PDF / Word export, Word import, v4 run while v5 is a draft, Back, saved after reopening)')

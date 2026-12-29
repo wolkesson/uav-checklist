@@ -223,7 +223,7 @@ separate browsers or profiles. Older app versions can't read v8 files and say th
 
 # ADR 0009: Revision history
 
-Date: 2026-12-29 · Status: Accepted.
+Date: 2026-12-29 · Status: Accepted. Amended the same day: earlier revisions can be run, exported alone and deleted.
 
 **Context:** Starting a new draft used to turn the released checklist into the draft: the version to use was gone
 until the draft was released, a draft could not be dropped, and earlier versions existed only as exported files.
@@ -233,12 +233,19 @@ until the draft was released, a draft could not be dropped, and earlier versions
   (`draft` and `history`, schema v9, rules in `revision.ts`). Run and Print use the current revision; the others are
   opened on purpose and say on screen and on paper that they are DRAFT or SUPERSEDED.
 - **A released revision is never changed.** Going back means a new draft, with a new number, copied from the old one.
-  Paper size and columns belong to the checklist, not to a revision, so they can always be changed. So does the logo (ADR 0008).
+  That includes `updatedAt`. Paper size and columns belong to the checklist, not to a revision, so they can always be changed
+  (a signature of a revision must leave out them and the logo). So does the logo (ADR 0008).
 - **Import never replaces a released revision.** Revisions the app lacks are added, the highest number becomes the
   current one, and the same number with different content refuses the file. If both sides have a draft the user chooses.
   An own draft whose number has been taken by an imported release gets the next number, with a message.
-- Revisions are never deleted automatically. When storage is full the app says so, as before (StorageBanner).
-- An exported file has the current revision; the history is optional, and a draft is exported on its own. A backup has
+- An earlier revision can be run like any other, for instance when an aircraft still has the older software. Its ticks are
+  its own, and the line that says it is superseded stays in view.
+- Revisions are never deleted automatically. When storage is full the app says so (StorageBanner) and nothing already
+  saved is lost; the user can then delete earlier revisions one at a time. A deleted revision leaves no trace, so an
+  import can bring it back, and its number is no longer protected against other content.
+- An exported file has the current revision; the history is optional, and a draft or an earlier
+  revision is exported on its own. The file of an earlier revision does not say that it is superseded: an app without
+  the checklist takes it as the current one. A backup has
   everything. Files have no export time and a fixed field order, so an unchanged checklist gives an identical file and
   files can be kept in version control such as git. Backups keep `exportedAt`.
 - Each revision is stored whole, not as differences: simple to check, and one damaged revision can't affect another.
