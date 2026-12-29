@@ -39,7 +39,10 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
   the next draft (v4, v5 …) beside it, and the released version stays in use until the draft is released.
   Drafts can be deleted, and print with *DRAFT* in the header.
 - Revision history: every released version is kept and can be opened, run, exported, printed (marked *SUPERSEDED*) or used
-  as the start of a new draft. Nothing is deleted automatically; earlier versions you don't need can be deleted under **Revisions**. Releasing shows what changed and takes an optional note.
+  as the start of a new draft. Nothing is deleted automatically; earlier versions you don't need can be deleted under
+  **Revisions**. Releasing shows what changed and takes an optional note.
+- Changes since the previous version can be marked with a bar when running and printing (also in PDF and Word). The first
+  run of a new version tells you that it has changes.
 - Import adds the versions you don't have and never replaces a released one. An unchanged checklist always exports to
   an identical file, so files can be kept in git.
 - Inline formatting in any text: `*italic*`, `**bold**`, `__underline__`, and the ground station's GUI:
@@ -71,7 +74,7 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
   checklist and what is wrong, and SVG logos are stripped of scripts and links.
   A logo in a file never replaces yours without asking.
 - **Import Word files** (.docx) made with the box-per-phase Word template, or exported by this app. One file
-  at a time, read on your device and shown for review before it is saved: uncertain rows are marked, and tracked changes,
+  at a time, read on your device and shown for review before it is saved: only the uncertain rows are shown, with the rows around them, and tracked changes,
   comments, pictures and anything else that was not kept are listed. Pictures and step numbers are not imported.
 - **Back up all checklists** (in the ☰ menu) saves every checklist in one file, and the list shows when you
   last did; **Import checklists** restores it. Nothing is lost silently: if saved checklists can't be read (for example, saved by a

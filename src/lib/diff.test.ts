@@ -29,8 +29,8 @@ describe('diffRevisions', () => {
     a.sections[0].items[0].expected = '> 80 %'
     Object.assign(b.sections[0].items[0], { expected: '> 90 %', type: 'critical' })
     expect(diffRevisions(a, b)).toEqual([
-      { kind: 'changed', id: 'a', where: 'A', text: 'a … > 90 %', before: 'a … > 80 %' },
-      { kind: 'changed', id: 'a', where: 'A', text: 'a … > 90 % (critical)', before: 'check' },
+      { kind: 'changed', part: 'item', id: 'a', where: 'A', text: 'a … > 90 %', before: 'a … > 80 %', was: '> 80 %' },
+      { kind: 'changed', part: 'item', id: 'a', where: 'A', text: 'a … > 90 % (critical)', before: 'check', was: 'check' },
     ])
   })
   it('compares details and sections', () => {

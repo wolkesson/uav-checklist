@@ -41,6 +41,10 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   A superseded version can't be edited. It can be run (with ticks of its own), exported on its own and printed, says SUPERSEDED
   on screen and paper, and offers *New draft from v3*. Its trash button in the list deletes it, after confirmation.
 - **The line that says *superseded* or *draft* stays at the top while scrolling**, so it is always clear which version is shown.
+- **Change marks** (⋯ menu, *Show changes since v5*, `FileDiff`; a checkbox in Print) are off each time a view opens.
+  A neutral bar in the left margin, outside the row so it can't be taken for a caution or warning colour, marks new,
+  changed and moved rows; rows that were only pushed down have none. In Run the row also says *New*, *Moved* or
+  *Was …*. Removed rows and changed details are listed last. The first run of a new version offers to show them.
 - Deleting or replacing a draft is destructive: red and confirmed. A released version is never changed, and never deleted automatically.
 - An import says what it did in a line under the page title. Two different drafts are a question (*Keep my draft* / *Replace my draft*).
 - Drafts can be run and printed; printouts, PDF and Word show **DRAFT** next to the date.
@@ -106,7 +110,8 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   different: tracked changes, comments, pictures, words not found in the result. *Good to know* (blue)
   lists harmless differences.
 - **Guesses are flagged on their row** (amber bar, `TriangleAlert`) with the reason and an item type
-  dropdown to correct them; *Only rows to check* hides the rest.
+  dropdown to correct them. **Only these rows are shown**, each with the row before and after it for context
+  (`reviewRows.ts`); where rows are left out it says how many, and that all rows are imported.
 - The result is always a **Draft**.
 
 ## Saved data
@@ -202,6 +207,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Checklist details | `Info` |
   | Release / New draft | `CircleCheck` / `FilePlus` |
   | Revisions | `History` (⋯ menu) |
+  | Show / hide changes | `FileDiff` (⋯ menu) |
   | Print / print page | `Printer` |
   | Export file | `Share` |
   | Back up all checklists | `DatabaseBackup` (app menu; with text in the storage warning) |

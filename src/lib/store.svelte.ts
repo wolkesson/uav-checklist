@@ -1,4 +1,5 @@
 import { type Merge } from './revision'
+import { seenRevisions } from './changes'
 import { mergeLogos, newChecklist, type AppData, type Checklist } from './model'
 import { LocalStorageRepository, lastBackup, markBackedUp, requestPersistentStorage } from './storage'
 import { Persistence, type PersistStatus } from './persistence'
@@ -61,6 +62,7 @@ export function addChecklist(): Checklist {
 
 export function removeChecklist(id: string) {
   app.checklists = app.checklists.filter((c) => c.id !== id)
+  seenRevisions.set(id)
 }
 
 /**

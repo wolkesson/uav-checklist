@@ -279,3 +279,25 @@ Date: 2026-12-29 · Status: Accepted
 - Needs a browser with `DecompressionStream` (Chrome 103, Safari 16.4, Firefox 113 or later); in
   older ones only the Word import fails, with a message.
 - Tests build their own Word files with invented content (`e2e/fake-docx.ts`), as real ones may not be committed.
+
+---
+
+# ADR 0011: Change marks
+
+Date: 2026-12-29 · Status: Accepted.
+
+**Context:** Who runs a new revision needs to see what is different; aviation manuals mark it with a bar in the margin.
+
+**Decision:**
+- Marks are worked out when shown (`changes.ts`, from `diff.ts`), by comparing a revision with the released one before
+  it. Nothing is stored in the checklist, so files and the schema are the same as without.
+- Rows are matched by id, which a draft keeps. A row is *moved* only if its order changed relative to the others.
+- **A black bar just outside the box** (`CHANGE_BAR` in `geometry.ts`) works in black and white and with every row and box
+  colour. Word can't draw outside a table, so there it is a thick left border on the row.
+- What has no row to mark is listed in a last *Changes since v4* section. It is added to the printed copy as an
+  ordinary Notes section, so all three outputs lay it out alike. The old values are shown on screen only.
+- Off by default, so a checklist in use looks as usual. Which revisions the user has been told about is kept in the
+  browser, apart from the data, and is not exported.
+
+**Consequences:** A printout with marks can be longer than one without. A marked Word file that is imported again
+contains the list of changes as a section.

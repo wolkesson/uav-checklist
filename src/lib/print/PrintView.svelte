@@ -3,6 +3,7 @@
   import { DEFAULT_PRINT, PAPER_SIZES, type Checklist, type PaperSize, type PrintableChecklist } from '../model'
   import { app } from '../store.svelte'
   import { findRevision, printable, type RevisionRef } from '../revision'
+  import { marksFor, withMarks } from '../changes'
   import { layout, type MeasuredSection, type Page } from './layout'
   import { geometry, PX_PER_MM } from './geometry'
   import SectionBox from './SectionBox.svelte'
@@ -17,7 +18,12 @@
     rev?: RevisionRef
     onDone: () => void
   } = $props()
-  const c = $derived(printable(list, findRevision(list, rev)))
+  const revision = $derived(findRevision(list, rev))
+  const marks = $derived(marksFor(list, revision))
+  /** Bars at what changed since the previous revision: off every time, as most printouts are for use. */
+  let showChanges = $state(false)
+  const plain = $derived(printable(list, revision))
+  const c = $derived(showChanges && marks ? withMarks(plain, marks) : plain)
 
   const settings = $derived(c.print ?? DEFAULT_PRINT)
   const g = $derived(geometry(settings))
@@ -102,6 +108,9 @@
       <option value={1}>1</option><option value={2}>2</option>
     </select>
   </label>
+  {#if marks?.changes.length}
+    <label class="check"><input type="checkbox" bind:checked={showChanges} />Mark changes since v{marks.from.revision}</label>
+  {/if}
   <div class="actions">
     <button class="icon-text primary" onclick={() => window.print()}><Printer size={20} aria-hidden="true" />Print</button>
     <button class="icon-text" onclick={() => exportFile('pdf')} disabled={!!exporting}>
@@ -129,8 +138,8 @@
         style:height="{g.contentHeight}mm" style:column-gap="{g.columnGap}mm" style:grid-template-columns="repeat({settings.columns}, minmax(0, 1fr))">
         {#each page as column, ci (ci)}
           <div class={["column", { separator: ci > 0 }]} style:gap="{g.sectionGap}mm" style:--half-gap="{g.columnGap / 2}mm">
-            {#each column as seg (seg.section + ':' + seg.from)}
-              <SectionBox section={c.sections[seg.section]} from={seg.from} to={seg.to} showTitle={seg.showTitle} />
+            {#each column.filter((x) => c.sections[x.section]) as seg (seg.section + ':' + seg.from)}
+              <SectionBox section={c.sections[seg.section]} from={seg.from} to={seg.to} showTitle={seg.showTitle} marks={c.marks} />
             {/each}
           </div>
         {/each}
@@ -146,6 +155,8 @@
 
 <style>
   .toolbar label { display: flex; gap: 6px; align-items: center; }
+  .check { min-height: 40px; }
+  .check input { width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: var(--accent-ink); }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; }
   .icon-text { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
   select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--border); border-radius: 6px; padding: 6px; min-height: 36px; }
