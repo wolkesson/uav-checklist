@@ -1,11 +1,15 @@
 <script lang="ts">
-  import { diffRevisions, type ChangeKind } from '../diff'
+  import { diffRevisions, type Change, type ChangeKind } from '../diff'
   import type { Revision } from '../model'
   import Markup from './Markup.svelte'
 
   /** What differs between two revisions (diff.ts), as a list that scrolls when it is long. */
-  let { from, to, label }: { from: Revision; to: Revision; label: string } = $props()
-  const changes = $derived(diffRevisions(from, to))
+  let { from, to, label, only }: {
+    from?: Revision; to?: Revision; label: string
+    /** Changes already worked out, instead of `from` and `to`. */
+    only?: Change[]
+  } = $props()
+  const changes = $derived(only ?? (from && to ? diffRevisions(from, to) : []))
   const NAME: Record<ChangeKind, string> = { added: 'New', removed: 'Removed', changed: 'Changed', moved: 'Moved' }
 </script>
 

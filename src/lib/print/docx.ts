@@ -10,7 +10,7 @@ import {
 import { DEFAULT_PRINT, type PrintableChecklist, type ChecklistSection, type SectionStyle } from '../model'
 import { parseMarkup } from '../markup'
 import { bands } from './bands'
-import { geometry, LOGO_MAX, PX_PER_MM } from './geometry'
+import { CHANGE_BAR, geometry, LOGO_MAX, PX_PER_MM } from './geometry'
 import { safeFilename } from '../io'
 import { revisionMark } from '../revision'
 import { isSvgDataUrl, logoToPng } from '../image'
@@ -43,8 +43,10 @@ function runs(text: string, o: RunOpts = {}): TextRun[] {
 // Word's 'single' line spacing; AUTO lets a line grow to fit a picture.
 const tight = { before: 0, after: 0, line: 240, lineRule: LineRuleType.AUTO }
 
-function sectionTable(s: ChecklistSection, widthMm: number): Table {
+function sectionTable(s: ChecklistSection, widthMm: number, marks?: PrintableChecklist['marks']): Table {
   const st = STYLE[s.style ?? 'normal']
+  // Changed since the previous revision: a thick black left border, in eighths of a point.
+  const bar = { left: { style: BorderStyle.SINGLE, size: Math.round(CHANGE_BAR / 25.4 * 72 * 8) + st.size, color: '000000' } }
   const width = mm(widthMm)
   const border = st.size ? { style: BorderStyle.SINGLE, size: st.size, color: st.border } : NONE
   const cellMargins = { left: mm(2), right: mm(2), top: 0, bottom: 0 }
@@ -54,6 +56,7 @@ function sectionTable(s: ChecklistSection, widthMm: number): Table {
   const title = new TableRow({
     cantSplit: true,
     children: [new TableCell({
+      borders: marks?.sections.includes(s.id) ? bar : undefined,
       margins: cellMargins,
       shading: st.titleFill ? { type: ShadingType.CLEAR, color: 'auto', fill: st.titleFill } : undefined,
       children: [new Paragraph({
@@ -90,6 +93,7 @@ function sectionTable(s: ChecklistSection, widthMm: number): Table {
     return new TableRow({
       cantSplit: true,
       children: [new TableCell({
+        borders: marks?.items.includes(it.id) ? bar : undefined,
         margins: cellMargins,
         shading: fill ? { type: ShadingType.CLEAR, color: 'auto', fill } : undefined,
         children: [new Paragraph({
@@ -198,7 +202,7 @@ export async function buildDocx(c: PrintableChecklist, logoUrl?: string): Promis
   const body: (Paragraph | Table)[] = []
   c.sections.forEach((s, i) => {
     if (i > 0) body.push(new Paragraph({ spacing: { before: 0, after: 0, line: Math.round(g.sectionGap * 56.7) , lineRule: LineRuleType.EXACT }, children: [] }))
-    body.push(sectionTable(s, g.columnWidth))
+    body.push(sectionTable(s, g.columnWidth, c.marks))
   })
   const doc = new Document({
     creator: 'UAV Checklist',

@@ -844,6 +844,14 @@ try {
       await rel.getByRole('button', { name: 'Release v5' }).click()
       await row('Wind 8')
       if (!(await p.locator('.run input[type=checkbox]').isChecked())) fail('ticks should follow a correction made during a run')
+      // Change marks: off by default, and no question after releasing it oneself.
+      if (await p.getByText('New revision').count()) fail('releasing should not announce the changes again')
+      if (await p.locator('.run li.marked').count()) fail('change marks should be off by default')
+      await menu('Show changes since v4')
+      await p.locator('.run li.marked .change-note').getByText('Was Wind 10').waitFor({ timeout: 3000 }).catch(() => fail('a changed row should show how it was'))
+      if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/marks.png` })
+      await p.getByRole('button', { name: 'Hide changes' }).click()
+      if (await p.locator('.run li.marked').count()) fail('Hide changes should remove the marks')
       await menu('Revisions')
       const revs = p.getByRole('dialog', { name: 'Revisions' })
       const shown = await revs.getByRole('listitem').allTextContents()
@@ -866,6 +874,17 @@ try {
         if (!d?.suggestedFilename().endsWith(end)) fail(`${button} of an old revision failed`)
         else if (process.env.SHOTS) await d.saveAs(`${process.env.SHOTS}/old${end}`)
       }
+      await p.goBack()
+      // The current revision printed with change marks: a bar, and what was removed last.
+      await card.locator('.card-main').click()
+      await menu('Print or export PDF / Word')
+      await p.locator('.sheet .cl-row').first().waitFor({ timeout: 5000 })
+      if (await p.locator('.sheet .marked').count()) fail('a printout should have no change marks by default')
+      await p.getByLabel('Mark changes since v4').check()
+      await p.locator('.sheet .cl-row.marked').getByText('Wind 8').waitFor({ timeout: 5000 }).catch(() => fail('the changed row has no bar on the printout'))
+      await p.locator('.sheet').getByText('Changes since v4').waitFor({ timeout: 5000 }).catch(() => fail('the printout does not explain the bars'))
+      await p.getByLabel('Mark changes since v4').uncheck()
+      await p.waitForFunction(() => !document.querySelector('.sheet .marked') && document.querySelector('.sheet .cl-row'), null, { timeout: 5000 }).catch(() => fail('the bars should go when turned off'))
       await p.goBack()
       // Back to v4 as a new draft, then delete it: the current version is untouched.
       await card.locator('.card-main').click()
@@ -906,9 +925,23 @@ try {
       const out = JSON.parse(readFileSync(await f.path(), 'utf8'))
       if (out.checklists[0].history?.[0]?.revision !== 4 || 'exportedAt' in out) fail('the exported history is wrong')
       await p.getByRole('button', { name: 'Back to checklists' }).click()
+      // A new revision from someone else is announced when it is run, until answered.
+      await importList(release('hist', 7, 'Wind 7', { sections: [{ id: 's', title: 'Limits', items: [{ id: 'n', kind: 'check', text: 'Rain' }] }] }))
+      await status('v7 is now the current version')
+      await card.locator('.card-main').click()
+      const news = p.getByRole('status').filter({ hasText: 'New revision, 2 changes' })
+      await news.waitFor({ timeout: 3000 }).catch(() => fail('the first run of a new revision should say what is new'))
+      await p.reload()
+      await news.getByRole('button', { name: 'Show changes' }).click()
+      await p.locator('.run li.marked .change-note').getByText('New', { exact: true }).waitFor({ timeout: 3000 }).catch(() => fail('a new row should be marked as new'))
+      await p.getByRole('region', { name: 'Also changed since v5' }).getByText('Wind 8').waitFor({ timeout: 3000 }).catch(() => fail('removed rows should be listed last'))
+      await p.reload()
+      await row('Rain')
+      if (await news.count()) fail('the changes should be announced only until answered')
+      await p.getByRole('button', { name: 'Back to checklists' }).click()
       await card.getByRole('button', { name: 'Checklist actions' }).click()
       await p.getByRole('menuitem', { name: 'Delete checklist' }).click()
-      if (!(await p.getByRole('dialog').filter({ hasText: 'all its 2 revisions' }).count())) fail('deleting should say how many revisions go')
+      if (!(await p.getByRole('dialog').filter({ hasText: 'all its 3 revisions' }).count())) fail('deleting should say how many revisions go')
       await p.getByRole('dialog').getByRole('button', { name: 'Delete checklist' }).click()
     }
     // Imported files are untrusted (import.ts). Each file is taken whole or not at all, and the error
@@ -1013,7 +1046,7 @@ try {
   if (blocked.length || blockedIos.length) fail(`the app tried to reach the network (blocked): ${[...blocked, ...blockedIos].join(', ')}`)
   await ctx.unrouteAll({ behavior: 'ignoreErrors' })
   await browser.close()
-  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, version label, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG; large logos stored at print size, photos as JPEG, old logos shrunk), print preview, PDF and Word export, Back button, data safety (unreadable or newer data kept, storage full warning, back up all and restore by import), revision history (draft beside the released version, changes and note on release, old revisions read-only and printed as SUPERSEDED, going back, deleting a draft, import never replaces a released version), strict import (whole file or nothing, specific errors, SVG logos cleaned), one logo for all checklists (choice between older logos, never replaced by an import), Word import with review, class printed, app menu, light switch, fields at least 16 px on phones (no iOS zoom), home screen icons and iOS Add to Home Screen, CSP applied)')
+  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, version label, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG; large logos stored at print size, photos as JPEG, old logos shrunk), print preview, PDF and Word export, Back button, data safety (unreadable or newer data kept, storage full warning, back up all and restore by import), revision history (draft beside the released version, changes and note on release, old revisions read-only and printed as SUPERSEDED, going back, deleting a draft, import never replaces a released version), change marks in Run and Print (off by default, announced on the first run of a new revision), strict import (whole file or nothing, specific errors, SVG logos cleaned), one logo for all checklists (choice between older logos, never replaced by an import), Word import with review, class printed, app menu, light switch, fields at least 16 px on phones (no iOS zoom), home screen icons and iOS Add to Home Screen, CSP applied)')
 } finally {
   server.kill()
 }

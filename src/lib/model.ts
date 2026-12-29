@@ -157,7 +157,11 @@ export interface Checklist extends Revision {
 }
 
 /** One revision to print (revision.ts, printable). */
-export type PrintableChecklist = Checklist & { superseded?: boolean }
+export type PrintableChecklist = Checklist & {
+  superseded?: boolean
+  /** Ids of what gets a change bar (changes.ts, withMarks). */
+  marks?: { items: string[]; sections: string[] }
+}
 
 /** A logo to choose from, and the titles of the checklists it came with. */
 export interface LogoChoice { logo: string; usedBy: string[] }

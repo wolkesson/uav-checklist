@@ -20,6 +20,9 @@ export function geometry(p: PrintSettings) {
   }
 }
 
+/** How far the bar beside a changed row reaches out from its box, in mm. It covers the box's border too. */
+export const CHANGE_BAR = 1
+
 export const PX_PER_MM = 96 / 25.4
 
 /** Largest printed logo in mm (header, left); the editor preview uses the same box. */
