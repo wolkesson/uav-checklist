@@ -1,4 +1,4 @@
-import type { Checklist } from './model'
+import type { AppData } from './model'
 import type { ChecklistRepository, LoadResult, SaveResult } from './storage'
 
 export type LoadFailure = Extract<LoadResult, { ok: false }>
@@ -23,27 +23,29 @@ export class Persistence {
 
   constructor(private repo: ChecklistRepository, private onStatus: (s: PersistStatus) => void = () => {}) {}
 
-  /** The checklists to start with. `firstRun` gives the bundled sample when nothing was saved yet. */
-  start(firstRun: () => Checklist[]): Checklist[] {
+  /** The checklists and logo to start with. `firstRun` gives the bundled sample when nothing was saved yet. */
+  start(firstRun: () => AppData): AppData {
     const r = this.repo.load()
     if (!r.ok) {
       this.set({ unreadable: r })
-      return []
+      return { checklists: [] }
     }
-    return r.checklists.length ? r.checklists : firstRun()
+    const { checklists, logo, logoChoices } = r
+    // The logo stays when every checklist was deleted.
+    return { checklists: checklists.length ? checklists : firstRun().checklists, logo, logoChoices }
   }
 
-  save(checklists: Checklist[]): void {
+  save(data: AppData): void {
     if (this.status.unreadable) return
-    const r = this.repo.save(checklists)
+    const r = this.repo.save(data)
     const saveError = r.ok ? null : r
     if (saveError?.reason !== this.status.saveError?.reason) this.set({ saveError })
   }
 
   /** The user chose to start over: the unreadable data may now be replaced by the next save. */
-  discardUnreadable(checklists: Checklist[]): void {
+  discardUnreadable(data: AppData): void {
     this.set({ unreadable: null })
-    this.save(checklists)
+    this.save(data)
   }
 
   private set(change: Partial<PersistStatus>) {

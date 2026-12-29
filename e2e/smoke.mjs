@@ -88,31 +88,11 @@ try {
   await dialog.getByRole('button', { name: 'Delete checklist' }).click()
   if ((await page.locator('.card').count()) !== before - 1) fail('confirming delete did not remove the checklist')
 
-  // New checklist: opens in edit mode with its details (title, logo, revision) in a dialog.
+  // New checklist: opens in edit mode with its details (title, revision) in a dialog.
   await page.getByRole('button', { name: 'New checklist' }).click()
   const details = page.getByRole('dialog', { name: 'Checklist details' })
   await details.waitFor({ timeout: 3000 }).catch(() => fail('a new checklist should open its details'))
   await details.getByLabel('Title', { exact: true }).fill('Smoke test')
-  const logoBtn = (action) => details.getByRole('button', { name: `Logo (printed header) ${action}` })
-  if (!(await logoBtn('Click to upload').count())) fail('logo upload area missing')
-  await details.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG })
-  await details.locator('.logo-pick img').waitFor({ timeout: 5000 }).catch(() => fail('logo upload did not show the logo'))
-  if (!(await logoBtn('Click to change').count())) fail('logo area does not offer to change the logo')
-  // Remove logo sits inside the preview area and appears on hover.
-  const remove = details.locator('.logo-drop').getByRole('button', { name: 'Remove logo' })
-  if (!(await remove.count())) fail('Remove logo is not inside the logo area')
-  await details.locator('.logo-drop').hover()
-  await remove.click({ timeout: 3000 }).catch(() => fail('Remove logo not clickable on hover'))
-  await logoBtn('Click to upload').waitFor({ timeout: 3000 }).catch(() => fail('removing the logo did not empty the area'))
-  // Re-upload as SVG: kept as SVG (not turned into PNG), cleaned, and given a size from its viewBox.
-  // Print preview, PDF and Word below then all use the SVG logo.
-  await details.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: SVG })
-  await details.locator('.logo-pick img').waitFor({ timeout: 5000 }).catch(() => fail('uploading an SVG logo failed'))
-  await page.waitForFunction(() => document.querySelector('.logo-pick img')?.getAttribute('src')?.startsWith('data:image/svg+xml'), null, { timeout: 5000 })
-    .catch(() => fail('SVG logo was not kept as SVG'))
-  const svgText = await details.locator('.logo-pick img').evaluate((img) => atob(img.getAttribute('src').split(',')[1]))
-  if (/<script|onload/i.test(svgText)) fail('SVG logo still contains a script or event handler')
-  if (!/width="\d+"/.test(svgText) || !/height="240"/.test(svgText)) fail(`SVG logo did not get a size from its viewBox: ${svgText.slice(0, 120)}`)
   // Revision: a new checklist is a draft; version/date can be corrected (the date is then pinned).
   const revLine = details.getByRole('group', { name: 'Revision' })
   if (!(await revLine.textContent()).includes('Draft')) fail('a new checklist should be a draft')
@@ -124,6 +104,34 @@ try {
   await details.getByLabel('Title', { exact: true }).fill('Smoke test edited')
   if (!(await revLine.textContent()).includes('v12 · 2026-11-20')) fail(`edited version/date not kept: ${await revLine.textContent()}`)
   await details.getByRole('button', { name: 'Close' }).click()
+
+  // One logo for all checklists, in the app menu (LogoDialog.svelte); not in a checklist's details.
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Logo' }).click()
+  const logoDlg = page.getByRole('dialog', { name: 'Logo', exact: true })
+  await logoDlg.waitFor({ timeout: 3000 }).catch(() => fail('Logo in the app menu did not open its dialog'))
+  const logoBtn = (action) => logoDlg.getByRole('button', { name: `Logo (printed header) ${action}` })
+  if (!(await logoBtn('Click to upload').count())) fail('logo upload area missing')
+  await logoDlg.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG })
+  await logoDlg.locator('.logo-pick img').waitFor({ timeout: 5000 }).catch(() => fail('logo upload did not show the logo'))
+  if (!(await logoBtn('Click to change').count())) fail('logo area does not offer to change the logo')
+  // Remove logo sits inside the preview area and appears on hover.
+  const remove = logoDlg.locator('.logo-drop').getByRole('button', { name: 'Remove logo' })
+  if (!(await remove.count())) fail('Remove logo is not inside the logo area')
+  await logoDlg.locator('.logo-drop').hover()
+  await remove.click({ timeout: 3000 }).catch(() => fail('Remove logo not clickable on hover'))
+  await page.getByRole('dialog', { name: 'Remove the logo?' }).getByRole('button', { name: 'Remove logo' }).click()
+  await logoBtn('Click to upload').waitFor({ timeout: 3000 }).catch(() => fail('removing the logo did not empty the area'))
+  // Re-upload as SVG: kept as SVG (not turned into PNG), cleaned, and given a size from its viewBox.
+  // Print preview, PDF and Word below then all use the SVG logo.
+  await logoDlg.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'logo.svg', mimeType: 'image/svg+xml', buffer: SVG })
+  await logoDlg.locator('.logo-pick img').waitFor({ timeout: 5000 }).catch(() => fail('uploading an SVG logo failed'))
+  await page.waitForFunction(() => document.querySelector('.logo-pick img')?.getAttribute('src')?.startsWith('data:image/svg+xml'), null, { timeout: 5000 })
+    .catch(() => fail('SVG logo was not kept as SVG'))
+  const svgText = await logoDlg.locator('.logo-pick img').evaluate((img) => atob(img.getAttribute('src').split(',')[1]))
+  if (/<script|onload/i.test(svgText)) fail('SVG logo still contains a script or event handler')
+  if (!/width="\d+"/.test(svgText) || !/height="240"/.test(svgText)) fail(`SVG logo did not get a size from its viewBox: ${svgText.slice(0, 120)}`)
+  await logoDlg.getByRole('button', { name: 'Close' }).click()
 
   // Edit mode keeps the Run layout: an amber bar with Undo, the ⋯ menu and Done; tap a row to edit it.
   for (const name of ['Undo', 'Checklist actions', 'Done', 'Add item', 'Add section']) {
@@ -497,10 +505,10 @@ try {
   if (!touch.ok() || touch.headers()['content-type'] !== 'image/png' || touchPng.readUInt32BE(16) !== 180 || touchPng.readUInt32BE(20) !== 180) fail('apple-touch-icon is not a 180 x 180 PNG')
   const manifest = await (await page.request.get(new URL(await page.locator('link[rel="manifest"]').getAttribute('href'), BASE).href)).json()
   for (const size of ['192x192', '512x512']) if (!manifest.icons.some((i) => i.sizes === size && i.type === 'image/png')) fail(`manifest has no ${size} PNG icon`)
-  // App menu (☰ in the header): New, Import, Back up; the light switch stays outside it.
+  // App menu (☰ in the header): New, Import, Back up, Logo; the light switch stays outside it.
   await page.getByRole('button', { name: 'Menu', exact: true }).click()
   const menuNames = await page.getByRole('menu', { name: 'Menu' }).getByRole('menuitem').allTextContents()
-  if (menuNames.join('|') !== 'New checklist|Import checklists|Back up all checklists') fail(`app menu items: ${menuNames.join('|')}`)
+  if (menuNames.join('|') !== 'New checklist|Import checklists|Back up all checklists|Logo') fail(`app menu items: ${menuNames.join('|')}`)
   await page.keyboard.press('Escape')
   if (!(await page.locator('header').getByRole('button', { name: /^Switch to (dark|light) mode$/ }).count())) fail('the light switch should stay in the header')
   if (await page.getByRole('button', { name: 'Add to Home Screen' }).count()) fail('Add to Home Screen should only show on iOS')
@@ -611,11 +619,14 @@ try {
       return c.toDataURL('image/png')
     }, [w, h, photo])
     const size = (url) => p.evaluate(async (u) => { const i = new Image(); i.src = u; await i.decode(); return [i.naturalWidth, i.naturalHeight] }, url)
-    const storedLogo = () => p.evaluate(() => JSON.parse(localStorage.getItem('uav-checklist:v1')).checklists.find((c) => c.title === 'Logo size')?.logo)
+    const storedLogo = () => p.evaluate(() => JSON.parse(localStorage.getItem('uav-checklist:v1')).logo)
 
     await p.getByRole('button', { name: 'New checklist' }).click()
-    const dlg = p.getByRole('dialog', { name: 'Checklist details' })
-    await dlg.getByLabel('Title', { exact: true }).fill('Logo size')
+    await p.getByRole('dialog', { name: 'Checklist details' }).getByLabel('Title', { exact: true }).fill('Logo size')
+    await p.keyboard.press('Escape')
+    await p.getByRole('button', { name: 'Menu', exact: true }).click()
+    await p.getByRole('menuitem', { name: 'Logo' }).click()
+    const dlg = p.getByRole('dialog', { name: 'Logo', exact: true })
     const photo = await makeLogo(3000, 1000, true)
     await dlg.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from(photo.split(',')[1], 'base64') })
     await dlg.locator('.logo-pick img').waitFor({ timeout: 5000 })
@@ -627,7 +638,7 @@ try {
     if (logo.length > photo.length / 4) fail(`the stored logo should be much smaller (${logo.length} vs ${photo.length} chars)`)
     const wide = await makeLogo(4000, 300, false)
     await dlg.locator('input[type=file][accept="image/*"]').setInputFiles({ name: 'wide.png', mimeType: 'image/png', buffer: Buffer.from(wide.split(',')[1], 'base64') })
-    await p.waitForFunction((before) => JSON.parse(localStorage.getItem('uav-checklist:v1')).checklists.find((c) => c.title === 'Logo size')?.logo !== before, logo)
+    await p.waitForFunction((before) => JSON.parse(localStorage.getItem('uav-checklist:v1')).logo !== before, logo)
     logo = await storedLogo()
     const [ww, wh] = await size(logo)
     if (ww > 945 || !logo.startsWith('data:image/png')) fail(`a wide flat logo should be a PNG at most 945 px wide, is ${ww} x ${wh} ${logo.slice(0, 16)}`)
@@ -636,12 +647,39 @@ try {
     // A logo stored by an older version (full size): shrunk in the background when the app opens.
     await p.evaluate((big) => {
       const d = JSON.parse(localStorage.getItem('uav-checklist:v1'))
+      delete d.logo
+      d.schemaVersion = 7 // each checklist had its own logo
       d.checklists.find((c) => c.title === 'Logo size').logo = big
       localStorage.setItem('uav-checklist:v1', JSON.stringify(d))
     }, photo)
     await p.reload()
-    await p.waitForFunction((n) => JSON.parse(localStorage.getItem('uav-checklist:v1')).checklists.find((c) => c.title === 'Logo size').logo.length < n / 4, photo.length, { timeout: 5000 })
+    await p.waitForFunction((n) => (JSON.parse(localStorage.getItem('uav-checklist:v1')).logo?.length ?? Infinity) < n / 4, photo.length, { timeout: 5000 })
       .catch(() => fail('a large stored logo was not shrunk when the app opened'))
+
+    // Older data with different logos: none is used until the user chooses one; the choice survives a reload.
+    await p.evaluate((other) => {
+      const d = JSON.parse(localStorage.getItem('uav-checklist:v1'))
+      const mine = d.checklists.find((c) => c.title === 'Logo size')
+      mine.logo = d.logo
+      d.checklists.push({ ...mine, id: 'other', title: 'Other logo', logo: other })
+      delete d.logo
+      d.schemaVersion = 7
+      localStorage.setItem('uav-checklist:v1', JSON.stringify(d))
+    }, wide)
+    await p.reload()
+    const logoBanner = p.getByRole('status').filter({ hasText: 'Your checklists have different logos' })
+    await logoBanner.waitFor({ timeout: 3000 }).catch(() => fail('different logos in older data should ask for a choice'))
+    await p.reload()
+    await logoBanner.getByRole('button', { name: 'Choose logo' }).click()
+    const chooser = p.getByRole('dialog', { name: 'Choose one logo' })
+    if ((await chooser.getByRole('radio').count()) !== 3) fail('the logo choice should offer both logos and No logo')
+    await chooser.getByRole('button', { name: 'Use this logo' }).click()
+    if (!(await chooser.getByRole('alert').count())) fail('nothing chosen should give an error, not remove the logos')
+    await chooser.getByRole('radio', { name: /From Logo size/ }).check()
+    await chooser.getByRole('button', { name: 'Use this logo' }).click()
+    if (await logoBanner.count()) fail('the logo question should go once answered')
+    await p.waitForFunction(() => { const d = JSON.parse(localStorage.getItem('uav-checklist:v1')); return d.logo?.startsWith('data:image/jpeg') && !d.logoChoices }, null, { timeout: 3000 })
+      .catch(() => fail('the chosen logo was not stored'))
 
     // PDF and Word still carry the (JPEG) logo.
     await p.evaluate(() => { const d = JSON.parse(localStorage.getItem('uav-checklist:v1')); return d.checklists.find((c) => c.title === 'Logo size').id })
@@ -720,16 +758,26 @@ try {
     await p.locator('.card').filter({ hasText: 'Import evil-logo' }).waitFor({ timeout: 3000 }).catch(() => fail('a good file next to a bad one should be imported'))
     if (await p.locator('.card').filter({ hasText: 'Import half' }).count()) fail('a file with one bad checklist should not be imported in part')
     await p.waitForFunction((k) => localStorage.getItem(k).includes('evil-logo'), KEY, { timeout: 3000 })
-    const stored = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)).checklists, KEY)
+    const { checklists: stored, logo: storedLogo } = await p.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY)
     if (stored.some((c) => c.id.startsWith('half'))) fail('a refused file left data in the storage')
-    const cleaned = Buffer.from(stored.find((c) => c.id === 'evil-logo').logo.split(',')[1], 'base64').toString()
+    const cleaned = Buffer.from(storedLogo.split(',')[1], 'base64').toString()
     if (/evil|script|alert|onload|@import|foreignObject/i.test(cleaned)) fail(`imported SVG logo was not cleaned: ${cleaned}`)
     if (!cleaned.includes('.b{fill:#1f6feb}') || !/height="240"/.test(cleaned)) fail(`cleaning an imported SVG logo removed too much: ${cleaned}`)
     const drawn = await p.evaluate(async (k) => {
-      const i = new Image(); i.src = JSON.parse(localStorage.getItem(k)).checklists.find((c) => c.id === 'evil-logo').logo
+      const i = new Image(); i.src = JSON.parse(localStorage.getItem(k)).logo
       return i.decode().then(() => i.naturalWidth, () => 0)
     }, KEY)
     if (drawn !== 960) fail('the cleaned logo cannot be drawn')
+    // Another logo in a file never replaces the user's own without asking.
+    await importFiles(['other.json', [list('other-logo', { logo: 'data:image/png;base64,' + PNG.toString('base64') })]])
+    const otherLogo = p.getByRole('status').filter({ hasText: 'An imported file has another logo' })
+    await otherLogo.waitFor({ timeout: 3000 }).catch(() => fail('another logo in a file should ask which one to use'))
+    if ((await p.evaluate((k) => JSON.parse(localStorage.getItem(k)).logo, KEY)) !== storedLogo) fail('an import replaced the logo without asking')
+    await otherLogo.getByRole('button', { name: 'Choose logo' }).click()
+    const pick = p.getByRole('dialog', { name: 'Choose one logo' })
+    if (!(await pick.getByRole('radio', { name: 'Current logo' }).isChecked())) fail('the current logo should be preselected')
+    await pick.getByRole('button', { name: 'Use this logo' }).click()
+    if (await otherLogo.count()) fail('keeping the current logo should answer the question')
 
     // Corrupt data: a warning, nothing saved over it, exportable as it was, replaced only on confirm.
     const broken = '{"schemaVersion":7,"checklists":[{"id":"a","tit'
@@ -786,7 +834,7 @@ try {
   if (blocked.length || blockedIos.length) fail(`the app tried to reach the network (blocked): ${[...blocked, ...blockedIos].join(', ')}`)
   await ctx.unrouteAll({ behavior: 'ignoreErrors' })
   await browser.close()
-  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, version label, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG; large logos stored at print size, photos as JPEG, old logos shrunk), print preview, PDF and Word export, Back button, data safety (unreadable or newer data kept, storage full warning, back up all and restore by import), strict import (whole file or nothing, specific errors, SVG logos cleaned), app menu, light switch, fields at least 16 px on phones (no iOS zoom), home screen icons and iOS Add to Home Screen, CSP applied)')
+  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, version label, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG; large logos stored at print size, photos as JPEG, old logos shrunk), print preview, PDF and Word export, Back button, data safety (unreadable or newer data kept, storage full warning, back up all and restore by import), strict import (whole file or nothing, specific errors, SVG logos cleaned), one logo for all checklists (choice between older logos, never replaced by an import), app menu, light switch, fields at least 16 px on phones (no iOS zoom), home screen icons and iOS Add to Home Screen, CSP applied)')
 } finally {
   server.kill()
 }

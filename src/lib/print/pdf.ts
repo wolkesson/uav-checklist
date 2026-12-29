@@ -212,7 +212,7 @@ async function embedLogo(doc: PDFDocument, logo: string): Promise<PDFImage | nul
   return null // logos are stored as SVG, PNG or JPEG; other formats are skipped
 }
 
-export async function buildPdf(c: Checklist): Promise<Uint8Array> {
+export async function buildPdf(c: Checklist, logoUrl?: string): Promise<Uint8Array> {
   const settings = c.print ?? DEFAULT_PRINT
   const g = geometry(settings)
   const doc = await PDFDocument.create()
@@ -234,7 +234,7 @@ export async function buildPdf(c: Checklist): Promise<Uint8Array> {
     keepTogether: c.sections[i].style === 'emergency',
   }))
   const pages = layout(measured, { columnHeight: g.contentHeight * PT, columns: settings.columns, gap: g.sectionGap * PT })
-  const logo = c.logo ? await embedLogo(doc, c.logo) : null
+  const logo = logoUrl ? await embedLogo(doc, logoUrl) : null
   const W = g.width * PT
   const H = g.height * PT
   const rev = sanitize(revisionText(c), fonts.regular)
@@ -287,8 +287,8 @@ export async function buildPdf(c: Checklist): Promise<Uint8Array> {
   return doc.save()
 }
 
-export async function exportPdf(c: Checklist): Promise<void> {
-  const bytes = await buildPdf(c)
+export async function exportPdf(c: Checklist, logo?: string): Promise<void> {
+  const bytes = await buildPdf(c, logo)
   const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }))
   const a = Object.assign(document.createElement('a'), { href: url, download: safeFilename(c.title).replace(/\.json$/, '.pdf') })
   a.click()

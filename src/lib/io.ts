@@ -1,15 +1,15 @@
-import { FILE_KIND, SCHEMA_VERSION, type Checklist, type ChecklistFile } from './model'
+import { FILE_KIND, SCHEMA_VERSION, type AppData, type Checklist, type ChecklistFile } from './model'
 import { LIMITS, validateFile } from './import'
 
-export function toFile(checklists: Checklist[]): ChecklistFile {
-  return { kind: FILE_KIND, schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), checklists }
+export function toFile({ checklists, logo, logoChoices }: AppData): ChecklistFile {
+  return { kind: FILE_KIND, schemaVersion: SCHEMA_VERSION, exportedAt: new Date().toISOString(), logo, logoChoices, checklists }
 }
 
 /**
  * Reads a checklist file. The file is untrusted, so this either returns fully validated checklists
  * or throws a readable error; there is no partial result (import.ts).
  */
-export function parseFile(text: string): Checklist[] {
+export function parseFile(text: string): AppData {
   if (text.length > LIMITS.fileBytes) throw new Error(FILE_TOO_LARGE)
   let data: unknown
   try {
@@ -21,7 +21,7 @@ export function parseFile(text: string): Checklist[] {
 }
 
 /** Reads a file chosen by the user. The size is checked before the file is read into memory. */
-export async function readChecklistFile(file: File): Promise<Checklist[]> {
+export async function readChecklistFile(file: File): Promise<AppData> {
   if (file.size > LIMITS.fileBytes) throw new Error(FILE_TOO_LARGE)
   return parseFile(await file.text())
 }
@@ -39,8 +39,8 @@ export function mergeImported(current: Checklist[], imported: Checklist[]): Chec
 }
 
 /** Triggers a download in the browser. No network involved. */
-export function download(checklists: Checklist[], filename: string): void {
-  downloadText(JSON.stringify(toFile(checklists), null, 2), filename)
+export function download(data: AppData, filename: string): void {
+  downloadText(JSON.stringify(toFile(data), null, 2), filename)
 }
 
 /** Saves text as a file (e.g. saved data the app could not read, exactly as it was). */

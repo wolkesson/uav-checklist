@@ -73,14 +73,14 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   **Alt + Arrow Up / Down** moves the row.
   A row left empty is removed.
 - **Tap a section heading** to edit its title and box style; its ⋯ menu moves it, the red button deletes it.
-- Title, aircraft, description, effectivity, logo and revision are in **Checklist details** (⋯ menu,
+- Title, aircraft, description, effectivity and revision are in **Checklist details** (⋯ menu,
   or tap the title in edit mode). A new checklist opens with this dialog.
 - Every change can be undone (Undo, this session). Deleting an item or a section still always asks
   (`ConfirmDialog`), since a delete button is easy to hit by mistake.
 
 ## Checklist list
 - The header holds the light switch and the **app menu** (☰, `Menu`, last): **New checklist**, **Import checklists**,
-  **Back up all checklists** and, on iOS in a browser tab, **Add to Home Screen**. Actions that aren't about one
+  **Back up all checklists**, **Logo** (one for all checklists, ADR 0008) and, on iOS in a browser tab, **Add to Home Screen**. Actions that aren't about one
   checklist go in this menu, not as separate buttons; the light switch stays outside it.
 - The page starts with the title **Checklists** on the left and a quick **New checklist** button on the right
   (`Plus`, icon only, primary).
@@ -191,7 +191,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | New checklist | `Plus` (icon only, primary, after the list title; with text in the app menu) |
   | App menu (header) | `Menu` |
   | Import checklists (app menu) | `Upload` |
-  | Upload / change logo | `ImageUp` (with text, in the logo upload area) |
+  | Upload / change logo | `ImageUp` (with text, in the logo upload area; **Logo** in the app menu) |
   | Export PDF | `FileDown` (with text) |
   | Export Word | `FileText` (with text) |
   | Reset a run | `RotateCcw` |

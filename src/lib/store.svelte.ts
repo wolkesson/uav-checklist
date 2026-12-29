@@ -1,9 +1,9 @@
 import { draftEdited } from './revision'
-import { newChecklist, type Checklist } from './model'
+import { mergeLogos, newChecklist, type AppData, type Checklist } from './model'
 import { LocalStorageRepository, lastBackup, markBackedUp, requestPersistentStorage } from './storage'
 import { Persistence, type PersistStatus } from './persistence'
 import sample from '../../samples/quadcopter-basic.json'
-import { backupFilename, download, mergeImported, parseFile } from './io'
+import { backupFilename, download, mergeImported, parseFile, safeFilename } from './io'
 import { shrinkLogo } from './image'
 
 /** Load and save state, shown by StorageBanner.svelte. */
@@ -11,26 +11,31 @@ export const storage = $state<PersistStatus>({ unreadable: null, saveError: null
 
 const persistence = new Persistence(new LocalStorageRepository(), (s) => Object.assign(storage, s))
 
-export const app = $state({ checklists: persistence.start(() => parseFile(JSON.stringify(sample))) })
+const start = persistence.start(() => parseFile(JSON.stringify(sample)))
+/** Everything the app stores. `logo` is the one logo for all printouts (ADR 0008). */
+export const app: AppData = $state({ checklists: start.checklists, logo: start.logo, logoChoices: start.logoChoices })
 
 $effect.root(() => {
-  $effect(() => persistence.save($state.snapshot(app.checklists)))
+  $effect(() => persistence.save($state.snapshot(app)))
 })
 
 /**
- * Logos stored by older versions, or in imported files, can be far larger than they ever print.
- * Shrinks them in the background (image.ts, shrinkLogo). The printout looks the same, so this is not
- * an edit: no new draft, no date change, nothing to undo.
+ * A logo stored by an older version, or from an imported file, can be far larger than it ever prints.
+ * Shrinks it in the background (image.ts, shrinkLogo); the printout looks the same.
  */
-async function shrinkLogos(ids: string[]) {
-  for (const id of ids) {
-    const before = app.checklists.find((c) => c.id === id)?.logo
-    const smaller = before && (await shrinkLogo(before))
-    const c = app.checklists.find((x) => x.id === id)
-    if (smaller && c && c.logo === before) c.logo = smaller
-  }
+async function shrinkAppLogo() {
+  const before = app.logo
+  const smaller = before && (await shrinkLogo(before))
+  if (smaller && app.logo === before) app.logo = smaller
 }
-if (typeof document !== 'undefined') void shrinkLogos(app.checklists.map((c) => c.id))
+if (typeof document !== 'undefined') void shrinkAppLogo()
+
+/** Sets the logo for all printouts, or removes it. Any open choice between logos is settled by this. */
+export function setLogo(logo: string | undefined) {
+  app.logo = logo
+  app.logoChoices = undefined
+  void shrinkAppLogo()
+}
 
 void requestPersistentStorage()
 
@@ -39,13 +44,13 @@ export const backup = $state({ last: lastBackup() })
 
 /** Downloads one file with every checklist; Import restores it. */
 export function backUpAll() {
-  download($state.snapshot(app.checklists), backupFilename())
+  download($state.snapshot(app), backupFilename())
   backup.last = markBackedUp()
 }
 
 /** Start over after the saved data could not be loaded: the next save replaces it. */
 export function discardUnreadable() {
-  persistence.discardUnreadable($state.snapshot(app.checklists))
+  persistence.discardUnreadable($state.snapshot(app))
 }
 
 export function addChecklist(): Checklist {
@@ -58,10 +63,18 @@ export function removeChecklist(id: string) {
   app.checklists = app.checklists.filter((c) => c.id !== id)
 }
 
-/** Adds the (validated) checklists of one file, all in one step. */
-export function importChecklists(list: Checklist[]) {
-  app.checklists = mergeImported(app.checklists, list)
-  void shrinkLogos(list.map((c) => c.id))
+/** Adds the (validated) contents of one file, all in one step. Another logo than the app's becomes a choice. */
+export function importFile(file: AppData) {
+  const { logo, logoChoices } = mergeLogos($state.snapshot(app), file)
+  app.checklists = mergeImported(app.checklists, file.checklists)
+  app.logo = logo
+  app.logoChoices = logoChoices
+  void shrinkAppLogo()
+}
+
+/** Downloads one checklist as a file, with the logo. */
+export function exportChecklist(c: Checklist) {
+  download({ checklists: [$state.snapshot(c) as Checklist], logo: app.logo }, safeFilename(c.title))
 }
 
 /** Call after every change to a checklist. A draft's revision date follows its edits. */

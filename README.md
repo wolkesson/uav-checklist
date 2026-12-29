@@ -34,7 +34,7 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
 - **Enter** adds the next row, **Escape** closes, **Undo** reverts any change in the session.
 - Reorder by dragging the row (on a phone: hold, then drag), with the arrow buttons, or with Alt + Arrow keys.
   Indented rows move with their parent.
-- Title, aircraft, description, footer text and the company logo live in **Checklist details**.
+- Title, aircraft, description and footer text live in **Checklist details**. The company logo is the same for all checklists: **Logo** in the ☰ menu.
 - Revisions: a checklist is a **Draft** until you **Release** it. A released list is locked; editing it starts
   the next draft (v4, v5 …), and drafts print with *DRAFT* in the header.
 - Inline formatting in any text: `*italic*`, `**bold**`, `__underline__`, and the ground station's GUI:
@@ -63,6 +63,7 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
 - Import and export checklists as JSON files to share them or move them between devices.
   Files are checked before anything is imported: a file with an error is refused as a whole, with a message that says which
   checklist and what is wrong, and SVG logos are stripped of scripts and links.
+  A logo in a file never replaces yours without asking.
 - **Back up all checklists** (in the ☰ menu) saves every checklist in one file, and the list shows when you
   last did; **Import checklists** restores it. Nothing is lost silently: if saved checklists can't be read (for example, saved by a
   newer version of the app) they are kept untouched and can be exported, and if the browser's storage is

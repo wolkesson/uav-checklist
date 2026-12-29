@@ -14,7 +14,7 @@
 import { importedLogo } from './image'
 import {
   FILE_KIND, PAPER_SIZES, SCHEMA_VERSION, SECTION_STYLES, upgrade,
-  type Checklist, type ChecklistItem, type ChecklistSection, type ItemKind, type PaperSize, type PrintSettings, type SectionStyle,
+  type AppData, type Checklist, type ChecklistItem, type ChecklistSection, type ItemKind, type LogoChoice, type PaperSize, type PrintSettings, type RawData, type SectionStyle,
 } from './model'
 
 /**
@@ -183,7 +183,6 @@ function readChecklist(v: unknown, where: string): Checklist {
     status: optional(oneOf<NonNullable<Checklist['status']>>('draft', 'released')),
     revisionDatePinned: optional(flag),
     effectivity: optional(text),
-    logo: optional(logo),
     print: optional(print),
     updatedAt: timestamp,
     sections: (sections) => readList(sections, where, 'section', new Set(), (s, at) => read(s, at, section)),
@@ -198,9 +197,10 @@ function nameOf(checklist: unknown, i: number): string {
 
 /**
  * The shape the upgrade steps rely on (lists of objects, and the change time a missing revision date
- * is taken from), and the limits. Checked first, whatever the schema version.
+ * is taken from), and the limits. Checked first, whatever the schema version. Before v8 each checklist had
+ * its own logo: those are checked and cleaned here, so an error can name the checklist.
  */
-function checkShape(checklists: unknown[]) {
+function checkShape(checklists: unknown[], schemaVersion: number) {
   const tooMany = (what: string, limit: number) => new Error(`File has too many ${what} (the limit is ${limit})`)
   if (checklists.length > LIMITS.checklists) throw tooMany('checklists', LIMITS.checklists)
   let sections = 0
@@ -209,6 +209,7 @@ function checkShape(checklists: unknown[]) {
     const where = nameOf(c, ci)
     if (!isObject(c)) throw new Error(`${where} is not a checklist.`)
     timestamp(c.updatedAt, where, 'updatedAt')
+    if (schemaVersion < 8 && c.logo !== undefined) c.logo = logo(c.logo, where, 'logo')
     if (!Array.isArray(c.sections)) throw bad(where, 'sections', 'a list', c.sections)
     if ((sections += c.sections.length) > LIMITS.sections) throw tooMany('sections', LIMITS.sections)
     c.sections.forEach((s: unknown, si) => {
@@ -223,16 +224,39 @@ function checkShape(checklists: unknown[]) {
   })
 }
 
-/** Validates the parsed JSON of a checklist file (any schema version) and returns its checklists. */
-export function validateFile(data: unknown): Checklist[] {
+/** Validates the parsed JSON of a checklist file (any schema version) and returns what is in it. */
+export function validateFile(data: unknown): AppData {
   if (!isObject(data) || data.kind !== FILE_KIND || typeof data.schemaVersion !== 'number' || !Array.isArray(data.checklists)) {
     throw new Error('Not a UAV checklist file')
   }
-  const { schemaVersion, checklists } = data as { schemaVersion: number; checklists: unknown[] }
+  const { schemaVersion, checklists } = data as unknown as RawData
   if (!Number.isInteger(schemaVersion) || schemaVersion < 1) throw new Error(`File has an unknown schema version (${schemaVersion})`)
   // Before anything else is checked: a newer file may well look wrong to this version.
-  if (schemaVersion <= SCHEMA_VERSION) checkShape(checklists)
-  upgrade({ schemaVersion, checklists }) // refuses newer versions
+  if (schemaVersion <= SCHEMA_VERSION) checkShape(checklists, schemaVersion)
+  const raw: RawData = schemaVersion < 8 ? { schemaVersion, checklists } : { schemaVersion, checklists, logo: data.logo, logoChoices: data.logoChoices }
+  upgrade(raw) // refuses newer versions
+  const file: AppData = { checklists: readChecklists(checklists) }
+  if (raw.logo !== undefined) file.logo = logo(raw.logo, 'File', 'logo')
+  if (raw.logoChoices !== undefined) file.logoChoices = readLogoChoices(raw.logoChoices)
+  return file
+}
+
+function readLogoChoices(v: unknown): LogoChoice[] {
+  if (!Array.isArray(v) || v.length > LIMITS.checklists) throw bad('File', 'logoChoices', 'a list of logos', v)
+  return v.map((x, i) => {
+    const where = `File, logo choice ${i + 1}`
+    if (!isObject(x)) throw new Error(`${where} is not a logo.`)
+    return read<LogoChoice>(x, where, {
+      logo,
+      usedBy: (titles, at, name) => {
+        if (!Array.isArray(titles)) throw bad(at, name, 'a list of titles', titles)
+        return titles.map((t) => text(t, at, name))
+      },
+    })
+  })
+}
+
+function readChecklists(checklists: unknown[]): Checklist[] {
   const seen = new Map<string, number>()
   return checklists.map((v, i) => {
     const where = nameOf(v, i)

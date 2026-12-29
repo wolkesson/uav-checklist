@@ -6,16 +6,16 @@ import sample from '../../samples/quadcopter-basic.json'
 describe('import/export', () => {
   it('round-trips a checklist', () => {
     const c = newChecklist('Test')
-    expect(parseFile(JSON.stringify(toFile([c])))).toEqual([c])
+    expect(parseFile(JSON.stringify(toFile({ checklists: [c] }))).checklists).toEqual([c])
   })
   it('accepts the bundled sample', () => {
-    expect(parseFile(JSON.stringify(sample)).length).toBeGreaterThan(0)
+    expect(parseFile(JSON.stringify(sample)).checklists.length).toBeGreaterThan(0)
   })
   it('rejects non-checklist JSON', () => {
     expect(() => parseFile('{"foo":1}')).toThrow('Not a UAV checklist file')
   })
   it('rejects files from a newer schema', () => {
-    const f = { ...toFile([]), schemaVersion: SCHEMA_VERSION + 1 }
+    const f = { ...toFile({ checklists: [] }), schemaVersion: SCHEMA_VERSION + 1 }
     expect(() => parseFile(JSON.stringify(f))).toThrow(/newer app version/)
   })
 })
@@ -25,7 +25,7 @@ describe('schema migration', () => {
     const v1 = { kind: 'uav-checklist', schemaVersion: 1, exportedAt: '', checklists: [
       { id: 'a', title: 'Old', revision: 1, updatedAt: '', sections: [{ id: 's', title: 'S', items: [{ id: 'i', kind: 'check', text: 'X' }] }] },
     ] }
-    expect(parseFile(JSON.stringify(v1))[0].title).toBe('Old')
+    expect(parseFile(JSON.stringify(v1)).checklists[0].title).toBe('Old')
   })
 })
 
@@ -39,7 +39,7 @@ describe('schema v2 -> v3 (item type)', () => {
       { id: '2', kind: 'check', text: 'bullet', level: 1 },
       { id: '3', kind: 'check', text: 'critical', critical: true },
       { id: '4', kind: 'check', text: 'abort', highlight: 'abort' },
-    ]))
+    ])).checklists
     expect(c.sections[0].items.map(itemType)).toEqual(['check', 'check', 'critical', 'abort'])
     expect(c.sections[0].items.map((i) => i.indent)).toEqual([undefined, 1, undefined, undefined])
     expect(c.sections[0].items[1]).not.toHaveProperty('level')
@@ -48,7 +48,7 @@ describe('schema v2 -> v3 (item type)', () => {
     const [c] = parseFile(v2([
       { id: '1', kind: 'check', text: 'x', level: 1, critical: true, highlight: 'abort' },
       { id: '2', kind: 'check', text: 'y', level: 1, critical: true },
-    ]))
+    ])).checklists
     expect(c.sections[0].items.map((i) => i.type)).toEqual(['abort', 'critical'])
     expect(c.sections[0].items.map((i) => i.indent)).toEqual([1, 1])
   })
@@ -64,7 +64,7 @@ describe('schema v4 -> v5 (green and notes sections, note items)', () => {
         ] },
       ] },
     ] }
-    const [c] = parseFile(JSON.stringify(v4))
+    const [c] = parseFile(JSON.stringify(v4)).checklists
     expect(c.sections[0].style).toBe('info')
     expect(c.sections[0].items.map(itemType)).toEqual(['abort', 'critical'])
     expect(c.sections[0].items[0].kind).toBe('note')
@@ -80,8 +80,8 @@ describe('schema v5 -> v6 (SVG logos)', () => {
         { id: 's', title: 'S', items: [{ id: '1', kind: 'check', text: 'x' }] },
       ] },
     ] }
-    const [c] = parseFile(JSON.stringify(v5))
-    expect(c.logo).toBe(logo)
+    const { checklists: [c], logo: appLogo } = parseFile(JSON.stringify(v5))
+    expect(appLogo).toBe(logo)
     expect(c.sections[0].items[0].text).toBe('x')
   })
 })
@@ -125,7 +125,7 @@ describe('schema v6 -> v7 (indent separate from type, yellow note is Caution)', 
         { id: '5', kind: 'check', text: 'Arm', type: 'critical' },
       ] }] },
     ] }
-    const [c] = parseFile(JSON.stringify(v6))
+    const [c] = parseFile(JSON.stringify(v6)).checklists
     const items = c.sections[0].items
     expect(items.map(itemType)).toEqual(['check', 'check', 'caution', 'abort', 'critical'])
     expect(items.map((i) => i.indent)).toEqual([undefined, 1, undefined, undefined, undefined])

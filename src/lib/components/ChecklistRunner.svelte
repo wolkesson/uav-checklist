@@ -2,9 +2,8 @@
   import { onMount, tick, untrack, type Component } from 'svelte'
   import { ArrowDown, ArrowLeft, ArrowUp, Bold, Check, CircleCheck, FilePlus, Info, Italic, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, Share, SquarePen, Trash2, TriangleAlert, Underline, Undo2 } from '@lucide/svelte'
   import { isStep, itemType, newSection, SECTION_STYLES, setIndent, setItemType, type Checklist, type ChecklistItem, type ChecklistSection, type ItemType, type SectionStyle } from '../model'
-  import { touch } from '../store.svelte'
+  import { exportChecklist, touch } from '../store.svelte'
   import { plainText } from '../markup'
-  import { download, safeFilename } from '../io'
   import { isDraft, release, setRevision, startNewDraft } from '../revision'
   import { moveBlock } from '../reorder'
   import { addItemAfter, canMoveItem, isEmptyItem, moveItemBy, moveSectionBy, restore, snapshotOf, UndoStack } from '../edit'
@@ -78,7 +77,7 @@
   const menuItems = $derived<MenuItem[]>([
     { label: 'Checklist details', icon: Info, onselect: () => (detailsOpen = true) },
     { label: 'Print or export PDF / Word', icon: Printer, onselect: onPrint },
-    { label: 'Export checklist file', icon: Share, onselect: () => download([$state.snapshot(c) as Checklist], safeFilename(c.title)) },
+    { label: 'Export checklist file', icon: Share, onselect: () => exportChecklist(c) },
     isDraft(c)
       ? { label: `Release v${c.revision}`, icon: CircleCheck, onselect: () => (releaseOpen = true) }
       : { label: `New draft (v${c.revision + 1})`, icon: FilePlus, onselect: () => (startDraftOpen = true) },

@@ -3,7 +3,7 @@
  * files, so changes must bump SCHEMA_VERSION and add a migration in upgrade()
  * and a check for imported files in import.ts.
  */
-export const SCHEMA_VERSION = 7
+export const SCHEMA_VERSION = 8
 export const FILE_KIND = 'uav-checklist'
 
 /**
@@ -134,23 +134,38 @@ export interface Checklist {
   revisionDatePinned?: boolean
   /** Footer text on every printed page, e.g. aircraft and app versions it applies to. */
   effectivity?: string
-  /**
-   * Company logo for the printed header, as an SVG or PNG data URL (other uploads become PNG).
-   * Travels with exported files.
-   */
-  logo?: string
   print?: PrintSettings
   updatedAt: string
   sections: ChecklistSection[]
 }
 
+/** A logo to choose from, and the titles of the checklists it came with. */
+export interface LogoChoice { logo: string; usedBy: string[] }
+
+/** Everything the app stores (ADR 0008: one logo for the whole app, not one per checklist). */
+export interface AppData {
+  checklists: Checklist[]
+  /**
+   * The organisation's logo for the printed header of every checklist, as an SVG, PNG or JPEG data URL.
+   * Travels with exported files.
+   */
+  logo?: string
+  /**
+   * Set while the user still has to choose one logo: the other logos found in older data or in an
+   * imported file. Kept (and backed up) until then, so no logo is lost without the user's choice.
+   */
+  logoChoices?: LogoChoice[]
+}
+
 /** Envelope used for exported files. */
-export interface ChecklistFile {
+export interface ChecklistFile extends AppData {
   kind: typeof FILE_KIND
   schemaVersion: number
   exportedAt: string
-  checklists: Checklist[]
 }
+
+/** Data of any schema version, before it is upgraded and checked. */
+export interface RawData { schemaVersion: number; checklists: unknown[]; logo?: unknown; logoChoices?: unknown }
 
 export const newId = (): string =>
   globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2) + Date.now().toString(36)
@@ -192,14 +207,19 @@ export function assertChecklist(value: unknown): asserts value is Checklist {
  * Used for checklists saved in this browser, which must never be refused for a detail. Imported files
  * are untrusted and get the full validation in import.ts instead. Don't make this one stricter.
  */
-export function migrate(data: { schemaVersion: number; checklists: unknown[] }): Checklist[] {
+export function migrate(data: RawData): AppData {
   upgrade(data)
   data.checklists.forEach(assertChecklist)
-  return data.checklists as Checklist[]
+  const out: AppData = { checklists: data.checklists as Checklist[] }
+  if (typeof data.logo === 'string' && data.logo) out.logo = data.logo
+  const choices = (Array.isArray(data.logoChoices) ? data.logoChoices : []) as LogoChoice[]
+  const usable = choices.filter((x) => typeof x?.logo === 'string' && Array.isArray(x.usedBy))
+  if (usable.length) out.logoChoices = usable
+  return out
 }
 
 /** Upgrades data from older schema versions, in place. Add a step per version bump. */
-export function upgrade(data: { schemaVersion: number; checklists: unknown[] }): void {
+export function upgrade(data: RawData): void {
   if (data.schemaVersion > SCHEMA_VERSION) {
     throw new Error(`File is from a newer app version (schema ${data.schemaVersion}). Update the app.`)
   }
@@ -235,6 +255,57 @@ export function upgrade(data: { schemaVersion: number; checklists: unknown[] }):
       }
     }
   }
+  // v7 -> v8: one logo for the whole app instead of one per checklist. If the checklists had
+  // different logos, the user chooses; until then printouts have none.
+  if (data.schemaVersion < 8) {
+    const logos = takeLogos(data.checklists)
+    if (logos.length === 1) data.logo = logos[0].logo
+    else if (logos.length > 1) data.logoChoices = logos
+  }
+}
+
+/** Removes the logos from the checklists and returns the different ones, with who used them. */
+function takeLogos(checklists: unknown[]): LogoChoice[] {
+  const byLogo = new Map<string, string[]>()
+  for (const c of checklists as ({ logo?: unknown; title?: unknown } | null)[]) {
+    if (typeof c !== 'object' || c === null) continue
+    if (typeof c.logo === 'string' && c.logo && !isSampleLogo(c.logo)) {
+      byLogo.set(c.logo, [...(byLogo.get(c.logo) ?? []), String(c.title ?? '')])
+    }
+    delete c.logo
+  }
+  return [...byLogo].map(([logo, usedBy]) => ({ logo, usedBy }))
+}
+
+/** The placeholder ("LOGO" in a dashed frame) the sample checklist had before v8. It is nobody's logo. */
+function isSampleLogo(logo: string): boolean {
+  if (logo.length > 1000 || !logo.startsWith('data:image/svg+xml;base64,')) return false
+  try {
+    const svg = atob(logo.slice(logo.indexOf(',') + 1))
+    return svg.includes('stroke-dasharray="12 8"') && svg.includes('>LOGO</text>')
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The app's logo after importing a file. The user's logo is never replaced without asking: another logo
+ * becomes a choice. Only an app without a logo takes the file's (e.g. a backup restored on a new device).
+ */
+export function mergeLogos(current: Omit<AppData, 'checklists'>, file: AppData): Omit<AppData, 'checklists'> {
+  const incoming: LogoChoice[] = [
+    ...(file.logo ? [{ logo: file.logo, usedBy: file.checklists.map((c) => c.title) }] : []),
+    ...(file.logoChoices ?? []),
+  ].filter((x) => x.logo !== current.logo)
+  if (!incoming.length) return current
+  if (!current.logo && !current.logoChoices && incoming.length === 1) return { logo: incoming[0].logo }
+  const choices = (current.logoChoices ?? []).map((x) => ({ ...x }))
+  for (const x of incoming) {
+    const same = choices.find((y) => y.logo === x.logo)
+    if (same) same.usedBy = [...new Set([...same.usedBy, ...x.usedBy])]
+    else choices.push(x)
+  }
+  return { logo: current.logo, logoChoices: choices }
 }
 
 /**

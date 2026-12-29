@@ -1,7 +1,6 @@
 <script lang="ts">
   import { Play, Plus, SquarePen, Printer, Share, Trash2 } from '@lucide/svelte'
-  import { app, backup, removeChecklist } from '../store.svelte'
-  import { download, safeFilename } from '../io'
+  import { app, backup, exportChecklist, removeChecklist } from '../store.svelte'
   import type { Checklist } from '../model'
   import { plainText } from '../markup'
   import Markup from './Markup.svelte'
@@ -50,7 +49,7 @@
           <IconButton icon={SquarePen} label="Edit checklist" onclick={() => onEdit(c.id)} />
           <MenuButton label="Checklist actions" items={[
             { label: 'Print or export PDF / Word', icon: Printer, onselect: () => onPrint(c.id) },
-            { label: 'Export checklist file', icon: Share, onselect: () => download([c], safeFilename(c.title)) },
+            { label: 'Export checklist file', icon: Share, onselect: () => exportChecklist(c) },
             { label: 'Delete checklist', icon: Trash2, danger: true, onselect: () => askDelete(c) },
           ]} />
         </div>
