@@ -383,12 +383,13 @@ describe('draft and earlier revisions (schema v9)', () => {
     expect(() => migrate({ schemaVersion: 9, checklists: [{ ...full(), draft: { title: 'x' } }] })).toThrow('has no sections')
   })
 
-  it('a file has the current revision only, the history if asked for, or the draft', () => {
+  it('a file has the current revision only, the history if asked for, the draft or one earlier revision', () => {
     const [c] = checklistFile(all(), 'current').checklists
     expect([c.revision, c.draft, c.history]).toEqual([3, undefined, undefined])
     expect(checklistFile(all(), 'history').checklists[0]).toMatchObject({ history: all().history })
     expect(checklistFile(all(), 'draft').checklists).toEqual([{ ...full(), revision: 4, status: 'draft' }])
-    for (const what of ['current', 'history', 'draft'] as const) expect(() => parseFile(fileText(toFile(checklistFile(all(), what))))).not.toThrow()
+    expect(checklistFile(all(), 2).checklists).toEqual([{ ...full(), revision: 2, changeNote: 'Old' }])
+    for (const what of ['current', 'history', 'draft', 2] as const) expect(() => parseFile(fileText(toFile(checklistFile(all(), what))))).not.toThrow()
   })
   it('an unchanged checklist gives exactly the same file, whatever order its fields were set in', () => {
     const c = full()

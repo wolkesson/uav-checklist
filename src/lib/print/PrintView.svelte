@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tick } from 'svelte'
   import { DEFAULT_PRINT, PAPER_SIZES, type Checklist, type PaperSize, type PrintableChecklist } from '../model'
-  import { app, touch } from '../store.svelte'
+  import { app } from '../store.svelte'
   import { findRevision, printable, type RevisionRef } from '../revision'
   import { marksFor, withMarks } from '../changes'
   import { layout, type MeasuredSection, type Page } from './layout'
@@ -67,13 +67,12 @@
     return () => (cancelled = true)
   })
 
+  // Belongs to the checklist, not to a revision: a released one is not changed by it.
   function setPaper(p: PaperSize) {
     list.print = { ...settings, paper: p }
-    touch(list)
   }
   function setColumns(n: 1 | 2) {
     list.print = { ...settings, columns: n }
-    touch(list)
   }
 
   // Both exporters are loaded only when used, so pdf-lib and docx stay out of the main bundle.

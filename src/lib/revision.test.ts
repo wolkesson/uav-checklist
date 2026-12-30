@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { sameContent, contentOf, deleteDraft, draftEdited, draftOf, findRevision, isDraft, mergeRevisions, printable, release, revisionMark, revisionText, setRevision, startNewDraft, useOtherDraft } from './revision'
+import { sameContent, contentOf, deleteDraft, deleteEarlier, draftEdited, draftOf, findRevision, isDraft, mergeRevisions, printable, release, revisionMark, revisionText, setRevision, startNewDraft, useOtherDraft } from './revision'
 import { newChecklist, type Checklist } from './model'
 import { parseFile, toFile } from './io'
 
@@ -26,6 +26,28 @@ describe('revision handling', () => {
     draftEdited(c.draft!, '2026-11-27')
     draftEdited(c, '2026-11-27')
     expect([c.draft!.revisionDate, c.revisionDate]).toEqual(['2026-11-27', '2026-01-10'])
+  })
+  it('an edit never touches a released revision', () => {
+    const c = released()
+    const before = structuredClone(c)
+    draftEdited(c, '2030-01-01')
+    expect(c).toEqual(before)
+  })
+  it('deletes one earlier revision, and nothing else', () => {
+    const c = released()
+    startNewDraft(c)
+    release(c)
+    startNewDraft(c)
+    release(c)
+    startNewDraft(c)
+    const { history, ...rest } = structuredClone(c)
+    deleteEarlier(c, 6) // the current one, and the draft's number: not earlier revisions
+    deleteEarlier(c, 7)
+    expect(c).toEqual({ ...rest, history })
+    deleteEarlier(c, 4)
+    expect(c).toEqual({ ...rest, history: [history![0]] })
+    deleteEarlier(c, 5)
+    expect(c).toEqual(rest)
   })
   it('release makes the draft current and keeps the old revision in the history', () => {
     const c = released()

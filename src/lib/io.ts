@@ -1,19 +1,26 @@
 import { FILE_KIND, SCHEMA_VERSION, type AppData, type Checklist, type ChecklistFile } from './model'
 import { LIMITS, validateFile } from './import'
 import { plainText } from './markup'
-import { contentOf, mergeRevisions, type Merge } from './revision'
+import { contentOf, findRevision, mergeRevisions, type Merge } from './revision'
 
 export function toFile({ checklists, logo, logoChoices }: AppData): ChecklistFile {
   return { kind: FILE_KIND, schemaVersion: SCHEMA_VERSION, logo, logoChoices, checklists }
 }
 
+/** What a checklist file holds; a number is one earlier revision, on its own. */
+export type FileContent = 'current' | 'history' | 'draft' | number
+
 /**
  * One checklist as a file: the current revision, or with `history` the earlier ones too. A draft beside
  * a released revision is a file of its own (`draft`), as it is not to be used yet.
  */
-export function checklistFile(c: Checklist, what: 'current' | 'history' | 'draft', logo?: string): AppData {
+export function checklistFile(c: Checklist, what: FileContent, logo?: string): AppData {
   const { id, print } = c
   const base = { id, ...(print && { print }) }
+  if (typeof what === 'number') {
+    const r = findRevision(c, what)
+    return { checklists: [{ ...base, ...(r === c ? contentOf(c) : r) }], logo }
+  }
   if (what === 'draft' && c.draft) return { checklists: [{ ...base, ...c.draft }], logo }
   return { checklists: [{ ...base, ...contentOf(c), ...(what === 'history' && c.history && { history: c.history }) }], logo }
 }

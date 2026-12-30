@@ -58,6 +58,13 @@ export function startNewDraft(c: Checklist, from: Revision = c, date = today()) 
   c.draft = { ...copy, revision: nextRevision(c), status: 'draft', revisionDate: date, updatedAt: new Date().toISOString() }
 }
 
+/** Removes one earlier revision, for good. Only on the user's request (e.g. to free storage), never automatically. */
+export function deleteEarlier(c: Checklist, revision: number) {
+  const left = (c.history ?? []).filter((r) => num(r) !== revision)
+  if (left.length) c.history = left
+  else delete c.history
+}
+
 export function deleteDraft(c: Checklist) {
   delete c.draft
 }
@@ -77,9 +84,11 @@ export function release(c: Checklist, note = '', date = today()) {
   setCurrent(c, d)
 }
 
-/** Called on every edit: a draft's date follows its latest change. */
+/** Called on every edit: a draft's date follows its latest change. A released revision is left as it is. */
 export function draftEdited(r: Revision, date = today()) {
-  if (isDraft(r) && !r.revisionDatePinned) r.revisionDate = date
+  if (!isDraft(r)) return
+  r.updatedAt = new Date().toISOString()
+  if (!r.revisionDatePinned) r.revisionDate = date
 }
 
 /** Corrects version and date by hand (drafts only); the date is then pinned. */

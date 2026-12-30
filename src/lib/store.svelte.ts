@@ -1,10 +1,10 @@
-import { draftEdited, type Merge } from './revision'
+import { type Merge } from './revision'
 import { seenRevisions } from './changes'
-import { mergeLogos, newChecklist, type AppData, type Checklist, type Revision } from './model'
+import { mergeLogos, newChecklist, type AppData, type Checklist } from './model'
 import { LocalStorageRepository, lastBackup, markBackedUp, requestPersistentStorage } from './storage'
 import { Persistence, type PersistStatus } from './persistence'
 import sample from '../../samples/quadcopter-basic.json'
-import { backupFilename, checklistFile, download, parseFile, planImport, safeFilename } from './io'
+import { backupFilename, checklistFile, download, parseFile, planImport, safeFilename, type FileContent } from './io'
 import { shrinkLogo } from './image'
 
 /** Load and save state, shown by StorageBanner.svelte. */
@@ -79,13 +79,12 @@ export async function importFile(file: AppData, chooseDraft: (m: Merge) => Promi
   return notes
 }
 
-/** Downloads one checklist as a file, with the logo. */
-export function exportChecklist(c: Checklist, what: 'current' | 'history' | 'draft' = 'current') {
-  download(checklistFile($state.snapshot(c) as Checklist, what, app.logo), safeFilename((what === 'draft' && c.draft ? c.draft : c).title))
+/** Downloads one checklist as a file, with the logo (io.ts, checklistFile). */
+export function exportChecklist(c: Checklist, what: FileContent = 'current') {
+  const file = checklistFile($state.snapshot(c) as Checklist, what, app.logo)
+  // An earlier version is named by its number, so it isn't taken for the current one.
+  download(file, safeFilename(file.checklists[0].title + (typeof what === 'number' ? ` v${what}` : '')))
 }
 
-/** Call after every change to a checklist. A draft's revision date follows its edits. */
-export function touch(c: Revision) {
-  c.updatedAt = new Date().toISOString()
-  draftEdited(c)
-}
+/** Call after every change to the content of a draft. */
+export { draftEdited as touch } from './revision'
