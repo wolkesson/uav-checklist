@@ -101,7 +101,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - Tapping the checklist itself runs it. On narrow screens (≤ 520 px) that is the only Run control.
 - Under the list: *Saved in this browser only. Last backup: …*. **Back up all checklists** (app menu) saves one file
   with every checklist; Import restores it.
-- **Export checklists** (app menu, `Share`, `ExportDialog.svelte`) asks for the checklists and what to export: *Current released
+- **Export checklists** (app menu, `Upload`, `ExportDialog.svelte`) asks for the checklists and what to export: *Current released
   version* (the start value), *Full history* or *A selected revision*, chosen per checklist. It starts with the checklist and
   revision on the screen, if one is open. A draft is only exported when it is selected as the revision, never by default from the list.
   Several checklists go in one file.
@@ -213,14 +213,14 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Revisions | `History` (⋯ menu) |
   | Show / hide changes | `FileDiff` (⋯ menu) |
   | Print / print page | `Printer` |
-  | Export file | `Share` |
+  | Export checklists (app menu) | `Upload` |
   | Back up all checklists | `DatabaseBackup` (app menu; with text in the storage warning) |
-  | Export saved data that can't be read | `Download` (with text) |
+  | Export saved data that can't be read | `Upload` (with text) |
   | Delete | `Trash2` |
   | Add item / section | `Plus` (with text) |
   | New checklist | `Plus` (icon only, primary, after the list title; with text in the app menu) |
   | App menu (header) | `Menu` |
-  | Import checklists (app menu) | `Upload` |
+  | Import checklists (app menu) | `Download` |
   | Upload / change logo | `ImageUp` (with text, in the logo upload area; **Logo** in the app menu) |
   | Export PDF | `FileDown` (with text) |
   | Export Word | `FileText` (with text) |

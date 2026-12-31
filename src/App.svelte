@@ -13,7 +13,7 @@
   import { clearWordImport, isWordFile, loadWordFile, wordImport } from './lib/wordImport.svelte'
   import { formatHash, parseHash, type View } from './lib/route'
   import IconButton from './lib/components/IconButton.svelte'
-  import { DatabaseBackup, ImageUp, Menu, Moon, Plus, Share, SquarePlus, Sun, Upload } from '@lucide/svelte'
+  import { DatabaseBackup, Download, ImageUp, Menu, Moon, Plus, SquarePlus, Sun, Upload } from '@lucide/svelte'
   import LogoBanner from './lib/components/LogoBanner.svelte'
   import LogoDialog from './lib/components/LogoDialog.svelte'
   import AddToHomeDialog from './lib/components/AddToHomeDialog.svelte'
@@ -90,8 +90,8 @@
   }
   const menuItems = $derived<MenuItem[]>([
     { label: 'New checklist', icon: Plus, onselect: newChecklist },
-    { label: 'Import checklists', icon: Upload, onselect: () => importInput?.click() },
-    { label: 'Export checklists', icon: Share, disabled: !app.checklists.length, onselect: () => (exportOpen = true) },
+    { label: 'Import checklists', icon: Download, onselect: () => importInput?.click() },
+    { label: 'Export checklists', icon: Upload, disabled: !app.checklists.length, onselect: () => (exportOpen = true) },
     { label: 'Back up all checklists', icon: DatabaseBackup, onselect: backUpAll },
     { label: 'Logo', icon: ImageUp, onselect: () => (logoOpen = true) },
     ...(showAddToHome ? [{ label: 'Add to Home Screen', icon: SquarePlus, onselect: () => (addToHomeOpen = true) }] : []),
