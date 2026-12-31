@@ -244,7 +244,7 @@ until the draft was released, a draft could not be dropped, and earlier versions
   saved is lost; the user can then delete earlier revisions one at a time. A deleted revision leaves no trace, so an
   import can bring it back, and its number is no longer protected against other content.
 - An exported file has the current revision; the history is optional, and a draft or an earlier
-  revision is exported on its own. The file of an earlier revision does not say that it is superseded: an app without
+  revision is exported on its own. A file can have several checklists, each with its own choice. The file of an earlier revision does not say that it is superseded: an app without
   the checklist takes it as the current one. A backup has
   everything. Files have no export time and a fixed field order, so an unchanged checklist gives an identical file and
   files can be kept in version control such as git. Backups keep `exportedAt`.

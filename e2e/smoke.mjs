@@ -68,7 +68,7 @@ try {
     if (!(await card.getByRole('button', { name, exact: true }).count())) fail(`list button "${name}" missing`)
   }
   await card.getByRole('button', { name: 'Checklist actions' }).click()
-  for (const name of ['Print or export PDF / Word', 'Export checklist file', 'Delete checklist']) {
+  for (const name of ['Print or export PDF / Word', 'Delete checklist']) {
     if (!(await page.getByRole('menuitem', { name }).count())) fail(`list menu item "${name}" missing`)
   }
   await page.keyboard.press('Escape')
@@ -517,10 +517,10 @@ try {
   if (!touch.ok() || touch.headers()['content-type'] !== 'image/png' || touchPng.readUInt32BE(16) !== 180 || touchPng.readUInt32BE(20) !== 180) fail('apple-touch-icon is not a 180 x 180 PNG')
   const manifest = await (await page.request.get(new URL(await page.locator('link[rel="manifest"]').getAttribute('href'), BASE).href)).json()
   for (const size of ['192x192', '512x512']) if (!manifest.icons.some((i) => i.sizes === size && i.type === 'image/png')) fail(`manifest has no ${size} PNG icon`)
-  // App menu (☰ in the header): New, Import, Back up, Logo; the light switch stays outside it.
+  // App menu (☰ in the header): New, Import, Export, Back up, Logo; the light switch stays outside it.
   await page.getByRole('button', { name: 'Menu', exact: true }).click()
   const menuNames = await page.getByRole('menu', { name: 'Menu' }).getByRole('menuitem').allTextContents()
-  if (menuNames.join('|') !== 'New checklist|Import checklists|Back up all checklists|Logo') fail(`app menu items: ${menuNames.join('|')}`)
+  if (menuNames.join('|') !== 'New checklist|Import checklists|Export checklists|Back up all checklists|Logo') fail(`app menu items: ${menuNames.join('|')}`)
   await page.keyboard.press('Escape')
   if (!(await page.locator('header').getByRole('button', { name: /^Switch to (dark|light) mode$/ }).count())) fail('the light switch should stay in the header')
   if (await page.getByRole('button', { name: 'Add to Home Screen' }).count()) fail('Add to Home Screen should only show on iOS')
@@ -830,6 +830,9 @@ try {
       const status = async (text) => p.getByRole('status').filter({ hasText: text }).waitFor({ timeout: 3000 }).catch(() => fail(`import should say: ${text}`))
       const menu = async (name) => { await p.getByRole('button', { name: 'Checklist actions' }).click(); await p.getByRole('menuitem', { name }).click() }
       const card = p.locator('.card').filter({ hasText: 'History' })
+      const exp = p.getByRole('dialog', { name: 'Export checklists' })
+      const openExport = async () => { await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('menuitem', { name: 'Export checklists' }).click() }
+      const exportNow = () => Promise.all([p.waitForEvent('download'), exp.getByRole('button', { name: 'Export', exact: true }).click()])
       const row = (text) => p.locator('.run').getByText(text, { exact: true }).waitFor({ timeout: 3000 }).catch(() => fail(`expected the row ${text}`))
       await importList(release('hist', 4, 'Wind 10'))
       await status('1 checklist added.')
@@ -868,7 +871,9 @@ try {
       // It can be run, as a run of its own, and exported on its own.
       await p.locator('.run input[type=checkbox]').check()
       await p.getByText('Checklist complete (superseded v4).').waitFor({ timeout: 3000 }).catch(() => fail('a finished run of an old revision should say which one it was'))
-      const [oldFile] = await Promise.all([p.waitForEvent('download'), menu('Export checklist file')])
+      await openExport()
+      if (!(await exp.getByLabel('A selected revision').isChecked()) || (await exp.getByLabel('Revision of History').inputValue()) !== '4') fail('export should start with the old revision on the screen')
+      const [oldFile] = await exportNow()
       const oldOut = JSON.parse(readFileSync(await oldFile.path(), 'utf8')).checklists[0]
       if (oldFile.suggestedFilename() !== 'History_v4.json' || oldOut.revision !== 4 || oldOut.history || oldOut.draft) fail(`the file of an old revision should hold only that one: ${oldFile.suggestedFilename()}`)
       if (await p.getByRole('button', { name: 'Edit', exact: true }).count()) fail('an old revision should not be editable')
@@ -935,12 +940,30 @@ try {
       if (await p.getByText('is being prepared').count()) fail('the draft was not deleted')
       if (await p.locator('dialog[open]').count()) fail('no dialog should open after deleting a draft')
       // Export: the current version, with the history if asked for.
-      await menu('Export checklist file')
-      const exp = p.getByRole('dialog', { name: 'Export v5' })
-      await exp.getByLabel('Include 1 earlier revision').check()
-      const [f] = await Promise.all([p.waitForEvent('download'), exp.getByRole('button', { name: 'Export', exact: true }).click()])
+      await openExport()
+      if (!(await exp.getByLabel('Current released version').isChecked()) || !(await exp.getByRole('checkbox', { name: /^History/ }).isChecked())) fail('export should start with the current version of the open checklist')
+      await exp.getByLabel(/^Full history/).check()
+      if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/export.png` })
+      const [f] = await exportNow()
       const out = JSON.parse(readFileSync(await f.path(), 'utf8'))
       if (out.checklists[0].history?.[0]?.revision !== 4 || 'exportedAt' in out) fail('the exported history is wrong')
+      if (out.checklists.length !== 1) fail('only the chosen checklist should be exported')
+      // Several from the list: one file, with the revision chosen for each.
+      await p.getByRole('button', { name: 'Back to checklists' }).click()
+      await openExport()
+      if (await exp.getByRole('button', { name: 'Export', exact: true }).isEnabled()) fail('nothing is chosen yet, so Export should be off')
+      await exp.getByLabel('A selected revision').check()
+      await exp.getByLabel('Select all').check()
+      await exp.getByLabel('Revision of History').selectOption({ label: 'v4 (superseded)' })
+      if (process.env.SHOTS) {
+        await p.setViewportSize({ width: 360, height: 640 })
+        await p.screenshot({ path: `${process.env.SHOTS}/export-phone.png` })
+        await p.setViewportSize({ width: 1280, height: 720 })
+      }
+      const [many] = await exportNow()
+      const lists = JSON.parse(readFileSync(await many.path(), 'utf8')).checklists
+      if (!/^uav-checklists-\d{4}-\d{2}-\d{2}\.json$/.test(many.suggestedFilename()) || lists.length !== (await p.locator('.card').count()) || lists.find((c) => c.id === 'hist')?.revision !== 4) fail('exporting several checklists is wrong')
+      await card.locator('.card-main').click()
       // Paper and columns are no part of a revision: choosing them leaves the released one as it was.
       const stored = () => p.evaluate(() => JSON.parse(localStorage.getItem('uav-checklist:v1')).checklists.find((c) => c.id === 'hist'))
       const { print: _p, ...unprinted } = await stored()

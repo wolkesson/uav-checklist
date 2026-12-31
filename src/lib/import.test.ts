@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LIMITS } from './import'
-import { checklistFile, fileText, parseFile, planImport, readChecklistFile, toFile } from './io'
+import { checklistFile, checklistsFile, exportFilename, fileText, parseFile, planImport, readChecklistFile, toFile } from './io'
 import type { Merge } from './revision'
 import { cleanCss, cleanSvg, svgToDataUrl } from './image'
 import { mergeLogos, migrate, newChecklist, newItem, newSection, SCHEMA_VERSION, type Checklist, type Revision } from './model'
@@ -390,6 +390,17 @@ describe('draft and earlier revisions (schema v9)', () => {
     expect(checklistFile(all(), 'draft').checklists).toEqual([{ ...full(), revision: 4, status: 'draft' }])
     expect(checklistFile(all(), 2).checklists).toEqual([{ ...full(), revision: 2, changeNote: 'Old' }])
     for (const what of ['current', 'history', 'draft', 2] as const) expect(() => parseFile(fileText(toFile(checklistFile(all(), what))))).not.toThrow()
+  })
+  it('several checklists go in one file, each with its own revision; one is named after its title', () => {
+    const other: Checklist = { ...full(), id: 'other', title: 'Other one' }
+    const picks = [{ checklist: all(), what: 2 }, { checklist: other, what: 'current' as const }]
+    const out = parseFile(fileText(toFile(checklistsFile(picks, PNG))))
+    expect(out.checklists.map((c) => [c.id, c.revision])).toEqual([[full().id, 2], ['other', 3]])
+    expect(out.logo).toBe(PNG)
+    const day = new Date('2026-12-20T10:00:00Z')
+    expect(exportFilename(picks, day)).toBe('uav-checklists-2026-12-20.json')
+    expect(exportFilename([picks[0]], day)).toBe('Full_v2.json')
+    expect(exportFilename([picks[1]], day)).toBe('Other_one.json')
   })
   it('an unchanged checklist gives exactly the same file, whatever order its fields were set in', () => {
     const c = full()

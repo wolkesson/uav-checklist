@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onMount, tick, untrack, type Component } from 'svelte'
-  import { ArrowDown, ArrowLeft, ArrowUp, Bold, Check, CircleCheck, FileDiff, FilePlus, History, Info, Italic, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, Share, SquarePen, Trash2, TriangleAlert, Underline, Undo2 } from '@lucide/svelte'
+  import { ArrowDown, ArrowLeft, ArrowUp, Bold, Check, CircleCheck, FileDiff, FilePlus, History, Info, Italic, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, SquarePen, Trash2, TriangleAlert, Underline, Undo2 } from '@lucide/svelte'
   import { isStep, itemType, newSection, SECTION_STYLES, setIndent, setItemType, type Checklist, type ChecklistItem, type ChecklistSection, type ItemType, type SectionStyle } from '../model'
-  import { exportChecklist, touch } from '../store.svelte'
+  import { touch } from '../store.svelte'
   import { plainText } from '../markup'
   import { deleteDraft, deleteEarlier, findRevision, isDraft, nextRevision, release, setRevision, startNewDraft, type RevisionRef } from '../revision'
   import { changeCount, marksFor, seenRevisions } from '../changes'
@@ -22,7 +22,6 @@
   import ConfirmDialog from './ConfirmDialog.svelte'
   import ReleaseDialog from './ReleaseDialog.svelte'
   import RevisionsDialog from './RevisionsDialog.svelte'
-  import ExportDialog from './ExportDialog.svelte'
   import EditRevisionDialog from './EditRevisionDialog.svelte'
   import ChecklistDetailsDialog from './ChecklistDetailsDialog.svelte'
   import SortableRow, { type MoveFrom, type MoveTo } from './SortableRow.svelte'
@@ -85,7 +84,6 @@
   // A new checklist opens with its details (title, aircraft).
   $effect(() => { if (openDetails) untrack(() => (detailsOpen = true)) })
   let revisionsOpen = $state(false)
-  let exportOpen = $state(false)
   let deleteDraftOpen = $state(false)
   let startDraftOpen = $state(false)
   let releaseOpen = $state(false)
@@ -141,17 +139,12 @@
     delete ticks[`v${revision}`]
     if (shown) onOpen(undefined)
   }
-  function onExport() {
-    if (c === list && list.history?.length) exportOpen = true
-    else exportChecklist(list, c === list ? 'current' : old ? c.revision : 'draft')
-  }
 
   const menuItems = $derived<MenuItem[]>([
     { label: 'Checklist details', icon: Info, onselect: () => (detailsOpen = true) },
     { label: 'Print or export PDF / Word', icon: Printer, onselect: () => onPrint(shownRev) },
     { label: 'Revisions', icon: History, onselect: () => (revisionsOpen = true) },
     ...(marks?.changes.length ? [{ label: `${showChanges ? 'Hide' : 'Show'} changes since v${marks.from.revision}`, icon: FileDiff, onselect: toggleChanges }] : []),
-    { label: 'Export checklist file', icon: Share, onselect: onExport },
     ...(isDraft(c) ? [{ label: `Release v${c.revision}`, icon: CircleCheck, onselect: () => (releaseOpen = true) }] : []),
     ...(!isDraft(c) && !list.draft ? [{ label: `New draft (v${nextRevision(list)})`, icon: FilePlus, onselect: () => (startDraftOpen = true) }] : []),
     ...(c === list.draft ? [{ label: `Delete draft v${c.revision}`, icon: Trash2, danger: true, onselect: () => (deleteDraftOpen = true) }] : []),
@@ -586,7 +579,6 @@
 
 <ReleaseDialog bind:open={releaseOpen} checklist={list} onrelease={releaseDraft} />
 <RevisionsDialog bind:open={revisionsOpen} checklist={list} shown={c} onopen={onOpen} ondelete={removeEarlier} />
-<ExportDialog bind:open={exportOpen} checklist={list} />
 
 <EditRevisionDialog bind:open={editRevisionOpen} revision={c.revision} date={c.revisionDate ?? ''} min={c === list.draft ? nextRevision(list) : 1}
   onsave={(r, d) => { checkpoint(); setRevision(c, r, d); touch(c) }} />

@@ -69,7 +69,9 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
 
 ### Your data stays with you
 - No account, no server and no tracking. Checklists are saved automatically in the browser on your device.
-- Import and export checklists as JSON files to share them or move them between devices.
+- Import and export checklists as JSON files (**Import checklists** and **Export checklists** in the ☰ menu) to share them or move
+  them between devices. Choose which checklists to export, and whether the file has the current released version, the full
+  history or a revision you select. Several checklists are saved in one file.
   Files are checked before anything is imported: a file with an error is refused as a whole, with a message that says which
   checklist and what is wrong, and SVG logos are stripped of scripts and links.
   A logo in a file never replaces yours without asking.
