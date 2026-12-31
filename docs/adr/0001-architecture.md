@@ -224,6 +224,7 @@ separate browsers or profiles. Older app versions can't read v8 files and say th
 # ADR 0009: Revision history
 
 Date: 2026-12-29 · Status: Accepted. Amended the same day: earlier revisions can be run, exported alone and deleted.
+Amended 2026-12-31: an imported revision that differs can be added as a draft.
 
 **Context:** Starting a new draft used to turn the released checklist into the draft: the version to use was gone
 until the draft was released, a draft could not be dropped, and earlier versions existed only as exported files.
@@ -236,7 +237,9 @@ until the draft was released, a draft could not be dropped, and earlier versions
   That includes `updatedAt`. Paper size and columns belong to the checklist, not to a revision, so they can always be changed
   (a signature of a revision must leave out them and the logo). So does the logo (ADR 0008).
 - **Import never replaces a released revision.** Revisions the app lacks are added, the highest number becomes the
-  current one, and the same number with different content refuses the file. If both sides have a draft the user chooses.
+  current one, and the same number with different content is never merged. If both sides have a draft the user chooses.
+  (Amended 2026-12-31: if it is the file's current revision, the user sees the differences and can add it as the next draft
+  or leave it out; before, the file was refused. A file where only an earlier revision differs is still refused.)
   An own draft whose number has been taken by an imported release gets the next number, with a message.
 - An earlier revision can be run like any other, for instance when an aircraft still has the older software. Its ticks are
   its own, and the line that says it is superseded stays in view.

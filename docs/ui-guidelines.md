@@ -47,6 +47,8 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   *Was …*. Removed rows and changed details are listed last. The first run of a new version offers to show them.
 - Deleting or replacing a draft is destructive: red and confirmed. A released version is never changed, and never deleted automatically.
 - An import says what it did in a line under the page title. Two different drafts are a question (*Keep my draft* / *Replace my draft*).
+  So is a released version that differs from the one here with the same number: the differences are shown, and the file's
+  version can be left out (*Keep only mine*) or added as the next draft. The released one stays as it is.
 - Drafts can be run and printed; printouts, PDF and Word show **DRAFT** next to the date.
 
 ## Editing (in the Run view)
