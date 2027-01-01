@@ -270,7 +270,9 @@ try {
     const btn = row.locator('.gui-btn')
     if ((await btn.textContent()) !== 'Land' || (await btn.evaluate((e) => getComputedStyle(e).borderTopStyle)) !== 'solid') fail('GUI button missing or not framed in print')
     if ((await row.locator('.gui-menu').allTextContents()).join('|') !== 'Mode|Auto' || !(await row.locator('.gui-sep').textContent()).includes('›')) fail('menu path not shown in print')
-    await page.goBack() // back to the list (as tested at the end)
+    await page.goBack() // back to the checklist, then the list (as tested at the end)
+    await page.locator('.progress').waitFor({ timeout: 3000 })
+    await page.goBack()
     await page.locator('.card').first().getByRole('button', { name: 'Edit checklist' }).click()
   }
 
@@ -497,9 +499,11 @@ try {
     if (!/media\/[^"]*\.svg/.test(docx) || !/media\/[^"]*\.png/.test(docx)) fail('Word file is missing the SVG logo or its PNG fallback')
   }
 
-  // Browser Back returns to the list from print (opened from edit mode) and from edit mode.
+  // Back in Print returns to where it was opened (edit mode here), and from there to the list.
+  await page.getByRole('button', { name: 'Back', exact: true }).click()
+  await page.getByRole('button', { name: 'Done', exact: true }).waitFor({ timeout: 3000 }).catch(() => fail('Back from print did not return to edit mode'))
   await page.goBack()
-  await page.getByRole('button', { name: 'New checklist' }).waitFor({ timeout: 3000 }).catch(() => fail('Back from print did not return to the list'))
+  await page.getByRole('button', { name: 'New checklist' }).waitFor({ timeout: 3000 }).catch(() => fail('Back from edit mode after printing did not return to the list'))
   await page.locator('.card').first().getByRole('button', { name: 'Edit checklist' }).click()
   await page.goBack()
   await page.getByRole('button', { name: 'New checklist' }).waitFor({ timeout: 3000 }).catch(() => fail('Back from edit did not return to the list'))
@@ -617,6 +621,8 @@ try {
     await head.waitFor({ timeout: 5000 }).catch(() => fail('print preview of the Word checklist rendered no pages'))
     if ((await head.locator('.safety-class').textContent()) !== 'K2') fail('class not printed')
     if (!(await head.evaluate((h) => [...h.querySelectorAll('.rev, .safety-class')].every((e) => e.getBoundingClientRect().bottom <= h.getBoundingClientRect().bottom + 1)))) fail('the class does not fit in the header')
+    await page.goBack()
+    await page.getByText(/^Quad · K2 · v4 · DRAFT$/).waitFor({ timeout: 3000 }).catch(() => fail('Back did not return to the checklist after printing'))
     await page.goBack()
     await page.getByRole('heading', { name: 'Checklists' }).waitFor({ timeout: 3000 }).catch(() => fail('Back did not return to the list after printing'))
   }
@@ -936,10 +942,28 @@ try {
         if (!d?.suggestedFilename().endsWith(end)) fail(`${button} of an old revision failed`)
         else if (process.env.SHOTS) await d.saveAs(`${process.env.SHOTS}/old${end}`)
       }
+      // Back goes to the revision it was opened from, and the app's name in the header all the way to the list.
       await p.goBack()
+      await row('Wind 10')
+      await menu('Print or export PDF / Word')
+      await p.locator('.sheet').first().waitFor({ timeout: 5000 })
+      await p.getByRole('link', { name: 'UAV Checklist' }).click()
+      await card.waitFor({ timeout: 3000 }).catch(() => fail('the header should lead from print to the list'))
+      // From the list, Print goes back to the list.
+      await card.getByRole('button', { name: 'Checklist actions' }).click()
+      await p.getByRole('menuitem', { name: 'Print or export PDF / Word' }).click()
+      await p.getByRole('button', { name: 'Back', exact: true }).click()
+      await card.waitFor({ timeout: 3000 }).catch(() => fail('Back from print should return to the list it was opened from'))
       // The current revision printed with change marks: a bar, and what was removed last.
       await card.locator('.card-main').click()
-      await menu('Print or export PDF / Word')
+      await p.locator('.run input[type=checkbox]').first().check()
+      // A mouse click where the button is: Playwright's own click() may scroll the page first.
+      await p.setViewportSize({ width: 1280, height: 250 })
+      await p.evaluate(() => scrollTo(0, 60))
+      const scrolled = await p.evaluate(() => scrollY)
+      if (!scrolled) fail('the page should be long enough to scroll in this test')
+      const printAt = await p.getByRole('button', { name: 'Print or export PDF / Word' }).boundingBox()
+      await p.mouse.click(printAt.x + printAt.width / 2, printAt.y + printAt.height / 2)
       await p.locator('.sheet .cl-row').first().waitFor({ timeout: 5000 })
       if (await p.locator('.sheet .marked').count()) fail('a printout should have no change marks by default')
       await p.getByLabel('Mark changes since v4').check()
@@ -947,7 +971,12 @@ try {
       await p.locator('.sheet').getByText('Changes since v4').waitFor({ timeout: 5000 }).catch(() => fail('the printout does not explain the bars'))
       await p.getByLabel('Mark changes since v4').uncheck()
       await p.waitForFunction(() => !document.querySelector('.sheet .marked') && document.querySelector('.sheet .cl-row'), null, { timeout: 5000 }).catch(() => fail('the bars should go when turned off'))
-      await p.goBack()
+      await p.getByRole('button', { name: 'Back', exact: true }).click()
+      await row('Wind 8')
+      if (!(await p.locator('.run input[type=checkbox]').first().isChecked())) fail('ticks should be kept while printing')
+      await p.waitForFunction((y) => Math.abs(scrollY - y) < 2, scrolled, { timeout: 3000 }).catch(() => fail('Back from print should keep the scroll position'))
+      await p.setViewportSize({ width: 1280, height: 720 })
+      await p.getByRole('button', { name: 'Back to checklists' }).click()
       // Back to v4 as a new draft, then delete it: the current version is untouched.
       await card.locator('.card-main').click()
       await menu('Revisions')
@@ -1062,6 +1091,7 @@ try {
       await p.waitForFunction(() => JSON.parse(localStorage.getItem('uav-checklist:v1')).checklists.find((c) => c.id === 'hist').print?.columns === 1)
       const { print: _q, ...printed } = await stored()
       if (JSON.stringify(printed) !== JSON.stringify(unprinted)) fail('a print setting changed a released revision')
+      await p.getByRole('button', { name: 'Back', exact: true }).click()
       await p.getByRole('button', { name: 'Back to checklists' }).click()
       // A new revision from someone else is announced when it is run, until answered.
       await importList(release('hist', 7, 'Wind 7', { sections: [{ id: 's', title: 'Limits', items: [{ id: 'n', kind: 'check', text: 'Rain' }] }] }))

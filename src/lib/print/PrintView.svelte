@@ -12,11 +12,11 @@
   import IconButton from '../components/IconButton.svelte'
   import { ArrowLeft, FileUp, FileText, Printer } from '@lucide/svelte'
 
-  let { checklist: list, rev, onDone }: {
+  let { checklist: list, rev, onBack }: {
     checklist: Checklist
     /** The draft or an earlier revision, instead of the current one. */
     rev?: RevisionRef
-    onDone: () => void
+    onBack: () => void
   } = $props()
   const revision = $derived(findRevision(list, rev))
   const marks = $derived(marksFor(list, revision))
@@ -97,7 +97,7 @@
 <svelte:head>{@html pageCss}</svelte:head>
 
 <div class="toolbar no-print">
-  <IconButton icon={ArrowLeft} label="Back to checklists" onclick={onDone} />
+  <IconButton icon={ArrowLeft} label="Back" onclick={onBack} />
   <label>Paper
     <select value={settings.paper} onchange={(e) => setPaper(e.currentTarget.value as PaperSize)}>
       {#each Object.keys(PAPER_SIZES) as p (p)}<option value={p}>{p}</option>{/each}
