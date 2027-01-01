@@ -98,6 +98,10 @@ try {
   await details.getByLabel('Title', { exact: true }).fill('Smoke test')
   if (await details.getByText(/Draft|v1\b/).count()) fail('revisions belong in the Revisions dialog, not in the details')
   await details.getByRole('button', { name: 'Close' }).click()
+  // While editing there is only Undo and Done editing: the other actions come back after that.
+  const inBar = await page.locator('.editbar').getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label') ?? b.textContent.trim()))
+  if (inBar.join('|') !== 'Undo|Done editing') fail(`the edit bar should have only Undo and Done editing: ${inBar.join('|')}`)
+  await page.getByRole('button', { name: 'Done editing', exact: true }).click()
   // Revision: a new checklist is a draft; version/date can be corrected (the date is then pinned).
   await checklistAction(page, 'Revisions')
   const revisions = page.getByRole('dialog', { name: 'Revisions' })
@@ -111,7 +115,8 @@ try {
   if (!/v12\s*Draft\s*2026-11-20/.test(await revLine.textContent())) fail(`edited version/date not kept: ${await revLine.textContent()}`)
   if (await revLine.getByRole('button', { name: /^Delete/ }).count()) fail('a draft that is the whole checklist is deleted with the checklist, not here')
   await revisions.getByRole('button', { name: 'Close' }).click()
-  await checklistAction(page, 'Checklist details')
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
+  await page.getByRole('button', { name: 'Checklist details' }).click() // the title
   await details.getByLabel('Title', { exact: true }).fill('Smoke test edited')
   await details.getByRole('button', { name: 'Close' }).click()
 
@@ -143,8 +148,8 @@ try {
   if (!/width="\d+"/.test(svgText) || !/height="240"/.test(svgText)) fail(`SVG logo did not get a size from its viewBox: ${svgText.slice(0, 120)}`)
   await logoDlg.getByRole('button', { name: 'Close' }).click()
 
-  // Edit mode keeps the Run layout: an amber bar with the actions, Undo and Done; tap a row to edit it.
-  for (const name of ['Undo', 'Checklist details', 'Revisions', 'Done', 'Add item', 'Add section']) {
+  // Edit mode keeps the Run layout: an amber bar with Undo and Done editing; tap a row to edit it.
+  for (const name of ['Undo', 'Checklist details', 'Done editing', 'Add item', 'Add section']) {
     if (!(await page.getByRole('button', { name, exact: true }).count())) fail(`edit mode button "${name}" missing`)
   }
   if (!(await page.locator('.editbar').textContent()).includes('Editing v12')) fail('edit bar should say Editing v12')
@@ -299,7 +304,7 @@ try {
   if ((await md()) !== 'Critical step: press [Land] in [Mode > Auto]') fail(`menu path by Ctrl+Shift+K: ${await md()}`)
   {
     // Critical: red bold text and a red tick box in Run mode, red bold in print. Ticks stay through edit mode.
-    await page.getByRole('button', { name: 'Done', exact: true }).click()
+    await page.getByRole('button', { name: 'Done editing', exact: true }).click()
     const li = page.locator('.run li.critical').first()
     const look = await li.evaluate((e) => {
       const t = getComputedStyle(e.querySelector('.text')); const b = getComputedStyle(e.querySelector('input'))
@@ -309,7 +314,7 @@ try {
     await li.locator('input').check()
     await page.getByRole('button', { name: 'Edit', exact: true }).click()
     if ((await page.locator('.run .tickbox.on').count()) !== 1) fail('the tick should show (not tickable) in edit mode')
-    await page.getByRole('button', { name: 'Done', exact: true }).click()
+    await page.getByRole('button', { name: 'Done editing', exact: true }).click()
     if (!(await li.locator('input').isChecked())) fail('the tick was lost after editing')
     await checklistAction(page, 'Print or export PDF / Word')
     const row = page.locator('.sheet .cl-row.critical').first()
@@ -473,8 +478,22 @@ try {
   await dragTo(page.locator('.sec').nth(1).locator('li [data-handle-id]').first(), empty.y + empty.height / 2)
   if ((await textsOf(0)) !== 'A' || (await textsOf(1)) !== '_BC') fail(`drag into empty section: got ${await textsOf(0)} / ${await textsOf(1)}`)
 
+  // The app menu opens over the sticky bar of the open checklist, not behind it.
+  // Phone width: on a wide window the bar does not reach the menu.
+  await page.setViewportSize({ width: 465, height: 800 })
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  const covered = await page.getByRole('menuitem').evaluateAll((items) => items.filter((e) => {
+    const r = e.getBoundingClientRect()
+    return !e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))
+  }).map((e) => e.textContent.trim()))
+  if (covered.length) fail(`app menu items hidden behind the page: ${covered.join(', ')}`)
+  await page.keyboard.press('Escape')
+  await page.setViewportSize(wide)
+
   // Release (Revisions) asks first, locks the list and leaves edit mode; Edit then asks to start the next draft.
   for (const name of [/^Release/, /^Delete draft/, /^New draft/]) if (await page.locator('.sticky-head').getByRole('button', { name }).count()) fail(`${name} should be in the Revisions dialog only`)
+  if (await page.locator('.change-bar, .gone').count()) fail('a checklist that was never released has no changes to show')
+  await page.getByRole('button', { name: 'Done editing', exact: true }).click()
   await checklistAction(page, 'Revisions')
   await revLine.getByRole('button', { name: 'Release v12' }).click()
   await page.getByRole('dialog', { name: 'Release v12?' }).getByRole('button', { name: 'Release v12' }).click()
@@ -503,12 +522,43 @@ try {
     .catch(() => fail('Edit on a released checklist should offer to start draft v13'))
   if (!(await page.locator('.editbar').textContent()).includes('Editing v13')) fail('Start draft did not open edit mode on v13')
   // The draft is beside the released version (ADR 0009), which is still what runs.
-  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  await page.getByRole('button', { name: 'Done editing', exact: true }).click()
   await page.getByText('v12 is the version to use').waitFor({ timeout: 3000 }).catch(() => fail('a draft should say which version to use'))
   await page.getByRole('button', { name: 'Open v12' }).click()
   await page.getByText('Draft v13 is being prepared').waitFor({ timeout: 3000 }).catch(() => fail('the released version should mention the draft'))
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   if (!(await page.locator('.editbar').textContent()).includes('Editing v13')) fail('Edit should open the draft that exists')
+
+  // Changes since the released version show while editing: a bar with details, and removed rows struck through.
+  {
+    const bars = page.locator('.change-bar')
+    const gone = page.locator('.run li.gone')
+    if (await bars.count() || await gone.count()) fail('a draft without changes should have no marks')
+    const victim = (await rowsOf(1).last().locator('.text').textContent()).trim()
+    await rowsOf(1).last().locator('.row-grab').click()
+    await page.getByRole('button', { name: 'Delete item' }).click()
+    await page.getByRole('dialog', { name: 'Delete item?' }).getByRole('button', { name: 'Delete item' }).click()
+    if ((await gone.locator('.text del').allTextContents()).join() !== victim) fail(`the removed row ${victim} should be struck through in its place`)
+    if (!(await gone.locator('.text del').evaluate((e) => getComputedStyle(e).textDecorationLine.includes('line-through')))) fail('a removed row should have a line through it')
+    if (await gone.locator('button:not(.change-bar)').count()) fail('a removed row should not be editable')
+    await gone.getByRole('button', { name: 'Change: Item removed' }).waitFor({ timeout: 3000 }).catch(() => fail('a removed row should have a bar'))
+    await rowBtn(0).click()
+    await itemText.fill('A new text')
+    await page.keyboard.press('Escape')
+    const bar = rowsOf(0).locator('.change-bar')
+    await bar.waitFor({ timeout: 3000 }).catch(() => fail('a changed row should have a bar'))
+    if ((await bars.count()) !== 2 || (await bar.getAttribute('aria-label')) !== 'Change: Text was A') fail(`only the changed and the removed row should have a bar: ${await bars.evaluateAll((b) => b.map((x) => x.getAttribute('aria-label')))}`)
+    const tip = bar.locator('.tip')
+    if (await tip.isVisible()) fail('the details of a change should wait for the pointer')
+    await bar.hover()
+    if (!(await tip.isVisible())) fail('hovering the bar should show the details')
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/edit-changes.png` })
+    await page.mouse.move(600, 5)
+    if (await tip.isVisible()) fail('the details should go when the pointer leaves the bar')
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    await page.getByRole('button', { name: 'Undo', exact: true }).click()
+    if (await bars.count() || await gone.count()) fail('Undo should take the marks away too')
+  }
 
   // Caution notes and Notes sections: shown in print, but no tick boxes when running (checked at the end).
   await rowBtn(0).click()
@@ -517,6 +567,7 @@ try {
   await secEdit.getByRole('button', { name: /^Box style/ }).click()
   await page.getByRole('option', { name: 'Notes' }).click()
   if (!(await secEdit.getByRole('button', { name: 'Box style: Notes' }).count())) fail('section style did not change to Notes')
+  await page.getByRole('button', { name: 'Done editing', exact: true }).click()
 
   await checklistAction(page, 'Print or export PDF / Word')
   await page.locator('.sheet').first().waitFor({ timeout: 5000 }).catch(() => fail('print preview rendered no pages'))
@@ -549,11 +600,12 @@ try {
     if (!/media\/[^"]*\.svg/.test(docx) || !/media\/[^"]*\.png/.test(docx)) fail('Word file is missing the SVG logo or its PNG fallback')
   }
 
-  // Back in Print returns to where it was opened (edit mode here), and from there to the list.
+  // Back in Print returns to where it was opened (the draft in Run here), and from there to the list.
   await page.getByRole('button', { name: 'Back', exact: true }).click()
-  await page.getByRole('button', { name: 'Done', exact: true }).waitFor({ timeout: 3000 }).catch(() => fail('Back from print did not return to edit mode'))
+  await page.getByText('Draft v13, not released').waitFor({ timeout: 3000 }).catch(() => fail('Back from print did not return to the draft'))
+  if (!(await page.getByRole('button', { name: 'Edit', exact: true }).isVisible())) fail('Back from print should return to Run')
   await page.goBack()
-  await page.getByRole('button', { name: 'New checklist' }).waitFor({ timeout: 3000 }).catch(() => fail('Back from edit mode after printing did not return to the list'))
+  await page.getByRole('button', { name: 'New checklist' }).waitFor({ timeout: 3000 }).catch(() => fail('Back from the draft after printing did not return to the list'))
   await page.locator('.card').first().getByRole('button', { name: 'Edit checklist' }).click()
   await page.goBack()
   await page.getByRole('button', { name: 'New checklist' }).waitFor({ timeout: 3000 }).catch(() => fail('Back from edit did not return to the list'))
@@ -934,6 +986,7 @@ try {
       await p.getByRole('dialog').getByRole('button', { name: 'Start draft v5' }).click()
       await p.locator('.row-grab').click()
       await p.getByLabel('Item text').fill('Wind 8')
+      await p.getByRole('button', { name: 'Done editing', exact: true }).click()
       await menu('Revisions')
       await p.getByRole('dialog', { name: 'Revisions' }).getByRole('button', { name: 'Release v5' }).click()
       const rel = p.getByRole('dialog', { name: 'Release v5?' })
@@ -946,12 +999,19 @@ try {
       if (!(await p.locator('.run input[type=checkbox]').isChecked())) fail('ticks should follow a correction made during a run')
       // Change marks: off by default, and no question after releasing it oneself.
       if (await p.getByText('New revision').count()) fail('releasing should not announce the changes again')
-      if (await p.locator('.run li.marked').count()) fail('change marks should be off by default')
+      if (await p.locator('.change-bar, .gone').count()) fail('change marks should be off by default')
       await menu('Show changes since v4')
-      await p.locator('.run li.marked .change-note').getByText('Was Wind 10').waitFor({ timeout: 3000 }).catch(() => fail('a changed row should show how it was'))
+      const bar = p.locator('.run li .change-bar')
+      await bar.waitFor({ timeout: 3000 }).catch(() => fail('a changed row should have a bar'))
+      if (await bar.locator('.tip').isVisible()) fail('the details of a change should wait for the pointer')
+      await bar.hover()
+      if ((await bar.locator('.tip').innerText()).trim() !== 'Text was Wind 10') fail('hovering the bar should show how the row was')
+      const ticked = await p.locator('.run li.done').count()
+      await bar.click()
+      if ((await p.locator('.run li.done').count()) !== ticked) fail('tapping the bar should not change the tick')
       if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/marks.png` })
       await p.getByRole('button', { name: 'Hide changes', exact: true }).click()
-      if (await p.locator('.run li.marked').count()) fail('Hide changes should remove the marks')
+      if (await p.locator('.change-bar, .gone').count()) fail('Hide changes should remove the marks')
       // The toolbar shows the actions that fit, the rest is under ⋯, and it stays at the top.
       {
         const bar = p.locator('.sticky-head')
@@ -1032,7 +1092,7 @@ try {
       if (await p.locator('.sheet .marked').count()) fail('a printout should have no change marks by default')
       await p.getByLabel('Mark changes since v4').check()
       await p.locator('.sheet .cl-row.marked').getByText('Wind 8').waitFor({ timeout: 5000 }).catch(() => fail('the changed row has no bar on the printout'))
-      await p.locator('.sheet').getByText('Changes since v4').waitFor({ timeout: 5000 }).catch(() => fail('the printout does not explain the bars'))
+      if (await p.locator('.sheet').getByText('Changes since').count()) fail('the printout should have only the bars, no list of changes')
       await p.getByLabel('Mark changes since v4').uncheck()
       await p.waitForFunction(() => !document.querySelector('.sheet .marked') && document.querySelector('.sheet .cl-row'), null, { timeout: 5000 }).catch(() => fail('the bars should go when turned off'))
       await p.getByRole('button', { name: 'Back', exact: true }).click()
@@ -1048,7 +1108,7 @@ try {
       await p.getByRole('button', { name: 'New draft from v4' }).click()
       await p.getByRole('dialog').getByRole('button', { name: 'Start draft v6' }).click()
       await row('Wind 10')
-      await p.getByRole('button', { name: 'Done', exact: true }).click()
+      await p.getByRole('button', { name: 'Done editing', exact: true }).click()
       if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/draft.png` })
       await p.getByRole('button', { name: 'Back to checklists' }).click()
       if (!(await card.textContent()).includes('v5 · Draft v6')) fail(`the list should show both versions: ${await card.textContent()}`)
@@ -1094,8 +1154,9 @@ try {
         return parseFloat(getComputedStyle(li).borderTopWidth) >= 1 && [...li.querySelectorAll('button')].every((b) => { const r = b.getBoundingClientRect(); return r.top >= f.top && r.bottom <= f.bottom && r.left >= f.left && r.right <= f.right })
       })))) fail('the frame of a revision should hold its buttons')
       if (!(await revs.getByRole('listitem').evaluateAll((rows) => rows.every((li) => new Set([...li.querySelectorAll('button:not(.open)')].map((b) => Math.round(b.getBoundingClientRect().top))).size <= 1)))) fail('the buttons of a revision should stay on one line')
-      if (new Set(await revs.locator('.date').evaluateAll((ds) => ds.map((d) => Math.round(d.getBoundingClientRect().right)))).size !== 1) fail('the dates should line up on a phone')
+      if (new Set(await revs.locator('.date').evaluateAll((ds) => ds.map((d) => Math.round(d.getBoundingClientRect().left)))).size !== 1) fail('the dates should line up as a column (phone)')
       await p.setViewportSize({ width: 1280, height: 720 })
+      if (new Set(await revs.locator('.date').evaluateAll((ds) => ds.map((d) => Math.round(d.getBoundingClientRect().left)))).size !== 1) fail('the dates should line up as a column (wide)')
       await revs.getByRole('button', { name: 'Delete draft v6' }).click()
       await p.getByRole('dialog', { name: 'Delete draft v6?' }).getByRole('button', { name: 'Delete draft' }).click()
       await revs.getByRole('button', { name: 'Close' }).click()
@@ -1165,8 +1226,15 @@ try {
       await news.waitFor({ timeout: 3000 }).catch(() => fail('the first run of a new revision should say what is new'))
       await p.reload()
       await news.getByRole('button', { name: 'Show changes' }).click()
-      await p.locator('.run li.marked .change-note').getByText('New', { exact: true }).waitFor({ timeout: 3000 }).catch(() => fail('a new row should be marked as new'))
-      await p.getByRole('region', { name: 'Also changed since v5' }).getByText('Wind 8').waitFor({ timeout: 3000 }).catch(() => fail('removed rows should be listed last'))
+      await p.locator('.run li').filter({ hasText: 'Rain' }).getByRole('button', { name: 'Change: New item' }).waitFor({ timeout: 3000 }).catch(() => fail('a new row should be marked as new'))
+      await p.locator('.run li.gone del').getByText('Wind 8').waitFor({ timeout: 3000 }).catch(() => fail('a removed row should be struck through in its place'))
+      if ((await p.locator('.run li input[type=checkbox]').count()) !== 1) fail('a removed row should have no tick box')
+      if (process.env.SHOTS) {
+        await p.setViewportSize({ width: 360, height: 640 })
+        await p.locator('.run li:not(.gone) .change-bar').click()
+        await p.screenshot({ path: `${process.env.SHOTS}/marks-phone.png` })
+        await p.setViewportSize({ width: 1280, height: 720 })
+      }
       await p.reload()
       await row('Rain')
       if (await news.count()) fail('the changes should be announced only until answered')

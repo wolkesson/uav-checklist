@@ -287,7 +287,7 @@ Date: 2026-12-29 · Status: Accepted
 
 # ADR 0011: Change marks
 
-Date: 2026-12-29 · Status: Accepted.
+Date: 2026-12-29 · Status: Accepted. Amended 2027-01-01: always shown while editing; no list of changes on paper.
 
 **Context:** Who runs a new revision needs to see what is different; aviation manuals mark it with a bar in the margin.
 
@@ -297,10 +297,9 @@ Date: 2026-12-29 · Status: Accepted.
 - Rows are matched by id, which a draft keeps. A row is *moved* only if its order changed relative to the others.
 - **A black bar just outside the box** (`CHANGE_BAR` in `geometry.ts`) works in black and white and with every row and box
   colour. Word can't draw outside a table, so there it is a thick left border on the row.
-- What has no row to mark is listed in a last *Changes since v4* section. It is added to the printed copy as an
-  ordinary Notes section, so all three outputs lay it out alike. The old values are shown on screen only.
-- Off by default, so a checklist in use looks as usual. Which revisions the user has been told about is kept in the
+- Print, PDF and Word have only the bars. What was removed, changed details and the old values are shown on screen only.
+- On screen, removed rows are struck through where they were. While a draft is edited the marks are always on.
+- In Run and Print off by default, so a checklist in use looks as usual. Which revisions the user has been told about is kept in the
   browser, apart from the data, and is not exported.
 
-**Consequences:** A printout with marks can be longer than one without. A marked Word file that is imported again
-contains the list of changes as a section.
+**Consequences:** A printout with marks has the same pages as one without. It doesn't show that something was removed.

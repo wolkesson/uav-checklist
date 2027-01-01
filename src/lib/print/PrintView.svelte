@@ -108,7 +108,8 @@
       <option value={1}>1</option><option value={2}>2</option>
     </select>
   </label>
-  {#if marks?.changes.length}
+  <!-- Only when there is something to put a bar at: removed rows and changed details have none on paper. -->
+  {#if marks && (marks.items.size || marks.sections.size)}
     <label class="check"><input type="checkbox" bind:checked={showChanges} />Mark changes since v{marks.from.revision}</label>
   {/if}
   <div class="actions">

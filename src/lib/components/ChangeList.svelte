@@ -1,15 +1,11 @@
 <script lang="ts">
-  import { diffRevisions, type Change, type ChangeKind } from '../diff'
+  import { diffRevisions, type ChangeKind } from '../diff'
   import type { Revision } from '../model'
   import Markup from './Markup.svelte'
 
   /** What differs between two revisions (diff.ts), as a list that scrolls when it is long. */
-  let { from, to, label, only }: {
-    from?: Revision; to?: Revision; label: string
-    /** Changes already worked out, instead of `from` and `to`. */
-    only?: Change[]
-  } = $props()
-  const changes = $derived(only ?? (from && to ? diffRevisions(from, to) : []))
+  let { from, to, label }: { from: Revision; to: Revision; label: string } = $props()
+  const changes = $derived(diffRevisions(from, to))
   const NAME: Record<ChangeKind, string> = { added: 'New', removed: 'Removed', changed: 'Changed', moved: 'Moved' }
 </script>
 
@@ -23,6 +19,7 @@
           <span class="what">
             <span class="where"><Markup text={c.where || '(no title)'} /></span>
             {#if c.before !== undefined}<span class="before"><Markup text={c.before || '(empty)'} /></span> <span aria-hidden="true">→</span><span class="visually-hidden">now</span>{' '}{/if}<Markup text={c.text || '(empty)'} />
+            {#if c.kind === 'changed' && c.before === undefined}{#each c.notes as n, k (k)}<span class="note">{n.label}{#if n.was}{' '}{n.was}{/if}</span>{/each}{/if}
           </span>
         </li>
       {/each}
@@ -40,6 +37,6 @@
   li + li { border-top: 1px solid var(--border); }
   .kind { flex: none; width: 5em; font-weight: 700; }
   .what { min-width: 0; overflow-wrap: anywhere; }
-  .where { display: block; color: var(--muted); font-size: .85rem; }
+  .where, .note { display: block; color: var(--muted); font-size: .85rem; }
   .before { color: var(--muted); }
 </style>

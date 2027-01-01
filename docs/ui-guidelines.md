@@ -30,7 +30,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 ## Revisions (draft and released)
 - A checklist is a **Draft** (editable, amber) or **Released** (locked, green). The Run view shows the version and DRAFT under the title.
 - **Everything about revisions is in one dialog, *Revisions*** (toolbar, `History`), not in the toolbar, the ⋯ menu or *Checklist details*.
-  It lists the draft, the current version and the superseded ones, with date and note. Choosing one opens it. The actions are on each row, inside its frame:
+  It lists the draft, the current version and the superseded ones, with date and note, lined up as columns. Choosing one opens it. The actions are on each row, inside its frame:
   - Draft: **Release** (green; lists the changes since the released version and takes an optional note, then edit mode ends), a pen button
     *Edit version and date*, and a trash button if it is beside a released version. The date follows the latest edit unless it was set by hand.
   - Current: **New draft**, if there is none.
@@ -44,21 +44,26 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - **The line that says *superseded* or *draft* stays at the top while scrolling**, under the toolbar, so it is always clear which version is shown.
 - **Change marks** (⋯ menu, *Show changes since v5*, `FileDiff`; a checkbox in Print) are off each time a view opens.
   A neutral bar in the left margin, outside the row so it can't be taken for a caution or warning colour, marks new,
-  changed and moved rows; rows that were only pushed down have none. In Run the row also says *New*, *Moved* or
-  *Was …*. Removed rows and changed details are listed last. The first run of a new version offers to show them.
+  changed and moved rows, headings and the title; rows that were only pushed down have none. The first run of a new
+  version offers to show them.
+- **Changes look the same in Run and while editing**, where they are always shown. Hovering or tapping the bar
+  (`ChangeBar.svelte`), or reaching it with the keyboard, says what changed in words (`diff.ts`: *New item*, *Expected value
+  was …*, *Indentation changed*, *Item moved from …*). Removed rows and sections stay in their place with a bar, struck through
+  and muted, and can't be ticked or edited. Paper, PDF and Word have only the bars, so nothing for what was removed. A list that was never released has
+  nothing to compare with, so no marks.
 - Deleting or replacing a draft is destructive: red and confirmed. A released version is never changed, and never deleted automatically.
 - An import says what it did in a line under the page title. Two different drafts are a question (*Keep my draft* / *Replace my draft*).
   So is a released version that differs from the one here with the same number: the differences are shown, and the file's
   version can be left out (*Keep only mine*) or added as the next draft. The released one stays as it is.
-- **Back in Print returns to where it was opened**: the list, or the same version in Run or Edit with its ticks, undo steps and
+- **Back in Print returns to where it was opened**: the list, or the same version in Run with its ticks, undo steps and
   scroll position kept. Back in Run and Edit returns to the list.
 - Drafts can be run and printed; printouts, PDF and Word show **DRAFT** next to the date.
 
 ## Editing (in the Run view)
 - **A checklist is edited where it is run**: Edit (in the Run toolbar) switches the same view to edit
-  mode, Done switches back. The layout stays the Run layout, so what you edit is what you will run.
-- Edit mode is always visible: an amber bar (*Editing v6*) replaces the toolbar, with the actions,
-  **Undo** and **Done**. Ticks stay visible but cannot change while editing.
+  mode, **Done editing** switches back. Every change is stored as it is made, so leaving in another way loses nothing. The layout stays the Run layout, so what you edit is what you will run.
+- Edit mode is always visible: an amber bar (*Editing v6*) replaces the toolbar, with only
+  **Undo** and **Done editing**: details are opened by tapping the title, print and revisions after editing. Ticks stay visible but cannot change while editing.
 - **Tap a row to edit it in place**: its text and expected value become fields where they are, with only a line under
   each (no boxes), and a slim tool line below (indent under the tick box, then Move up / down; delete and Done for the row at the right).
   The tick box itself chooses the item type (`TypeSelect.svelte`): it looks as in Run plus a small yellow chevron
@@ -216,7 +221,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Back | `ArrowLeft` |
   | Run | `Play` |
   | Edit (checklist, row and heading hints) | `SquarePen` |
-  | Done (leave edit mode) | `Check` (with text) |
+  | Done editing (leave edit mode) | `Check` (with text) |
   | Done with this item / section (close the row editor) | `Check` (icon only, primary) |
   | Undo | `Undo2` |
   | Checklist details | `Info` |

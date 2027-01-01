@@ -36,6 +36,8 @@
     { r: c, ref: undefined, state: isDraft(c) ? 'Draft' : 'Current', tone: isDraft(c) ? 'draft' : 'current' },
     ...(c.history ?? []).map((r) => ({ r, ref: r.revision || 0, state: 'Superseded', tone: 'old' })),
   ])
+  /** As wide as the longest version, so that state and date line up as columns. */
+  const versionWidth = $derived(Math.max(...rows.map(({ r }) => `v${r.revision}`.length)) + 0.5)
 </script>
 
 <ModalDialog bind:open title="Revisions">
@@ -43,7 +45,7 @@
     {#each rows as { r, ref, state, tone } (r)}
       <li>
         <button type="button" class="open" aria-current={r === shown} onclick={() => { open = false; onopen(ref) }}>
-          <span class="head"><strong>v{r.revision}</strong> <span class={['state', tone]}>{state}</span> <span class="date">{r.revisionDate ?? '—'}</span></span>
+          <span class="head"><strong style:min-width="{versionWidth}ch">v{r.revision}</strong> <span class={['state', tone]}>{state}</span> <span class="date">{r.revisionDate ?? '—'}</span></span>
           {#if r.changeNote}<span class="note"><Markup text={r.changeNote} /></span>{/if}
         </button>
         <div class="buttons-of">
@@ -86,13 +88,14 @@
   .text-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; white-space: nowrap; }
   .text-btn.release { background: var(--released-solid); border-color: var(--released-solid); color: #fff; font-weight: 600; }
   .text-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-  .open { flex: 1 1 180px; min-width: 0; min-height: 44px; display: grid; gap: 4px; text-align: left; padding: 6px 8px; border: none; border-radius: 5px; background: none; }
+  .open { flex: 1 1 auto; min-width: 0; min-height: 44px; display: grid; gap: 4px; text-align: left; padding: 6px 8px; border: none; border-radius: 5px; background: none; }
   .open:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
   .open:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-  .head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-  .state { font-size: .8rem; font-weight: 700; color: var(--muted); }
+  .head { display: flex; align-items: center; gap: 8px; }
+  /* Wide enough for the longest, "Superseded". */
+  .state { min-width: 6.2em; font-size: .8rem; font-weight: 700; color: var(--muted); }
   .state.draft { color: var(--draft-fg); }
   .state.current { color: var(--released-fg); }
-  .date { margin-left: auto; font-family: var(--font-mono); font-size: .85rem; }
-  .note { font-size: .9rem; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
+  .date { white-space: nowrap; font-family: var(--font-mono); font-size: .85rem; }
+  .note { width: 0; min-width: 100%; /* a long note doesn't push the buttons down */ font-size: .9rem; color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
 </style>
