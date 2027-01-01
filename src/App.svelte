@@ -4,6 +4,7 @@
   import { app, addChecklist, backUpAll, importFile } from './lib/store.svelte'
   import { readChecklistFile } from './lib/io'
   import ImportDraftDialog from './lib/components/ImportDraftDialog.svelte'
+  import ExportDialog from './lib/components/ExportDialog.svelte'
   import ImportVersionDialog from './lib/components/ImportVersionDialog.svelte'
   import MenuButton, { type MenuItem } from './lib/components/MenuButton.svelte'
   import ChecklistList from './lib/components/ChecklistList.svelte'
@@ -13,7 +14,7 @@
   import { clearWordImport, isWordFile, loadWordFile, wordImport } from './lib/wordImport.svelte'
   import { formatHash, parseHash, type View } from './lib/route'
   import IconButton from './lib/components/IconButton.svelte'
-  import { DatabaseBackup, ImageUp, Menu, Moon, Plus, SquarePlus, Sun, Upload } from '@lucide/svelte'
+  import { DatabaseBackup, Download, ImageUp, Menu, Moon, Plus, SquarePlus, Sun, Upload } from '@lucide/svelte'
   import LogoBanner from './lib/components/LogoBanner.svelte'
   import LogoDialog from './lib/components/LogoDialog.svelte'
   import AddToHomeDialog from './lib/components/AddToHomeDialog.svelte'
@@ -24,6 +25,7 @@
   const showAddToHome = canAddToHomeScreen()
   let addToHomeOpen = $state(false)
   let logoOpen = $state(false)
+  let exportOpen = $state(false)
 
   // Opening a checklist view from the list pushes one history entry; moving between
   // edit/run/print replaces it. So browser Back always returns to the list.
@@ -52,6 +54,8 @@
     const v = view
     return v.name === 'list' || v.name === 'import' ? undefined : app.checklists.find((c) => c.id === v.id)
   })
+  /** What Export starts with: the checklist and revision on the screen. */
+  const shown = $derived(current && { checklist: current, rev: view.name === 'edit' ? 'draft' as const : view.name === 'run' || view.name === 'print' ? view.rev : undefined })
   // App menu (☰ in the header): the actions that aren't about one checklist (docs/ui-guidelines.md).
   let importInput: HTMLInputElement | undefined = $state()
   let importError = $state('')
@@ -86,13 +90,14 @@
     if (wordImport.current) go({ name: 'import' })
     else if (view.name !== 'list') go({ name: 'list' }) // show what was imported (or why not)
   }
-  const menuItems: MenuItem[] = [
+  const menuItems = $derived<MenuItem[]>([
     { label: 'New checklist', icon: Plus, onselect: newChecklist },
-    { label: 'Import checklists', icon: Upload, onselect: () => importInput?.click() },
+    { label: 'Import checklists', icon: Download, onselect: () => importInput?.click() },
+    { label: 'Export checklists', icon: Upload, disabled: !app.checklists.length, onselect: () => (exportOpen = true) },
     { label: 'Back up all checklists', icon: DatabaseBackup, onselect: backUpAll },
     { label: 'Logo', icon: ImageUp, onselect: () => (logoOpen = true) },
     ...(showAddToHome ? [{ label: 'Add to Home Screen', icon: SquarePlus, onselect: () => (addToHomeOpen = true) }] : []),
-  ]
+  ])
 
   function go(v: View) {
     if (v.name !== 'list') { importError = ''; importNotes = [] }
@@ -148,6 +153,7 @@
 </main>
 
 <ImportDraftDialog bind:this={draftDialog} />
+<ExportDialog bind:open={exportOpen} {shown} />
 <ImportVersionDialog bind:this={versionDialog} />
 <LogoDialog bind:open={logoOpen} />
 <VersionTag />

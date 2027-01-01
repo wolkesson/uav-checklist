@@ -25,6 +25,21 @@ export function checklistFile(c: Checklist, what: FileContent, logo?: string): A
   return { checklists: [{ ...base, ...contentOf(c), ...(what === 'history' && c.history && { history: c.history }) }], logo }
 }
 
+/** One checklist to export, and which of its revisions. */
+export interface ExportPick { checklist: Checklist; what: FileContent }
+
+/** Several checklists in one file, each with its own choice of revisions. */
+export const checklistsFile = (picks: ExportPick[], logo?: string): AppData =>
+  ({ checklists: picks.flatMap(({ checklist, what }) => checklistFile(checklist, what).checklists), logo })
+
+/** Name of an exported file: the title if it has one checklist, else a common name with the date. */
+export function exportFilename(picks: ExportPick[], when = new Date()): string {
+  if (picks.length !== 1) return `uav-checklists-${when.toISOString().slice(0, 10)}.json`
+  const [{ checklist, what }] = picks
+  // An earlier version is named by its number, so it isn't taken for the current one.
+  return safeFilename(checklistFile(checklist, what).checklists[0].title + (typeof what === 'number' ? ` v${what}` : ''))
+}
+
 /** Fields always in this order, so a file changes only where the checklist did (it can be kept in git). */
 const FIELD_ORDER = [
   'id', 'kind', 'schemaVersion', 'exportedAt', 'logo', 'logoChoices', 'checklists',

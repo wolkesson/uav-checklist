@@ -3,7 +3,7 @@ import { mergeLogos, newChecklist, type AppData, type Checklist } from './model'
 import { LocalStorageRepository, lastBackup, markBackedUp, requestPersistentStorage } from './storage'
 import { Persistence, type PersistStatus } from './persistence'
 import sample from '../../samples/quadcopter-basic.json'
-import { backupFilename, checklistFile, download, parseFile, planImport, safeFilename, type FileContent, type ImportQuestions } from './io'
+import { backupFilename, checklistsFile, download, exportFilename, parseFile, planImport, type ExportPick, type ImportQuestions } from './io'
 import { shrinkLogo } from './image'
 
 /** Load and save state, shown by StorageBanner.svelte. */
@@ -78,11 +78,10 @@ export async function importFile(file: AppData, ask: ImportQuestions): Promise<s
   return notes
 }
 
-/** Downloads one checklist as a file, with the logo (io.ts, checklistFile). */
-export function exportChecklist(c: Checklist, what: FileContent = 'current') {
-  const file = checklistFile($state.snapshot(c) as Checklist, what, app.logo)
-  // An earlier version is named by its number, so it isn't taken for the current one.
-  download(file, safeFilename(file.checklists[0].title + (typeof what === 'number' ? ` v${what}` : '')))
+/** Downloads the chosen checklists as one file, with the logo (io.ts, checklistsFile). */
+export function exportChecklists(picks: ExportPick[]) {
+  const copies = picks.map(({ checklist, what }) => ({ checklist: $state.snapshot(checklist) as Checklist, what }))
+  download(checklistsFile(copies, app.logo), exportFilename(copies))
 }
 
 /** Call after every change to the content of a draft. */

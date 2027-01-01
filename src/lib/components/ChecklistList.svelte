@@ -1,13 +1,12 @@
 <script lang="ts">
-  import { Play, Plus, SquarePen, Printer, Share, Trash2 } from '@lucide/svelte'
-  import { app, backup, exportChecklist, removeChecklist } from '../store.svelte'
+  import { Play, Plus, SquarePen, Printer, Trash2 } from '@lucide/svelte'
+  import { app, backup, removeChecklist } from '../store.svelte'
   import type { Checklist } from '../model'
   import { plainText } from '../markup'
   import Markup from './Markup.svelte'
   import IconButton from './IconButton.svelte'
   import ConfirmDialog from './ConfirmDialog.svelte'
   import MenuButton from './MenuButton.svelte'
-  import ExportDialog from './ExportDialog.svelte'
 
   let { onNew, onEdit, onRun, onPrint, importError = '', importNotes = [] }: {
     onNew: () => void; onEdit: (id: string) => void; onRun: (id: string) => void; onPrint: (id: string) => void
@@ -18,13 +17,6 @@
   } = $props()
   let toDelete = $state<Checklist | null>(null)
   let confirmOpen = $state(false)
-  let toExport = $state<Checklist | null>(null)
-  let exportOpen = $state(false)
-  function onExport(c: Checklist) {
-    if (!c.history?.length) return exportChecklist(c)
-    toExport = c
-    exportOpen = true
-  }
   const others = $derived((toDelete?.history?.length ?? 0) + (toDelete?.draft ? 1 : 0))
 
   const lastBackupText = $derived(backup.last
@@ -37,7 +29,7 @@
   }
 </script>
 
-<!-- Title left, a quick New checklist (+) right. Import, back up and the rest are in the app menu (☰). -->
+<!-- Title left, a quick New checklist (+) right. Import, export, back up and the rest are in the app menu (☰). -->
 <div class="list-head">
   <h1>Checklists</h1>
   <IconButton icon={Plus} label="New checklist" variant="primary" tipAlign="end" onclick={onNew} />
@@ -62,7 +54,6 @@
           <IconButton icon={SquarePen} label="Edit checklist" onclick={() => onEdit(c.id)} />
           <MenuButton label="Checklist actions" items={[
             { label: 'Print or export PDF / Word', icon: Printer, onselect: () => onPrint(c.id) },
-            { label: 'Export checklist file', icon: Share, onselect: () => onExport(c) },
             { label: 'Delete checklist', icon: Trash2, danger: true, onselect: () => askDelete(c) },
           ]} />
         </div>
@@ -85,8 +76,6 @@
   confirmLabel="Delete checklist"
   onconfirm={() => toDelete && removeChecklist(toDelete.id)}
 />
-
-<ExportDialog bind:open={exportOpen} checklist={toExport} />
 
 <style>
   .import-error { white-space: pre-line; overflow-wrap: anywhere; } /* one line per file */

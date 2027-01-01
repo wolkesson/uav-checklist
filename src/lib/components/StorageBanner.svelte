@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { DatabaseBackup, Download, TriangleAlert } from '@lucide/svelte'
+  import { DatabaseBackup, TriangleAlert, Upload } from '@lucide/svelte'
   import { backUpAll, discardUnreadable, storage } from '../store.svelte'
   import { downloadText } from '../io'
   import ConfirmDialog from './ConfirmDialog.svelte'
@@ -25,7 +25,7 @@
           can help to recover the checklists.</p>
       {/if}
       <div class="buttons">
-        <button class="primary icon-text" onclick={exportUnreadable}><Download size={20} aria-hidden="true" />Export saved data</button>
+        <button class="primary icon-text" onclick={exportUnreadable}><Upload size={20} aria-hidden="true" />Export saved data</button>
         <button class="danger" onclick={() => (confirmOpen = true)}>Start over</button>
       </div>
     </div>

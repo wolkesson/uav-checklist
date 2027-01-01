@@ -93,16 +93,20 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   (`ConfirmDialog`), since a delete button is easy to hit by mistake.
 
 ## Checklist list
-- The header holds the light switch and the **app menu** (☰, `Menu`, last): **New checklist**, **Import checklists**,
+- The header holds the light switch and the **app menu** (☰, `Menu`, last): **New checklist**, **Import checklists**, **Export checklists**,
   **Back up all checklists**, **Logo** (one for all checklists, ADR 0008) and, on iOS in a browser tab, **Add to Home Screen**. Actions that aren't about one
   checklist go in this menu, not as separate buttons; the light switch stays outside it.
 - The page starts with the title **Checklists** on the left and a quick **New checklist** button on the right
   (`Plus`, icon only, primary).
-- Each checklist shows **Run** and **Edit**; less frequent actions (print / PDF / Word, export file,
+- Each checklist shows **Run** and **Edit**; less frequent actions (print / PDF / Word,
   delete) are in its "⋯" menu, with their icons.
 - Tapping the checklist itself runs it. On narrow screens (≤ 520 px) that is the only Run control.
 - Under the list: *Saved in this browser only. Last backup: …*. **Back up all checklists** (app menu) saves one file
   with every checklist; Import restores it.
+- **Export checklists** (app menu, `Upload`, `ExportDialog.svelte`) asks for the checklists and what to export: *Current released
+  version* (the start value), *Full history* or *A selected revision*, chosen per checklist. It starts with the checklist and
+  revision on the screen, if one is open. A draft is only exported when it is selected as the revision, never by default from the list.
+  Several checklists go in one file.
 
 ## Importing Word files
 - Word shows how things look, not what they mean, so a Word file is **always reviewed before it is
@@ -127,7 +131,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 
 ## Menus and dropdowns
 - **Actions on an object that are used less often go in a "⋯" menu** (`MenuButton.svelte`, icon
-  `Ellipsis`), e.g. a checklist's *Checklist details*, *Print*, *Export* and *Release*. Destructive menu items
+  `Ellipsis`), e.g. a checklist's *Checklist details*, *Print* and *Release*. Destructive menu items
   have a solid red background and still ask for confirmation when data would be lost.
 - **A choice that has a colour** (e.g. a section's box style) uses a dropdown button with a colour
   square and the name (`SwatchSelect.svelte`): same height as other buttons, with a ▾ arrow.
@@ -211,16 +215,16 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Revisions | `History` (⋯ menu) |
   | Show / hide changes | `FileDiff` (⋯ menu) |
   | Print / print page | `Printer` |
-  | Export file | `Share` |
+  | Export checklists (app menu) | `Upload` |
   | Back up all checklists | `DatabaseBackup` (app menu; with text in the storage warning) |
-  | Export saved data that can't be read | `Download` (with text) |
+  | Export saved data that can't be read | `Upload` (with text) |
   | Delete | `Trash2` |
   | Add item / section | `Plus` (with text) |
   | New checklist | `Plus` (icon only, primary, after the list title; with text in the app menu) |
   | App menu (header) | `Menu` |
-  | Import checklists (app menu) | `Upload` |
+  | Import checklists (app menu) | `Download` |
   | Upload / change logo | `ImageUp` (with text, in the logo upload area; **Logo** in the app menu) |
-  | Export PDF | `FileDown` (with text) |
+  | Export PDF | `FileUp` (with text) |
   | Export Word | `FileText` (with text) |
   | Reset a run | `RotateCcw` |
   | More actions (menu) | `Ellipsis` |
@@ -234,6 +238,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Abort note (when running) | `OctagonX` |
   | Warning note (when running) | `TriangleAlert` |
   | Indent under the row above / Remove indent (frameless, under the tick box) | `ListIndentIncrease` / `ListIndentDecrease` |
+- **Arrows show the direction seen from the app**: into it is down (import), out of it is up (export, as in the iPhone's Share icon).
 
 - **Mutually exclusive choices use a dropdown**, not separate toggles. Example: an item is exactly
   one type, chosen in one dropdown grouped as *Check item* (Check, Critical) and *Note, no tick

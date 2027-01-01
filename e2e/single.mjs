@@ -44,12 +44,13 @@ try {
   await page.locator('.run input[type=checkbox]').first().check()
 
   // Export the checklist file (JSON), then print: PDF and Word export (code that is loaded on demand elsewhere).
-  await page.getByRole('button', { name: 'Checklist actions' }).click()
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'Export checklists' }).click()
   const [json] = await Promise.all([
     page.waitForEvent('download', { timeout: 10000 }),
-    page.getByRole('menuitem', { name: 'Export checklist file' }).click(),
+    page.getByRole('dialog', { name: 'Export checklists' }).getByRole('button', { name: 'Export', exact: true }).click(),
   ]).catch(() => [null])
-  if (!json || !json.suggestedFilename().endsWith('.json')) fail('Export checklist file did not download a .json')
+  if (!json || !json.suggestedFilename().endsWith('.json')) fail('Export checklists did not download a .json')
   await page.getByRole('button', { name: 'Checklist actions' }).click()
   await page.getByRole('menuitem', { name: 'Print or export PDF / Word' }).click()
   await page.locator('.sheet').first().waitFor({ timeout: 5000 }).catch(() => fail('print preview rendered no pages'))
