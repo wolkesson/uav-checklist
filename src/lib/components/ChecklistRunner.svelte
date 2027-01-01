@@ -389,6 +389,7 @@
 {#snippet goneRows(items: ChecklistItem[] | undefined)}
   {#each items ?? [] as item (item.id)}
     <li class={['gone', { bullet: item.indent === 1 }]} data-flip-key={`gone-${item.id}`}>
+      <ChangeBar changes={marked?.rest.filter((ch) => ch.part === 'item' && ch.id === item.id)} />
       <div class="row">
         <span class="mark"></span>
         <span class="text"><span class="visually-hidden">Removed: </span><del><Markup text={item.text.trim() ? item.text : '(empty)'} /></del></span>
@@ -401,7 +402,7 @@
 {#snippet goneSections(after: string)}
   {#each removed?.sections.get(after) ?? [] as { section, items } (section.id)}
     <div class="gone-sec" data-flip-key={`gone-${section.id}`}>
-      <h2 class="gone"><span class="visually-hidden">Removed section: </span><del><Markup text={section.title || '(no title)'} /></del></h2>
+      <h2 class="gone"><ChangeBar changes={marked?.rest.filter((ch) => ch.part === 'section' && ch.id === section.id)} /><span class="visually-hidden">Removed section: </span><del><Markup text={section.title || '(no title)'} /></del></h2>
       <ul class="run">{@render goneRows(items)}</ul>
     </div>
   {/each}
@@ -656,7 +657,7 @@
   .draft-tag { color: var(--draft-fg); font-weight: 700; }
   /* Changed since the previous revision: a bar in the page margin, clear of the row's own colours. */
   /* Changes: what the bar (ChangeBar) is placed in, and what was removed. */
-  .details-head, .run li, .sec h2, .sec-edit { position: relative; }
+  .details-head, .run li, .sections h2, .sec-edit { position: relative; }
   .gone, .gone .expected { color: var(--muted); font-weight: 400; }
   .gone del { text-decoration: line-through; }
   .old-tag { font-weight: 700; }

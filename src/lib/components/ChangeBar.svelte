@@ -11,21 +11,17 @@
 
   let open = $state(false)
   let button: HTMLButtonElement | undefined = $state()
-  const lines = $derived((changes ?? []).map((ch) => {
-    if (ch.kind !== 'changed') return { lead: ch.kind === 'added' ? 'New' : 'Moved' }
-    const lead = ch.part === 'details' ? `${ch.where} was` : ch.where.startsWith('Box style') ? 'Box style was' : 'Was'
-    return { lead, was: ch.was?.trim() || 'empty' }
-  }))
+  const lines = $derived((changes ?? []).flatMap((ch) => ch.notes).map((n) => ({ ...n, was: n.was === undefined ? undefined : n.was.trim() || 'empty' })))
 </script>
 
 <svelte:window onpointerdown={(e) => { if (open && !button?.contains(e.target as Node)) open = false }} />
 
 {#if lines.length}
   <button type="button" class={['change-bar', { open }]} bind:this={button}
-    aria-label={`Change: ${lines.map((l) => `${l.lead}${l.was ? ` ${plainText(l.was)}` : ''}`).join('; ')}`}
+    aria-label={`Change: ${lines.map((l) => `${l.label}${l.was ? ` ${plainText(l.was)}` : ''}`).join('; ')}`}
     onclick={() => (open = !open)} onblur={() => (open = false)}>
     <span class="tip" aria-hidden="true">
-      {#each lines as l, i (i)}<span class="line">{l.lead}{#if l.was}{' '}<strong><Markup text={l.was} /></strong>{/if}</span>{/each}
+      {#each lines as l, i (i)}<span class="line">{l.label}{#if l.was}{' '}<strong><Markup text={l.was} /></strong>{/if}</span>{/each}
     </span>
   </button>
 {/if}

@@ -37,7 +37,7 @@ describe('marking changes', () => {
     const c = list()
     const m = marksFor(c, c)!
     expect([...m.items].map(([id, x]) => [id, x.map((ch) => ch.kind)])).toEqual([['d', ['added']], ['b', ['changed']], ['m', ['moved']]])
-    expect(m.items.get('b')![0].was).toBe('> 80 %')
+    expect(m.items.get('b')![0].notes).toEqual([{ label: 'Expected value was', was: '> 80 %' }])
     expect([...m.sections.keys()]).toEqual(['t'])
     expect(m.rest.map((ch) => [ch.kind, ch.where])).toEqual([['changed', 'Additional footer'], ['removed', 'S']])
   })
@@ -58,14 +58,12 @@ describe('marking changes', () => {
     expect([...r.items].map(([id, m]) => [id, [...m].map(([after, x]) => [after, x.map((i) => i.id)])])).toEqual([['s', [['', ['a']], ['b', ['c', 'd']]]]])
     expect([...r.sections].map(([after, x]) => [after, x.map((y) => [y.section.id, y.items.map((i) => i.id)])])).toEqual([['', [['p', ['p1']]]], ['s', [['t', ['t1']]]]])
   })
-  it('prints bars and a last section with the rest, and leaves the checklist alone', async () => {
+  it('prints bars and nothing else, and leaves the checklist alone', async () => {
     const c = list()
     const before = JSON.stringify(c)
     const p = withMarks(printable(c, c), marksFor(c, c)!)
     expect(p.marks).toEqual({ items: ['d', 'b', 'm'], sections: ['t'] })
-    expect(p.sections.at(-1)).toMatchObject({ title: 'Changes since v1', style: 'notes' })
-    expect(p.sections.at(-1)!.items.map((i) => i.text)).toEqual([
-      'A bar on the left marks what is new, changed or moved.', 'Changed: Additional footer', 'Removed from S: c'])
+    expect(p.sections).toEqual(printable(c, c).sections)
     expect(JSON.stringify(c)).toBe(before)
 
     const xml = async (x: typeof p) => strFromU8(unzipSync(new Uint8Array(await (await buildDocx(x)).arrayBuffer()))['word/document.xml'])

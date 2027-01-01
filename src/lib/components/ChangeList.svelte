@@ -19,6 +19,7 @@
           <span class="what">
             <span class="where"><Markup text={c.where || '(no title)'} /></span>
             {#if c.before !== undefined}<span class="before"><Markup text={c.before || '(empty)'} /></span> <span aria-hidden="true">→</span><span class="visually-hidden">now</span>{' '}{/if}<Markup text={c.text || '(empty)'} />
+            {#if c.kind === 'changed' && c.before === undefined}{#each c.notes as n, k (k)}<span class="note">{n.label}{#if n.was}{' '}{n.was}{/if}</span>{/each}{/if}
           </span>
         </li>
       {/each}
@@ -36,6 +37,6 @@
   li + li { border-top: 1px solid var(--border); }
   .kind { flex: none; width: 5em; font-weight: 700; }
   .what { min-width: 0; overflow-wrap: anywhere; }
-  .where { display: block; color: var(--muted); font-size: .85rem; }
+  .where, .note { display: block; color: var(--muted); font-size: .85rem; }
   .before { color: var(--muted); }
 </style>

@@ -74,23 +74,11 @@ export function removedFrom(from: Revision, r: Revision): Removed {
 export const changeCount = (n: number) => (n === 1 ? '1 change' : `${n} changes`)
 
 /**
- * The checklist to print with a bar at every new, changed or moved row and a list of the rest last. The
- * list is an ordinary Notes section, so it flows and looks the same on paper, in PDF and in Word.
+ * The checklist to print with a bar at every new, changed or moved row. What was removed has no row on paper, so
+ * it has no bar there either.
  */
-export function withMarks(c: PrintableChecklist, m: Marks): PrintableChecklist {
-  const list: ChecklistSection = {
-    id: 'changes', title: `Changes since v${m.from.revision}`, style: 'notes',
-    items: [
-      ...(m.items.size || m.sections.size ? [{ id: 'changes-bar', kind: 'note' as const, text: 'A bar on the left marks what is new, changed or moved.' }] : []),
-      ...m.rest.map((ch, i) => ({
-        id: `changes-${i}`, kind: 'note' as const,
-        text: ch.part === 'details' ? `Changed: ${ch.where}`
-          : ch.part === 'section' ? `Removed section: ${ch.text || '(no title)'}` : `Removed from ${ch.where || '(no title)'}: ${ch.text}`,
-      })),
-    ],
-  }
-  return { ...c, sections: [...c.sections, list], marks: { items: [...m.items.keys()], sections: [...m.sections.keys()] } }
-}
+export const withMarks = (c: PrintableChecklist, m: Marks): PrintableChecklist =>
+  ({ ...c, marks: { items: [...m.items.keys()], sections: [...m.sections.keys()] } })
 
 // ---- which new revisions the user has been told about -------------------------------------------
 

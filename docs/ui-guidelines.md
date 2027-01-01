@@ -47,8 +47,9 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   changed and moved rows, headings and the title; rows that were only pushed down have none. The first run of a new
   version offers to show them.
 - **Changes look the same in Run and while editing**, where they are always shown. Hovering or tapping the bar
-  (`ChangeBar.svelte`), or reaching it with the keyboard, shows what changed (*New*, *Moved*, *Was …*). Removed rows and
-  sections stay in their place, struck through and muted, and can't be ticked or edited. A list that was never released has
+  (`ChangeBar.svelte`), or reaching it with the keyboard, says what changed in words (`diff.ts`: *New item*, *Expected value
+  was …*, *Indentation changed*, *Item moved from …*). Removed rows and sections stay in their place with a bar, struck through
+  and muted, and can't be ticked or edited. Paper, PDF and Word have only the bars, so nothing for what was removed. A list that was never released has
   nothing to compare with, so no marks.
 - Deleting or replacing a draft is destructive: red and confirmed. A released version is never changed, and never deleted automatically.
 - An import says what it did in a line under the page title. Two different drafts are a question (*Keep my draft* / *Replace my draft*).
