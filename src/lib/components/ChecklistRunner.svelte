@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack, type Component } from 'svelte'
-  import { ArrowDown, ArrowLeft, ArrowUp, Bold, Check, FileDiff, FilePlus, History, Info, Italic, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, Save, SquarePen, Trash2, TriangleAlert, Underline, Undo2 } from '@lucide/svelte'
+  import { ArrowDown, ArrowLeft, ArrowUp, Bold, Check, FileDiff, FilePlus, History, Info, Italic, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, SquarePen, Trash2, TriangleAlert, Underline, Undo2 } from '@lucide/svelte'
   import { isStep, itemType, newSection, SECTION_STYLES, setIndent, setItemType, type Checklist, type ChecklistItem, type ChecklistSection, type ItemType, type SectionStyle } from '../model'
   import { touch } from '../store.svelte'
   import { plainText } from '../markup'
@@ -420,9 +420,9 @@
 <div class="sticky-head" bind:this={head} bind:offsetHeight={headHeight}>
   {#if editing}
     <div class="toolbar editbar" role="toolbar" aria-label="Editing">
-      <span class="edit-state"><SquarePen size={18} aria-hidden="true" /><span>Editing v{c.revision}</span></span>
+      <span class="edit-state"><SquarePen size={18} aria-hidden="true" /><span><span class="edit-word">Editing</span> v{c.revision}</span></span>
       <IconButton icon={Undo2} label="Undo" disabled={!undoSize} onclick={undoLast} />
-      <button type="button" class="done-btn" onclick={finishEditing}><Save size={18} aria-hidden="true" />Save</button>
+      <button type="button" class="done-btn" onclick={finishEditing}><Check size={18} aria-hidden="true" />Done editing</button>
     </div>
   {:else}
     <div class="toolbar">
@@ -675,6 +675,9 @@
   /* Edit mode: an amber bar replaces the toolbar, so the mode is always visible. */
   .editbar { background: var(--draft-bg); border: 1px solid var(--draft-border); border-radius: 8px; padding: 4px 4px 4px 12px; flex-wrap: nowrap; }
   .edit-state { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 8px; color: var(--draft-fg); font-weight: 700; white-space: nowrap; overflow: hidden; }
+  /* The version must stay readable beside the buttons on a narrow phone; the amber bar says the rest. */
+  @media (max-width: 400px) { .edit-state > :global(svg) { display: none; } }
+  @media (max-width: 350px) { .edit-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
   .edit-state span { overflow: hidden; text-overflow: ellipsis; }
   .done-btn { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
   .details-btn { display: block; width: 100%; text-align: left; background: none; border: none; padding: 0; border-radius: 6px; min-height: 0; }

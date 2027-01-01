@@ -77,7 +77,7 @@ try {
   const details = page.getByRole('dialog', { name: 'Checklist details' })
   await details.getByLabel('Title', { exact: true }).fill('Saved from file')
   await details.getByRole('button', { name: 'Close' }).click()
-  await page.getByRole('button', { name: 'Save', exact: true }).click()
+  await page.getByRole('button', { name: 'Done editing', exact: true }).click()
   await page.goto(FILE)
   await page.getByText('Saved from file').first().waitFor({ timeout: 3000 }).catch(() => fail('a new checklist was not kept after reopening the file'))
 

@@ -61,9 +61,9 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 
 ## Editing (in the Run view)
 - **A checklist is edited where it is run**: Edit (in the Run toolbar) switches the same view to edit
-  mode, **Save** switches back. Every change is stored as it is made, so leaving in another way loses nothing. The layout stays the Run layout, so what you edit is what you will run.
+  mode, **Done editing** switches back. Every change is stored as it is made, so leaving in another way loses nothing. The layout stays the Run layout, so what you edit is what you will run.
 - Edit mode is always visible: an amber bar (*Editing v6*) replaces the toolbar, with only
-  **Undo** and **Save**: details are opened by tapping the title, print and revisions after saving. Ticks stay visible but cannot change while editing.
+  **Undo** and **Done editing**: details are opened by tapping the title, print and revisions after editing. Ticks stay visible but cannot change while editing.
 - **Tap a row to edit it in place**: its text and expected value become fields where they are, with only a line under
   each (no boxes), and a slim tool line below (indent under the tick box, then Move up / down; delete and Done for the row at the right).
   The tick box itself chooses the item type (`TypeSelect.svelte`): it looks as in Run plus a small yellow chevron
@@ -221,7 +221,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Back | `ArrowLeft` |
   | Run | `Play` |
   | Edit (checklist, row and heading hints) | `SquarePen` |
-  | Save (leave edit mode) | `Save` (with text) |
+  | Done editing (leave edit mode) | `Check` (with text) |
   | Done with this item / section (close the row editor) | `Check` (icon only, primary) |
   | Undo | `Undo2` |
   | Checklist details | `Info` |
