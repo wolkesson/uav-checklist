@@ -52,6 +52,8 @@
   const c = $derived(findRevision(list, rev))
   const old = $derived(c !== list && c !== list.draft)
   const slot = $derived(c === list.draft ? 'draft' : old ? `v${c.revision}` : 'current')
+  /** Under the title: aircraft, class and version, as far as they are set. */
+  const subtitle = $derived([c.aircraft, c.safetyClass, `v${c.revision}`].filter(Boolean).join(' · '))
   /** `c` as the address shows it. */
   const shownRev = $derived<RevisionRef>(old ? c.revision : c === list ? undefined : 'draft')
   const ticks = $state<Record<string, Record<string, boolean>>>({ current: {}, draft: {} })
@@ -421,11 +423,11 @@
 {#if editing}
   <button type="button" class="details-btn" onclick={() => (detailsOpen = true)} aria-label="Checklist details">
     <h1><Markup text={c.title} /><SquarePen size={16} aria-hidden="true" /></h1>
-    <p class="muted">{c.aircraft ? `${c.aircraft} · ` : ''}v{c.revision} · <span class="draft-tag">DRAFT</span></p>
+    <p class="muted">{subtitle} · <span class="draft-tag">DRAFT</span></p>
   </button>
 {:else}
   <h1><Markup text={c.title} /></h1>
-  <p class="muted">{c.aircraft ? `${c.aircraft} · ` : ''}v{c.revision}{#if c.status !== 'released'}{' · '}<span class="draft-tag">DRAFT</span>{:else if old}{' · '}<span class="old-tag">SUPERSEDED</span>{/if}</p>
+  <p class="muted">{subtitle}{#if c.status !== 'released'}{' · '}<span class="draft-tag">DRAFT</span>{:else if old}{' · '}<span class="old-tag">SUPERSEDED</span>{/if}</p>
 {/if}
 
 <div class={["sections", { editing }]}>
