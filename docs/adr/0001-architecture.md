@@ -287,7 +287,7 @@ Date: 2026-12-29 · Status: Accepted
 
 # ADR 0011: Change marks
 
-Date: 2026-12-29 · Status: Accepted.
+Date: 2026-12-29 · Status: Accepted. Amended 2027-01-01: always shown while editing.
 
 **Context:** Who runs a new revision needs to see what is different; aviation manuals mark it with a bar in the margin.
 
@@ -299,7 +299,8 @@ Date: 2026-12-29 · Status: Accepted.
   colour. Word can't draw outside a table, so there it is a thick left border on the row.
 - What has no row to mark is listed in a last *Changes since v4* section. It is added to the printed copy as an
   ordinary Notes section, so all three outputs lay it out alike. The old values are shown on screen only.
-- Off by default, so a checklist in use looks as usual. Which revisions the user has been told about is kept in the
+- While a draft is edited the marks are always on, and removed rows are struck through where they were.
+- In Run and Print off by default, so a checklist in use looks as usual. Which revisions the user has been told about is kept in the
   browser, apart from the data, and is not exported.
 
 **Consequences:** A printout with marks can be longer than one without. A marked Word file that is imported again

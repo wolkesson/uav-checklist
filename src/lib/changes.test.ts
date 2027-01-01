@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { unzipSync, strFromU8 } from 'fflate'
-import { marksFor, previousRevision, SeenRevisions, withMarks } from './changes'
+import { marksFor, previousRevision, removedFrom, SeenRevisions, withMarks } from './changes'
 import { newChecklist, type Checklist } from './model'
 import { buildDocx } from './print/docx'
 import { buildPdf } from './print/pdf'
@@ -40,6 +40,23 @@ describe('marking changes', () => {
     expect(m.items.get('b')![0].was).toBe('> 80 %')
     expect([...m.sections.keys()]).toEqual(['t'])
     expect(m.rest.map((ch) => [ch.kind, ch.where])).toEqual([['changed', 'Additional footer'], ['removed', 'S']])
+  })
+  it('gives what is gone by the place it had; what moved is not gone', () => {
+    const item = (id: string) => ({ id, kind: 'check' as const, text: id })
+    const c = newChecklist('L')
+    c.sections = [
+      { id: 'p', title: 'P', items: [item('p1')] },
+      { id: 's', title: 'S', items: [item('a'), item('b'), item('c'), item('d')] },
+      { id: 't', title: 'T', items: [item('t1'), item('t2')] },
+    ]
+    release(c)
+    startNewDraft(c)
+    const [, s] = c.draft!.sections
+    s.items = [s.items[1], { ...item('t2') }] // a, c and d removed, t2 moved here
+    c.draft!.sections = [s]
+    const r = removedFrom(c, c.draft!)
+    expect([...r.items].map(([id, m]) => [id, [...m].map(([after, x]) => [after, x.map((i) => i.id)])])).toEqual([['s', [['', ['a']], ['b', ['c', 'd']]]]])
+    expect([...r.sections].map(([after, x]) => [after, x.map((y) => [y.section.id, y.items.map((i) => i.id)])])).toEqual([['', [['p', ['p1']]]], ['s', [['t', ['t1']]]]])
   })
   it('prints bars and a last section with the rest, and leaves the checklist alone', async () => {
     const c = list()
