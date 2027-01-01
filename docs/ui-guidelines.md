@@ -30,7 +30,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 ## Revisions (draft and released)
 - A checklist is a **Draft** (editable, amber) or **Released** (locked, green). The Run view shows the version and DRAFT under the title.
 - **Everything about revisions is in one dialog, *Revisions*** (toolbar, `History`), not in the toolbar, the ⋯ menu or *Checklist details*.
-  It lists the draft, the current version and the superseded ones, with date and note. Choosing one opens it. The actions are on each row, inside its frame:
+  It lists the draft, the current version and the superseded ones, with date and note, lined up as columns. Choosing one opens it. The actions are on each row, inside its frame:
   - Draft: **Release** (green; lists the changes since the released version and takes an optional note, then edit mode ends), a pen button
     *Edit version and date*, and a trash button if it is beside a released version. The date follows the latest edit unless it was set by hand.
   - Current: **New draft**, if there is none.
