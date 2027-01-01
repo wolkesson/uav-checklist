@@ -46,8 +46,8 @@ const mime = (name: string) => {
 /** Saves the reviewed checklist as a draft. Its logo never replaces the user's without asking (ADR 0008). */
 export async function acceptWordImport() {
   const w = $state.snapshot(wordImport.current)
-  // It gets a new id, so there is never another draft to choose between.
-  if (w) await importFile({ checklists: [w.checklist], logo: w.logoUrl }, async (m) => m)
+  // It gets a new id, so there is never another version or draft to choose between.
+  if (w) await importFile({ checklists: [w.checklist], logo: w.logoUrl }, { draft: async (m) => m, version: async () => 'keep' })
   clearWordImport()
 }
 

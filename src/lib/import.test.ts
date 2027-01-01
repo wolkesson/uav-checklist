@@ -189,7 +189,7 @@ describe('limits', () => {
 })
 
 describe('merging an import', () => {
-  const keepMine = async (m: Merge) => m
+  const keepMine = { draft: async (m: Merge) => m, version: async () => 'keep' as const }
   it('merges by id, adds the rest at the end and leaves the current list alone', async () => {
     const current = [full('a'), full('b')]
     const before = structuredClone(current)
@@ -198,10 +198,23 @@ describe('merging an import', () => {
     expect(notes).toEqual(['“Newer”: v4 is now the current version.', '1 checklist added.', '1 checklist was already here, unchanged.'])
     expect(current).toEqual(before)
   })
-  it('refuses the whole file before asking anything, if a released version would be replaced', async () => {
+  it('refuses the whole file before asking anything, if an earlier released version differs', async () => {
+    const asked = () => { throw new Error('asked') }
     const mine = [{ ...full('a'), status: 'draft' as const }, full('b')]
-    const file = [{ ...full('a'), status: 'draft' as const, title: 'Other' }, { ...full('b'), title: 'Other' }]
-    await expect(planImport(mine, file, () => { throw new Error('asked') })).rejects.toThrow('v3 is already released here')
+    const { id: _id, history: _h, draft: _d, print: _p, ...other } = { ...full('b'), title: 'Other' }
+    const file = [{ ...full('a'), status: 'draft' as const, title: 'Other' }, { ...full('b'), revision: 4, history: [other] }]
+    await expect(planImport(mine, file, { draft: asked, version: asked })).rejects.toThrow('v3 is already released here')
+  })
+  it('asks about a version that differs, and imports the rest whatever the answer', async () => {
+    const mine = [full('a')]
+    const file = [{ ...full('a'), title: 'Other' }, full('b')]
+    const kept = await planImport(mine, file, keepMine)
+    expect(kept.checklists).toEqual([full('a'), full('b')])
+    expect(kept.notes).toEqual(['“Full”: v3 in the file was not imported, yours was kept.', '1 checklist added.'])
+    const taken = await planImport(mine, file, { ...keepMine, version: async () => 'draft' })
+    expect(taken.checklists[0]).toMatchObject({ title: 'Full', revision: 3, draft: { title: 'Other', revision: 4, status: 'draft' } })
+    expect(taken.checklists).toHaveLength(2)
+    await expect(planImport(mine, file, { ...keepMine, version: async () => { throw new Error('cancelled') } })).rejects.toThrow('cancelled')
   })
 })
 

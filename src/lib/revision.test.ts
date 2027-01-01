@@ -156,11 +156,51 @@ describe('importing revisions of a checklist that is already here', () => {
     const m = mergeRevisions(mine, structuredClone(mine))
     expect(m).toEqual({ checklist: mine, notes: [], otherDraft: undefined })
   })
-  it('refuses the same version with other content, also in the history', () => {
-    const other = list(5, 5)
-    other.sections[0].title = 'Other'
-    expect(() => mergeRevisions(list(5, 5), other)).toThrow('“L”: v5 is already released here with different content')
-    expect(() => mergeRevisions(list(5, 7), other)).toThrow('v5 is already released here')
+  /** v`n` in a file, with content that differs from `list`. */
+  const other = (n: number, title = 'Other') => { const c = list(n, n); c.sections[0].title = title; return c }
+  it('asks about the same version with other content, and changes nothing before the answer', () => {
+    const mine = list(5, 7, 'mine')
+    const m = mergeRevisions(mine, other(5))
+    expect(m.checklist).toEqual(mine)
+    expect([m.conflict!.mine.sections[0].title, m.conflict!.theirs.sections[0].title]).toEqual(['S5', 'Other'])
+    expect(mergeRevisions(mine, other(5), 'keep')).toEqual({ checklist: mine, notes: ['v5 in the file was not imported, yours was kept'], otherDraft: undefined })
+  })
+  it('takes the other version in as the next draft; released ones stay as they were', () => {
+    const mine = list(5, 7)
+    const { checklist, notes } = mergeRevisions(mine, other(5), 'draft')
+    const { draft, ...rest } = checklist
+    expect(rest).toEqual(mine)
+    expect(draft).toMatchObject({ revision: 8, status: 'draft' })
+    expect(draft!.sections[0].title).toBe('Other')
+    expect(notes).toEqual(['v5 in the file was added as draft v8'])
+    const again = mergeRevisions(checklist, other(5))
+    expect(again).toEqual({ checklist, notes: ['v5 in the file is the same as your draft v8'], otherDraft: undefined })
+    release(checklist)
+    expect(mergeRevisions(checklist, other(5)).notes).toEqual(['v5 in the file is the same as your v8'])
+  })
+  it('replaces my draft, and leaves out the draft in the file, only when that is chosen', () => {
+    const file = other(5)
+    startNewDraft(file)
+    file.draft!.sections[0].title = 'their draft'
+    const taken = mergeRevisions(list(5, 5, 'mine'), file, 'draft')
+    expect(taken.checklist.draft!.sections[0].title).toBe('Other')
+    expect(taken.otherDraft).toBeUndefined()
+    expect(taken.notes).toEqual(['v5 in the file was added as draft v6, instead of your draft', 'draft v6 in the file was not imported'])
+    const kept = mergeRevisions(list(5, 5, 'mine'), file, 'keep')
+    expect(kept.checklist.draft!.sections[0].title).toBe('mine')
+    expect(kept.otherDraft!.sections[0].title).toBe('their draft')
+  })
+  it('does not ask when only the date differs', () => {
+    const mine = list(5, 5)
+    expect(mergeRevisions(mine, { ...list(5, 5), revisionDate: '2026-02-02' })).toEqual({ checklist: mine, notes: ['v5 in the file differs only in its date, so yours was kept'], otherDraft: undefined })
+  })
+  it('refuses a file where only an earlier version differs, and names it when the current one does too', () => {
+    const { id: _id, ...old } = other(5)
+    expect(() => mergeRevisions(list(5, 5), { ...list(6, 6), history: [old] })).toThrow('“L”: v5 is already released here with different content')
+    const mine = list(5, 6)
+    const m = mergeRevisions(mine, { ...other(6), history: [old] }, 'keep')
+    expect(m.checklist).toEqual(mine)
+    expect(m.notes).toEqual(['v6 in the file was not imported, yours was kept', 'v5 in the file also differs and was not imported'])
   })
   it('missing older versions go to the history', () => {
     const { checklist, notes } = mergeRevisions(alone(list(5, 5)), list(3, 4))

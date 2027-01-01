@@ -43,7 +43,8 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
   **Revisions**. Releasing shows what changed and takes an optional note.
 - Changes since the previous version can be marked with a bar when running and printing (also in PDF and Word). The first
   run of a new version tells you that it has changes.
-- Import adds the versions you don't have and never replaces a released one. An unchanged checklist always exports to
+- Import adds the versions you don't have and never replaces a released one. If the file's version differs from yours with the
+  same number, you see the differences and can add it as a draft. An unchanged checklist always exports to
   an identical file, so files can be kept in git.
 - Inline formatting in any text: `*italic*`, `**bold**`, `__underline__`, and the ground station's GUI:
   `[Land]` shows as a button, `{Settings}` as text on the screen (a label or tab), `[Maps > Elevation Database > Download]`
