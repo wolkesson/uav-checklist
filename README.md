@@ -186,6 +186,8 @@ npm test           # unit tests
 npm run e2e        # build + browser smoke test with the production security headers,
                    # then the single HTML file opened from disk, then check:network
 npm run check:network  # gate: no network access in dist/ and dist-single/
+npm run test:print # the Symbol menu's symbols rendered in the PDF and Word exports
+                   # (needs poppler-utils and LibreOffice; CI runs it)
 npm run build      # static build in dist/
 npm run build:single  # the whole app in one file: dist-single/uav-checklist.html
 ```

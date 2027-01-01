@@ -27,4 +27,17 @@ describe('Word export', () => {
     expect(run('Mode')).not.toContain('<w:bdr')
     expect(xml).toContain(' › ')
   })
+
+  it('gives symbols that Arial lacks (the hourglass) a symbol font, and keeps arrows and ² in Arial', async () => {
+    const c = { id: 'h', title: 'Symbols', revision: 1, updatedAt: '', sections: [{ id: 's', title: 'Wait', items: [
+      { id: 'i', kind: 'check' as const, text: 'Wait \u231B\uFE0E 30 s \u2191\u2193\u2190\u2192 m\u00B2', expected: '\u231B' }] }] }
+    const xml = strFromU8(unzipSync(new Uint8Array(await (await buildDocx(c)).arrayBuffer()))['word/document.xml'])
+    const runs = xml.split('<w:r>').slice(1)
+    const hourglass = runs.filter((r) => r.includes('\u231B'))
+    expect(hourglass).toHaveLength(2)
+    for (const r of hourglass) expect(r).toContain('w:ascii="Segoe UI Symbol"')
+    const text = runs.find((r) => r.includes('30 s'))!
+    expect(text).toContain('w:ascii="Arial"')
+    expect(text).toContain('\u2191\u2193\u2190\u2192 m\u00B2')
+  })
 })

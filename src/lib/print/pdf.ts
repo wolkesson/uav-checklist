@@ -72,11 +72,13 @@ const SHAPES = {
   '\u23F9': 'M.05 0H.75V.7H.05Z', // stop
   '\u25B6': 'M.1 0L.75 .35L.1 .7Z', // play
   '\u23FA': 'M.05 .35A.35 .35 0 1 0 .75 .35A.35 .35 0 1 0 .05 .35Z', // record
+  // Hourglass (wait, Symbol menu): frame bars top and bottom, two glass bulbs meeting in the middle.
+  '\u231B': 'M.1 0H.7V.08H.62C.62 .2 .5 .3 .44 .35C.5 .4 .62 .5 .62 .62H.7V.7H.1V.62H.18C.18 .5 .3 .4 .36 .35C.3 .3 .18 .2 .18 .08H.1Z',
 } as const
 type Shape = keyof typeof SHAPES
 const SHAPE_WIDTH = 0.8
 /** Characters with an equivalent that prints. The last one only asks for an emoji or text look. */
-const SAME: Record<string, string> = { '\t': ' ', '\u2011': '-', '\u202F': '\u00A0', '\u23F5': '\u25B6', '\uFE0E': '', '\uFE0F': '' }
+const SAME: Record<string, string> = { '\t': ' ', '\u2011': '-', '\u202F': '\u00A0', '\u23F5': '\u25B6', '\u23F3': '\u231B', '\uFE0E': '', '\uFE0F': '' }
 
 /** Where a character can be printed from: the text font covers Latin-1-ish text, Symbol has arrows and maths, Dingbats ticks. */
 type Source = 'text' | 'symbol' | 'dingbats' | 'shape' | 'none'
