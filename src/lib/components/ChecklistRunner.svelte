@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount, tick, untrack, type Component } from 'svelte'
-  import { ArrowDown, ArrowLeft, ArrowUp, Bold, Check, CircleCheck, FileDiff, FilePlus, History, Info, Italic, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, SquarePen, Trash2, TriangleAlert, Underline, Undo2 } from '@lucide/svelte'
+  import { ArrowDown, ArrowLeft, ArrowUp, Bold, Check, FileDiff, FilePlus, History, Info, Italic, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, SquarePen, Trash2, TriangleAlert, Underline, Undo2 } from '@lucide/svelte'
   import { isStep, itemType, newSection, SECTION_STYLES, setIndent, setItemType, type Checklist, type ChecklistItem, type ChecklistSection, type ItemType, type SectionStyle } from '../model'
   import { touch } from '../store.svelte'
   import { plainText } from '../markup'
-  import { deleteDraft, deleteEarlier, findRevision, isDraft, nextRevision, release, setRevision, startNewDraft, type RevisionRef } from '../revision'
+  import { deleteDraft, deleteEarlier, draftOf, findRevision, isDraft, nextRevision, release, setRevision, startNewDraft, type RevisionRef } from '../revision'
   import { changeCount, marksFor, seenRevisions } from '../changes'
   import type { Change } from '../diff'
   import ChangeList from './ChangeList.svelte'
@@ -89,6 +89,14 @@
   let revisionsOpen = $state(false)
   let deleteDraftOpen = $state(false)
   let startDraftOpen = $state(false)
+  /** What the new draft is a copy of. */
+  let draftFrom = $state<RevisionRef>()
+  const source = $derived(findRevision(list, draftFrom))
+  function askNewDraft(from: RevisionRef) {
+    draftFrom = from
+    startDraftOpen = true
+  }
+  const draft = $derived(draftOf(list))
   let releaseOpen = $state(false)
   let editRevisionOpen = $state(false)
   let sectionToDelete = $state<ChecklistSection | null>(null)
@@ -99,25 +107,26 @@
   // Released checklists are locked: Edit first starts a new draft (next version), after asking.
   function startEditing() {
     if (isDraft(c) || (list.draft && !old)) onEditing(true)
-    else startDraftOpen = true
+    else askNewDraft(shownRev)
   }
   // Opened in edit mode (list, address) while released: back to Run, and ask.
   $effect(() => {
     if (editing && !isDraft(c)) {
       onEditing(false)
-      startDraftOpen = true
+      askNewDraft(undefined)
     }
   })
-  /** From the revision shown: the current one, or an earlier one to go back to. */
+  /** From the current revision, or an earlier one to go back to. */
   function newDraft() {
-    startNewDraft(list, c)
-    ticks.draft = old ? {} : { ...ticks.current } // a row corrected during a run: the ticks follow
+    const earlier = source !== list
+    startNewDraft(list, source)
+    ticks.draft = earlier ? {} : { ...ticks.current } // a row corrected during a run: the ticks follow
     clearUndo()
-    detailsOpen = false
+    revisionsOpen = false
     onEditing(true)
   }
   function releaseDraft(note: string) {
-    const beside = slot === 'draft'
+    const beside = !!list.draft // whichever revision is shown
     release(list, note)
     seenRevisions.set(list.id, list.revision) // the release dialog just showed the changes
     seen++
@@ -125,16 +134,17 @@
     if (beside) ticks.current = ticks.draft
     ticks.draft = {}
     clearUndo()
-    detailsOpen = false
+    revisionsOpen = false
     active = null
     onOpen(undefined)
   }
   function removeDraft() {
+    const shown = c === list.draft
     active = null
     deleteDraft(list)
     ticks.draft = {}
     clearUndo()
-    onOpen(undefined)
+    if (shown) onOpen(undefined)
   }
   function removeEarlier(revision: number) {
     const shown = old && c.revision === revision
@@ -148,9 +158,6 @@
     { label: 'Print or export PDF / Word', icon: Printer, onselect: () => onPrint(shownRev) },
     { label: 'Revisions', icon: History, onselect: () => (revisionsOpen = true) },
     ...(marks?.changes.length ? [{ label: `${showChanges ? 'Hide' : 'Show'} changes since v${marks.from.revision}`, icon: FileDiff, onselect: toggleChanges }] : []),
-    ...(isDraft(c) ? [{ label: `Release v${c.revision}`, icon: CircleCheck, onselect: () => (releaseOpen = true) }] : []),
-    ...(!isDraft(c) && !list.draft ? [{ label: `New draft (v${nextRevision(list)})`, icon: FilePlus, onselect: () => (startDraftOpen = true) }] : []),
-    ...(c === list.draft ? [{ label: `Delete draft v${c.revision}`, icon: Trash2, danger: true, onselect: () => (deleteDraftOpen = true) }] : []),
   ])
 
   // ---- undo --------------------------------------------------------------------------------------
@@ -403,7 +410,7 @@
       <IconButton icon={ArrowLeft} label="Back to checklists" onclick={onDone} />
       <IconButton icon={RotateCcw} label="Reset: untick all items" onclick={() => (ticks[slot] = {})} />
       {#if old}
-        <button type="button" class="edit-btn" onclick={() => (startDraftOpen = true)}><FilePlus size={18} aria-hidden="true" />New draft from v{c.revision}</button>
+        <button type="button" class="edit-btn" onclick={() => askNewDraft(shownRev)}><FilePlus size={18} aria-hidden="true" />New draft from v{c.revision}</button>
       {:else}
         <button type="button" class="edit-btn" onclick={startEditing}><SquarePen size={18} aria-hidden="true" />Edit</button>
       {/if}
@@ -571,17 +578,15 @@
 
 {#if !editing && all.length && count === all.length}<p class="complete" role="status">Checklist complete{old ? ` (superseded v${c.revision})` : ''}.</p>{/if}
 
-<ChecklistDetailsDialog bind:open={detailsOpen} checklist={c} onbeforeedit={checkpoint}
-  onEditRevision={() => (editRevisionOpen = true)} onRelease={() => (releaseOpen = true)} onNewDraft={() => { if (list.draft && !old) { detailsOpen = false; onEditing(true) } else startDraftOpen = true }}
-  superseded={old} draftExists={!!list.draft} />
+<ChecklistDetailsDialog bind:open={detailsOpen} checklist={c} onbeforeedit={checkpoint} superseded={old} />
 
 <ConfirmDialog
   bind:open={startDraftOpen}
   tone={list.draft ? 'danger' : 'primary'}
-  title={list.draft ? `Replace draft v${list.draft.revision}?` : old ? `New draft from v${c.revision}?` : `Edit v${c.revision}?`}
+  title={list.draft ? `Replace draft v${list.draft.revision}?` : source !== list ? `New draft from v${source.revision}?` : `Edit v${source.revision}?`}
   message={(list.draft
     ? `There can be only one draft. The changes in draft v${list.draft.revision} are lost and cannot be restored. `
-    : '') + `Draft v${nextRevision(list)} starts as a copy of v${c.revision}. v${list.revision} stays the version to use until you release the draft.`}
+    : '') + `Draft v${nextRevision(list)} starts as a copy of v${source.revision}. v${list.revision} stays the version to use until you release the draft.`}
   confirmLabel={list.draft ? 'Replace draft' : `Start draft v${nextRevision(list)}`}
   onconfirm={newDraft}
 />
@@ -595,10 +600,13 @@
 />
 
 <ReleaseDialog bind:open={releaseOpen} checklist={list} onrelease={releaseDraft} />
-<RevisionsDialog bind:open={revisionsOpen} checklist={list} shown={c} onopen={onOpen} ondelete={removeEarlier} />
+<RevisionsDialog bind:open={revisionsOpen} checklist={list} shown={c} onopen={onOpen} ondelete={removeEarlier}
+  onrelease={() => (releaseOpen = true)} oncorrect={() => (editRevisionOpen = true)} ondeletedraft={() => (deleteDraftOpen = true)} onnewdraft={askNewDraft} />
 
-<EditRevisionDialog bind:open={editRevisionOpen} revision={c.revision} date={c.revisionDate ?? ''} min={c === list.draft ? nextRevision(list) : 1}
-  onsave={(r, d) => { checkpoint(); setRevision(c, r, d); touch(c) }} />
+{#if draft}
+  <EditRevisionDialog bind:open={editRevisionOpen} revision={draft.revision} date={draft.revisionDate ?? ''} min={list.draft ? nextRevision(list) : 1}
+    onsave={(r, d) => { undo.push(snapshotOf(draft)); undoSize = undo.size; setRevision(draft, r, d); touch(draft) }} />
+{/if}
 
 <ConfirmDialog
   bind:open={deleteItemOpen}

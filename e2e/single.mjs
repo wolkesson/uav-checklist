@@ -103,6 +103,16 @@ try {
   await shows('Wind 12')
   await page.getByText('v3 is superseded.').waitFor({ timeout: 3000 }).catch(() => fail('v3 should say it is superseded'))
   await page.goBack()
+  // The draft released while v4 is shown: the new version starts without v4's ticks.
+  await two.locator('.card-main').click()
+  await shows('Wind 10')
+  await page.locator('.run input[type=checkbox]').check()
+  await checklistAction(page, 'Revisions')
+  await page.getByRole('dialog', { name: 'Revisions' }).getByRole('button', { name: 'Release v5' }).click()
+  await page.getByRole('dialog', { name: 'Release v5?' }).getByRole('button', { name: 'Release v5' }).click()
+  await shows('Wind 8')
+  if (await page.locator('.run input[type=checkbox]').isChecked()) fail('ticks of v4 should not carry over to v5 when it is released')
+  await page.goBack()
 
   // Word import works from the single file too (its reader is loaded on demand elsewhere).
   await page.getByRole('button', { name: 'Menu', exact: true }).click()

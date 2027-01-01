@@ -28,18 +28,19 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - Use `ConfirmDialog.svelte`. Never use the browser's `alert()`, `confirm()` or `prompt()`.
 
 ## Revisions (draft and released)
-- A checklist is a **Draft** (editable, amber) or **Released** (locked, green). Status, version
-  and date are in *Checklist details* (⋯ menu); the Run view shows the version and DRAFT under the title.
-- Draft (open padlock): a pen button *Edit version and date* next to the version, then **Release**
-  (also in the ⋯ menu; the dialog lists the changes since the released version and takes an optional note, then
-  edit mode ends). The date follows the latest edit unless it was set by hand.
-- Released (closed padlock): nothing can be changed. **Edit** asks *"Edit v5?"* and starts the next
+- A checklist is a **Draft** (editable, amber) or **Released** (locked, green). The Run view shows the version and DRAFT under the title.
+- **Everything about revisions is in one dialog, *Revisions*** (toolbar, `History`), not in the toolbar, the ⋯ menu or *Checklist details*.
+  It lists the draft, the current version and the superseded ones, with date and note. Choosing one opens it. The actions are on each row:
+  - Draft: **Release** (green; lists the changes since the released version and takes an optional note, then edit mode ends), a pen button
+    *Edit version and date*, and a trash button if it is beside a released version. The date follows the latest edit unless it was set by hand.
+  - Current: **New draft**, if there is none.
+  - Superseded: *New draft from v3*, and a trash button that deletes it, after confirmation.
+- Released: nothing can be changed, and *Checklist details* says so. **Edit** asks *"Edit v5?"* and starts the next
   draft (v6) on confirmation. v5 stays the version to use, and its ticks stay; the draft starts with the same ticks.
 - **The version to use is what opens.** With a draft beside it, Run shows the released version and a line with
   *Open draft v6*; **Edit** opens the draft. The draft can be run to try it, under an amber line that names the version to use.
-- **Revisions** (⋯ menu, `History`) lists the draft, the current version and the superseded ones, with date and note.
-  A superseded version can't be edited. It can be run (with ticks of its own), exported on its own and printed, says SUPERSEDED
-  on screen and paper, and offers *New draft from v3*. Its trash button in the list deletes it, after confirmation.
+- A superseded version can't be edited. It can be run (with ticks of its own), exported on its own and printed, says SUPERSEDED
+  on screen and paper, and offers *New draft from v3* in the toolbar too.
 - **The line that says *superseded* or *draft* stays at the top while scrolling**, under the toolbar, so it is always clear which version is shown.
 - **Change marks** (⋯ menu, *Show changes since v5*, `FileDiff`; a checkbox in Print) are off each time a view opens.
   A neutral bar in the left margin, outside the row so it can't be taken for a caution or warning colour, marks new,
@@ -87,7 +88,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   **Alt + Arrow Up / Down** moves the row.
   A row left empty is removed.
 - **Tap a section heading** to edit its title and box style; its ⋯ menu moves it, the red button deletes it.
-- Title, aircraft, description, class, additional footer and revision are in **Checklist details** (⋯ menu,
+- Title, aircraft, description, class, and additional footer are in **Checklist details** (⋯ menu,
   or tap the title in edit mode). A new checklist opens with this dialog.
 - Under the title: aircraft, class, version and state, e.g. *Generic multirotor · K2 · v4 · DRAFT*. What is not set is left out.
 - Every change can be undone (Undo, this session). Deleting an item or a section still always asks
@@ -132,7 +133,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 
 ## Menus and dropdowns
 - **Actions on an object that are used less often go in a "⋯" menu** (`MenuButton.svelte`, icon
-  `Ellipsis`), e.g. a checklist's *Checklist details*, *Print* and *Release*. Destructive menu items
+  `Ellipsis`), e.g. a checklist's *Checklist details*, *Print* and *Revisions*. Destructive menu items
   have a solid red background and still ask for confirmation when data would be lost.
 - **An open checklist shows its actions in the toolbar** (`ToolbarActions.svelte`): icon buttons with a tooltip as far as there is
   room, and the rest under "⋯", which is gone when all fit. The most used come first, a destructive one last. Where this document says
