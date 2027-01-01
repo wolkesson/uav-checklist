@@ -64,10 +64,10 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   The tick box itself chooses the item type (`TypeSelect.svelte`): it looks as in Run plus a small yellow chevron
   badge, and opens a list where each type shows the marker it gives (a dashed box for notes, which have none).
   Move and ⋯ are frameless; only delete (solid red) and Done (yellow) are filled buttons. The row
-  being edited has a thin yellow frame on `--edit-bg`: pale yellow in light, neutral graphite in dark. The row's tools share one line under the text: indent + formatting | move up / down | undo, then delete and done at
-  the right (thin lines between the groups). In a narrow window with a mouse: formatting | undo, then indent, move,
+  being edited has a thin yellow frame on `--edit-bg`: pale yellow in light, neutral graphite in dark. The row's tools share one line under the text: indent + formatting + symbol | move up / down | undo, then delete and done at
+  the right (thin lines between the groups). In a narrow window with a mouse: formatting | undo, then indent, symbol, move,
   delete and done. On touch screens the formatting and its undo float above the row (below), and the line holds
-  indent, move, delete and done. Move up / down are arrow buttons at every width (no ⋯ menu). The value field shows what was typed; Run and print show it in capitals. Text and
+  indent, symbol, move, delete and done. Move up / down are arrow buttons at every width (no ⋯ menu). The Symbol menu (Ω) inserts a symbol at the cursor of the field used last; with a mouse or finger the cursor stays in the field (the keyboard stays up on a phone), from the keyboard the menu takes focus and the symbol still goes where the cursor was. The value field shows what was typed; Run and print show it in capitals. Text and
   value stay on one line at every width, the value sized to itself as in Run, so the text wraps nearly
   where it does when running. Only one row (or heading) is edited at a time, framed in the accent colour.
 - **Item text and value are WYSIWYG**: the row being edited shows bold, italic, underline, GUI buttons and menu paths

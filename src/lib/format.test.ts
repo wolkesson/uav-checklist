@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { formatForKey, shortcutLabel, FORMATS, pathAround } from './format'
+import { formatForKey, shortcutLabel, FORMATS, pathAround, SYMBOLS } from './format'
+import { parseMarkup, toMarkup } from './markup'
 
 describe('formatting shortcuts', () => {
   it('maps Ctrl or ⌘ keys to formats', () => {
@@ -40,5 +41,19 @@ describe('pathAround', () => {
     expect(around('Arm the motors', 'motors')).toBeNull()
     expect(around('Safety >', 'Safety')).toBeNull()
     expect(around('Go to Maps > Download', 'Go')).toBeNull()
+  })
+})
+
+describe('symbols', () => {
+  it('offers the hourglass, squared and four arrows, each with a name', () => {
+    expect(SYMBOLS.map((s) => s.char)).toEqual(['\u231B\uFE0E', '²', '↑', '↓', '←', '→'])
+    for (const s of SYMBOLS) expect(s.label).toMatch(/\w/)
+  })
+  it('are plain text in markup: stored as typed, in text and inside a button', () => {
+    for (const { char } of SYMBOLS) {
+      const md = `Wait ${char} 5 s, then [Land ${char}]`
+      expect(toMarkup(parseMarkup(md))).toBe(md)
+      expect(parseMarkup(md).map((r) => r.text).join('')).toContain(char)
+    }
   })
 })

@@ -239,6 +239,41 @@ try {
     if ((await value.getAttribute('data-markup')) !== 'Set to *auto*') fail(`italic in the value: ${await value.getAttribute('data-markup')}`)
     if (!(await fmtBtn('Bold').isDisabled())) fail('Bold should be disabled in the value field')
     await value.fill('')
+    // Symbol menu (before the move arrows): inserts at the cursor. With the mouse the cursor stays in
+    // the field; from the keyboard the menu takes focus and the symbol still lands where the cursor was.
+    const symbolBtn = page.getByRole('button', { name: 'Insert symbol' })
+    const symbol = (name) => page.getByRole('menuitem', { name })
+    await itemText.fill('Wait 5 s')
+    await selectIn(' 5')
+    await page.evaluate(() => getSelection().collapseToStart())
+    await symbolBtn.click()
+    if (!(await itemText.evaluate((e) => e === document.activeElement))) fail('opening the Symbol menu with the mouse should keep the cursor in the text')
+    const names = await page.getByRole('menuitem').allTextContents()
+    const expected = ['⌛\uFE0EHourglass (wait)', '²Squared', '↑Arrow up', '↓Arrow down', '←Arrow left', '→Arrow right']
+    if (JSON.stringify(names) !== JSON.stringify(expected)) fail(`Symbol menu items: ${JSON.stringify(names)}`)
+    await symbol('Hourglass (wait)').click()
+    if ((await md()) !== 'Wait\u231B\uFE0E 5 s') fail(`hourglass at the cursor: ${await md()}`)
+    if (!(await itemText.evaluate((e) => e === document.activeElement))) fail('the cursor should stay in the text after inserting a symbol')
+    await page.keyboard.type('!')
+    if ((await md()) !== 'Wait\u231B\uFE0E! 5 s') fail(`typing after the symbol: ${await md()}`)
+    await fmtBtn('Undo').click()
+    if ((await md()) !== 'Wait 5 s') fail(`Undo after a symbol: ${await md()}`)
+    // Keyboard: select "5", open with Enter, pick with the arrow keys; the symbol replaces the selection.
+    await itemText.focus()
+    await selectIn('5')
+    await symbolBtn.focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    if ((await md()) !== 'Wait ² s') fail(`Symbol menu from the keyboard: ${await md()}`)
+    // Into the value, the field used last.
+    await value.fill('Alt ')
+    await value.focus()
+    await page.keyboard.press('End')
+    await symbolBtn.click()
+    await symbol('Arrow up').click()
+    if ((await value.getAttribute('data-markup')) !== 'Alt ↑') fail(`symbol in the value: ${await value.getAttribute('data-markup')}`)
+    await value.fill('')
   }
   // Text for the next checks: a button and a menu path made with the shortcuts.
   await itemText.fill('Critical step: press Land in Mode > Auto')

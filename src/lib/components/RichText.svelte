@@ -72,7 +72,31 @@
     return all.filter((g) => (r.collapsed ? g.contains(r.startContainer) : r.intersectsNode(g)))
   }
 
+  // Where the cursor last was in this field, as text offsets: a menu that takes focus (Symbol,
+  // from the keyboard) can still insert there after the field has been redrawn on blur.
+  let lastPos: [number, number] | null = null
+  const offsetOf = (node: Node, offset: number) => {
+    const r = document.createRange()
+    r.setStart(el!, 0)
+    r.setEnd(node, offset)
+    return r.toString().length
+  }
+  function pointAt(pos: number): [Node, number] {
+    const walk = document.createTreeWalker(el!, NodeFilter.SHOW_TEXT)
+    let n: Node | null
+    let last: Node | null = null
+    while ((n = walk.nextNode())) {
+      const len = n.textContent?.length ?? 0
+      if (pos <= len) return [n, pos]
+      pos -= len
+      last = n
+    }
+    return last ? [last, last.textContent?.length ?? 0] : [el!, el!.childNodes.length]
+  }
+
   function report() {
+    const r = selRange()
+    if (r && el) lastPos = [offsetOf(r.startContainer, r.startOffset), offsetOf(r.endContainer, r.endOffset)]
     if (!onstate || !el || document.activeElement !== el) return
     const button = guiTouched('gui-btn').length > 0
     const menu = guiTouched('gui-path').length > 0
@@ -157,7 +181,24 @@
     emit()
   }
 
-  function paste(e: ClipboardEvent) {
+  /** Inserts plain text where the cursor was (or at the end), replacing a selection, as typing does. */
+  export function insert(text: string) {
+    if (!el) return
+    const pos = lastPos
+    if (document.activeElement !== el) el.focus()
+    if (pos) {
+      const r = document.createRange()
+      r.setStart(...pointAt(pos[0]))
+      r.setEnd(...pointAt(pos[1]))
+      const sel = document.getSelection()
+      sel?.removeAllRanges()
+      sel?.addRange(r)
+    } else caretToEnd(el)
+    document.execCommand('insertText', false, text)
+    emit()
+  }
+
+    function paste(e: ClipboardEvent) {
     e.preventDefault()
     const text = (e.clipboardData?.getData('text/plain') ?? '').replace(/\s*\n\s*/g, ' ')
     if (!text) return // nothing to paste (e.g. a picture): keep the selection, don't delete it
