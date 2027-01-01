@@ -10,7 +10,7 @@
   import PageHeader from './PageHeader.svelte'
   import Markup from '../components/Markup.svelte'
   import IconButton from '../components/IconButton.svelte'
-  import { ArrowLeft, FileDown, FileText, Printer } from '@lucide/svelte'
+  import { ArrowLeft, FileUp, FileText, Printer } from '@lucide/svelte'
 
   let { checklist: list, rev, onDone }: {
     checklist: Checklist
@@ -114,7 +114,7 @@
   <div class="actions">
     <button class="icon-text primary" onclick={() => window.print()}><Printer size={20} aria-hidden="true" />Print</button>
     <button class="icon-text" onclick={() => exportFile('pdf')} disabled={!!exporting}>
-      <FileDown size={20} aria-hidden="true" />{exporting === 'pdf' ? 'Exporting…' : 'Export PDF'}
+      <FileUp size={20} aria-hidden="true" />{exporting === 'pdf' ? 'Exporting…' : 'Export PDF'}
     </button>
     <button class="icon-text" onclick={() => exportFile('word')} disabled={!!exporting}>
       <FileText size={20} aria-hidden="true" />{exporting === 'word' ? 'Exporting…' : 'Export Word'}

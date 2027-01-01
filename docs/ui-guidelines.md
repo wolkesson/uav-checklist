@@ -222,7 +222,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | App menu (header) | `Menu` |
   | Import checklists (app menu) | `Download` |
   | Upload / change logo | `ImageUp` (with text, in the logo upload area; **Logo** in the app menu) |
-  | Export PDF | `FileDown` (with text) |
+  | Export PDF | `FileUp` (with text) |
   | Export Word | `FileText` (with text) |
   | Reset a run | `RotateCcw` |
   | More actions (menu) | `Ellipsis` |
@@ -236,6 +236,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Abort note (when running) | `OctagonX` |
   | Warning note (when running) | `TriangleAlert` |
   | Indent under the row above / Remove indent (frameless, under the tick box) | `ListIndentIncrease` / `ListIndentDecrease` |
+- **Arrows show the direction seen from the app**: into it is down (import), out of it is up (export, as in the iPhone's Share icon).
 
 - **Mutually exclusive choices use a dropdown**, not separate toggles. Example: an item is exactly
   one type, chosen in one dropdown grouped as *Check item* (Check, Critical) and *Note, no tick
