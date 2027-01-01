@@ -94,9 +94,16 @@
     return last ? [last, last.textContent?.length ?? 0] : [el!, el!.childNodes.length]
   }
 
-  function report() {
+  // Only while the field has focus (and once on blur, before its redraw): a redraw moves the selection
+  // to the field's start, and the selectionchange that follows must not count as the cursor.
+  function savePos(onBlur = false) {
+    if (!onBlur && document.activeElement !== el) return
     const r = selRange()
     if (r && el) lastPos = [offsetOf(r.startContainer, r.startOffset), offsetOf(r.endContainer, r.endOffset)]
+  }
+
+  function report() {
+    savePos()
     if (!onstate || !el || document.activeElement !== el) return
     const button = guiTouched('gui-btn').length > 0
     const menu = guiTouched('gui-path').length > 0
@@ -224,7 +231,10 @@
   data-markup={value}
   spellcheck="true"
   oninput={emit}
-  onblur={() => { if (el && el.innerHTML !== toHtml(shown)) el.innerHTML = toHtml(shown) }}
+  onblur={() => {
+    savePos(true) // now, not on the next selectionchange: the redraw below would lose the cursor
+    if (el && el.innerHTML !== toHtml(shown)) el.innerHTML = toHtml(shown)
+  }}
   onfocus={() => { onfocus?.(); report() }}
   onkeydown={onkeydown}
   onpaste={paste}

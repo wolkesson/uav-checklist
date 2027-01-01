@@ -266,6 +266,21 @@ try {
     await page.keyboard.press('ArrowDown')
     await page.keyboard.press('Enter')
     if ((await md()) !== 'Wait ² s') fail(`Symbol menu from the keyboard: ${await md()}`)
+    // Same, when the field redraws on blur and focus leaves in the same tick as the selection was made
+    // (seen on CI): the cursor is saved on blur, and the redraw's selection doesn't overwrite it.
+    await itemText.fill('Wait 5 s')
+    await itemText.press('End')
+    await itemText.press('ArrowLeft')
+    await itemText.evaluate((root) => {
+      root.appendChild(document.createElement('br')) // a DOM the field redraws on blur
+      const n = root.firstChild; const r = document.createRange(); r.setStart(n, 5); r.setEnd(n, 6)
+      getSelection().removeAllRanges(); getSelection().addRange(r)
+      document.querySelector('[aria-label="Insert symbol"]').focus()
+    })
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    if ((await md()) !== 'Wait ² s') fail(`Symbol menu after a redraw on blur: ${await md()}`)
     // Into the value, the field used last.
     await value.fill('Alt ')
     await value.focus()
