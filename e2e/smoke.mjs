@@ -6,6 +6,7 @@ import { chromium, devices } from 'playwright'
 import { spawn } from 'node:child_process'
 import { bullet, cell, fakeDocx, p as para, row, table, title } from './fake-docx.ts'
 import { readFileSync } from 'node:fs'
+import { checklistAction } from './actions.mjs'
 import { guardNetwork, isInBrowser, NO_DNS_ARGS } from './network-guard.mjs'
 
 const PORT = 4179
@@ -135,8 +136,8 @@ try {
   if (!/width="\d+"/.test(svgText) || !/height="240"/.test(svgText)) fail(`SVG logo did not get a size from its viewBox: ${svgText.slice(0, 120)}`)
   await logoDlg.getByRole('button', { name: 'Close' }).click()
 
-  // Edit mode keeps the Run layout: an amber bar with Undo, the ⋯ menu and Done; tap a row to edit it.
-  for (const name of ['Undo', 'Checklist actions', 'Done', 'Add item', 'Add section']) {
+  // Edit mode keeps the Run layout: an amber bar with the actions, Undo and Done; tap a row to edit it.
+  for (const name of ['Undo', 'Checklist details', 'Revisions', 'Done', 'Add item', 'Add section']) {
     if (!(await page.getByRole('button', { name, exact: true }).count())) fail(`edit mode button "${name}" missing`)
   }
   if (!(await page.locator('.editbar').textContent()).includes('Editing v12')) fail('edit bar should say Editing v12')
@@ -253,8 +254,7 @@ try {
     if ((await page.locator('.run .tickbox.on').count()) !== 1) fail('the tick should show (not tickable) in edit mode')
     await page.getByRole('button', { name: 'Done', exact: true }).click()
     if (!(await li.locator('input').isChecked())) fail('the tick was lost after editing')
-    await page.getByRole('button', { name: 'Checklist actions' }).click()
-    await page.getByRole('menuitem', { name: 'Print or export PDF / Word' }).click()
+    await checklistAction(page, 'Print or export PDF / Word')
     const row = page.locator('.sheet .cl-row.critical').first()
     await row.waitFor({ timeout: 5000 }).catch(() => fail('critical row missing in print'))
     const p = await row.evaluate((e) => ({ color: getComputedStyle(e).color, weight: getComputedStyle(e).fontWeight }))
@@ -414,13 +414,11 @@ try {
   await dragTo(page.locator('.sec').nth(1).locator('li [data-handle-id]').first(), empty.y + empty.height / 2)
   if ((await textsOf(0)) !== 'A' || (await textsOf(1)) !== '_BC') fail(`drag into empty section: got ${await textsOf(0)} / ${await textsOf(1)}`)
 
-  // Release (⋯ menu) asks first, locks the list and leaves edit mode; Edit then asks to start the next draft.
-  await page.getByRole('button', { name: 'Checklist actions' }).click()
-  await page.getByRole('menuitem', { name: 'Release v12' }).click()
+  // Release (toolbar) asks first, locks the list and leaves edit mode; Edit then asks to start the next draft.
+  await checklistAction(page, 'Release v12')
   await page.getByRole('dialog').getByRole('button', { name: 'Release v12' }).click()
   if (!(await page.getByRole('button', { name: 'Edit', exact: true }).count())) fail('Release should end edit mode')
-  await page.getByRole('button', { name: 'Checklist actions' }).click()
-  await page.getByRole('menuitem', { name: 'Checklist details' }).click()
+  await checklistAction(page, 'Checklist details')
   if (!(await revLine.textContent()).includes('Released')) fail('Release did not release the checklist')
   if (!(await details.getByLabel('Title', { exact: true }).isDisabled())) fail('a released checklist should be read-only')
   await details.getByRole('button', { name: 'Close' }).click()
@@ -444,8 +442,7 @@ try {
   await page.getByRole('option', { name: 'Notes' }).click()
   if (!(await secEdit.getByRole('button', { name: 'Box style: Notes' }).count())) fail('section style did not change to Notes')
 
-  await page.getByRole('button', { name: 'Checklist actions' }).click()
-  await page.getByRole('menuitem', { name: 'Print or export PDF / Word' }).click()
+  await checklistAction(page, 'Print or export PDF / Word')
   await page.locator('.sheet').first().waitFor({ timeout: 5000 }).catch(() => fail('print preview rendered no pages'))
   if (!(await page.locator('.sheet .page-header img').count())) fail('logo missing from printed header')
   if (!(await page.locator('.sheet .page-header .draft').count())) fail('DRAFT missing from the printed header of a draft')
@@ -584,16 +581,14 @@ try {
     if (!(await imported.textContent()).includes('v4')) fail('imported Word checklist not saved with its version')
     await imported.locator('.card-main').click()
     if ((await page.locator('.run input[type=checkbox]').count()) !== 2) fail('type chosen in the review was not kept, or a heading got a tick box')
-    await page.getByRole('button', { name: 'Checklist actions' }).click()
-    await page.getByRole('menuitem', { name: 'Checklist details' }).click()
+    await checklistAction(page, 'Checklist details')
     const dlg = page.getByRole('dialog', { name: 'Checklist details' })
     await dlg.getByLabel('Class', { exact: true }).fill('K2')
     await dlg.getByLabel('Aircraft', { exact: true }).fill('Quad')
     await dlg.getByRole('button', { name: 'Close' }).click()
     await page.getByText(/^Quad · K2 · v4 · DRAFT$/).waitFor({ timeout: 3000 }).catch(() => fail('the class should be between the aircraft and the version under the title'))
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/class.png` })
-    await page.getByRole('button', { name: 'Checklist actions' }).click()
-    await page.getByRole('menuitem', { name: 'Print or export PDF / Word' }).click()
+    await checklistAction(page, 'Print or export PDF / Word')
     const head = page.locator('.sheet .page-header').first()
     await head.waitFor({ timeout: 5000 }).catch(() => fail('print preview of the Word checklist rendered no pages'))
     if ((await head.locator('.safety-class').textContent()) !== 'K2') fail('class not printed')
@@ -831,7 +826,7 @@ try {
         await fc.setFiles({ name: 'history.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ kind: 'uav-checklist', schemaVersion: 9, checklists: lists })) })
       }
       const status = async (text) => p.getByRole('status').filter({ hasText: text }).waitFor({ timeout: 3000 }).catch(() => fail(`import should say: ${text}`))
-      const menu = async (name) => { await p.getByRole('button', { name: 'Checklist actions' }).click(); await p.getByRole('menuitem', { name }).click() }
+      const menu = (name) => checklistAction(p, name)
       const card = p.locator('.card').filter({ hasText: 'History' })
       const exp = p.getByRole('dialog', { name: 'Export checklists' })
       const openExport = async () => { await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('menuitem', { name: 'Export checklists' }).click() }
@@ -860,8 +855,25 @@ try {
       await menu('Show changes since v4')
       await p.locator('.run li.marked .change-note').getByText('Was Wind 10').waitFor({ timeout: 3000 }).catch(() => fail('a changed row should show how it was'))
       if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/marks.png` })
-      await p.getByRole('button', { name: 'Hide changes' }).click()
+      await p.getByRole('button', { name: 'Hide changes', exact: true }).click()
       if (await p.locator('.run li.marked').count()) fail('Hide changes should remove the marks')
+      // The toolbar shows the actions that fit, the rest is under ⋯, and it stays at the top.
+      {
+        const bar = p.locator('.sticky-head')
+        const more = bar.getByRole('button', { name: 'Checklist actions' })
+        if (await more.count()) fail('on a wide screen every action should be in the toolbar')
+        await p.setViewportSize({ width: 360, height: 400 })
+        await more.waitFor({ timeout: 3000 }).catch(() => fail('on a narrow screen the actions that do not fit should be under ⋯'))
+        await more.click()
+        if (!(await p.getByRole('menuitem', { name: 'Revisions' }).count()) || (await bar.getByRole('button', { name: 'Revisions' }).count())) fail('an action should be either in the toolbar or under ⋯')
+        await p.keyboard.press('Escape')
+        if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) fail('the toolbar makes a narrow page scroll sideways')
+        await p.evaluate(() => { document.querySelector('main').style.minHeight = '1500px'; scrollTo(0, 500) })
+        if (Math.abs((await bar.boundingBox()).y) > 1) fail('the toolbar should stay at the top while scrolling')
+        await p.evaluate(() => { document.querySelector('main').style.minHeight = ''; scrollTo(0, 0) })
+        await p.setViewportSize({ width: 1280, height: 720 })
+        await more.waitFor({ state: 'detached', timeout: 3000 }).catch(() => fail('the actions should return to the toolbar when there is room'))
+      }
       await menu('Revisions')
       const revs = p.getByRole('dialog', { name: 'Revisions' })
       const shown = await revs.getByRole('listitem').allTextContents()

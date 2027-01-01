@@ -18,6 +18,7 @@
   import IconButton from './IconButton.svelte'
   import GuiIcon from './GuiIcon.svelte'
   import GuiButtonIcon from './GuiButtonIcon.svelte'
+  import ToolbarActions from './ToolbarActions.svelte'
   import MenuButton, { type MenuItem } from './MenuButton.svelte'
   import ConfirmDialog from './ConfirmDialog.svelte'
   import ReleaseDialog from './ReleaseDialog.svelte'
@@ -333,6 +334,14 @@
   const formatDisabled = (f: Format) =>
     (f === 'bold' && inValue) || (fmt.inGui && (f === 'bold' || f === 'italic' || f === 'underline'))
 
+  // The toolbar stays at the top: whatever gets the focus or is scrolled to must not end up under it.
+  let head: HTMLElement | undefined = $state()
+  let headHeight = $state(0)
+  $effect(() => {
+    document.documentElement.style.scrollPaddingTop = `${headHeight}px`
+    return () => { document.documentElement.style.scrollPaddingTop = '' }
+  })
+
   // On touch screens the toolbar floats just above the row (CSS), out of the way of the system's
   // Cut / Copy / Paste menu, which iOS shows under the selection. Keep it in view when typing starts
   // (the system only scrolls the caret into view) and when the keyboard opens.
@@ -340,7 +349,7 @@
     if (!window.matchMedia('(pointer: coarse)').matches) return
     const bar = document.querySelector<HTMLElement>('.active-editor .e-format')
     if (!bar) return
-    const top = (window.visualViewport?.offsetTop ?? 0) + 8
+    const top = Math.max(window.visualViewport?.offsetTop ?? 0, head?.getBoundingClientRect().bottom ?? 0) + 8
     const r = bar.getBoundingClientRect()
     if (r.top < top) window.scrollBy(0, r.top - top)
   }
@@ -380,33 +389,39 @@
   {/if}
 {/snippet}
 
-{#if editing}
-  <div class="toolbar editbar" role="toolbar" aria-label="Editing">
-    <span class="edit-state"><SquarePen size={18} aria-hidden="true" /><span>Editing v{c.revision}</span></span>
-    <IconButton icon={Undo2} label="Undo" disabled={!undoSize} onclick={undoLast} />
-    <MenuButton label="Checklist actions" items={menuItems} />
-    <button type="button" class="done-btn" onclick={finishEditing}><Check size={18} aria-hidden="true" />Done</button>
-  </div>
-{:else}
-  <div class="toolbar">
-    <IconButton icon={ArrowLeft} label="Back to checklists" onclick={onDone} />
-    <IconButton icon={RotateCcw} label="Reset: untick all items" onclick={() => (ticks[slot] = {})} />
+<!-- Stays at the top while scrolling, with the line that names another revision than the one to use. -->
+<div class="sticky-head" bind:this={head} bind:offsetHeight={headHeight}>
+  {#if editing}
+    <div class="toolbar editbar" role="toolbar" aria-label="Editing">
+      <span class="edit-state"><SquarePen size={18} aria-hidden="true" /><span>Editing v{c.revision}</span></span>
+      <ToolbarActions label="Checklist actions" items={menuItems} />
+      <IconButton icon={Undo2} label="Undo" disabled={!undoSize} onclick={undoLast} />
+      <button type="button" class="done-btn" onclick={finishEditing}><Check size={18} aria-hidden="true" />Done</button>
+    </div>
+  {:else}
+    <div class="toolbar">
+      <IconButton icon={ArrowLeft} label="Back to checklists" onclick={onDone} />
+      <IconButton icon={RotateCcw} label="Reset: untick all items" onclick={() => (ticks[slot] = {})} />
+      {#if old}
+        <button type="button" class="edit-btn" onclick={() => (startDraftOpen = true)}><FilePlus size={18} aria-hidden="true" />New draft from v{c.revision}</button>
+      {:else}
+        <button type="button" class="edit-btn" onclick={startEditing}><SquarePen size={18} aria-hidden="true" />Edit</button>
+      {/if}
+      <ToolbarActions label="Checklist actions" items={menuItems} />
+      <span class="progress">{count} / {all.length}{criticalOpen ? ` · ${criticalOpen} critical open` : ''}</span>
+    </div>
+    <!-- Another revision than the one to use must never be mistaken for it: the line stays in view. -->
     {#if old}
-      <button type="button" class="edit-btn" onclick={() => (startDraftOpen = true)}><FilePlus size={18} aria-hidden="true" />New draft from v{c.revision}</button>
-    {:else}
-      <button type="button" class="edit-btn" onclick={startEditing}><SquarePen size={18} aria-hidden="true" />Edit</button>
+      <div class="rev-note old"><p><strong>v{c.revision} is superseded.</strong> v{list.revision} is the version to use.</p>
+        <button type="button" onclick={() => onOpen(undefined)}>Open v{list.revision}</button></div>
+    {:else if c === list.draft}
+      <div class="rev-note"><p><strong>Draft v{c.revision}, not released.</strong> v{list.revision} is the version to use.</p>
+        <button type="button" onclick={() => onOpen(undefined)}>Open v{list.revision}</button></div>
     {/if}
-    <MenuButton label="Checklist actions" items={menuItems} />
-    <span class="progress">{count} / {all.length}{criticalOpen ? ` · ${criticalOpen} critical open` : ''}</span>
-  </div>
-  <!-- Another revision than the one to use must never be mistaken for it: the line stays in view. -->
-  {#if old}
-    <div class="rev-note old stay"><p><strong>v{c.revision} is superseded.</strong> v{list.revision} is the version to use.</p>
-      <button type="button" onclick={() => onOpen(undefined)}>Open v{list.revision}</button></div>
-  {:else if c === list.draft}
-    <div class="rev-note stay"><p><strong>Draft v{c.revision}, not released.</strong> v{list.revision} is the version to use.</p>
-      <button type="button" onclick={() => onOpen(undefined)}>Open v{list.revision}</button></div>
-  {:else if list.draft}
+  {/if}
+</div>
+{#if !editing}
+  {#if c === list && list.draft}
     <div class="rev-note old"><p>Draft v{list.draft.revision} is being prepared.</p>
       <button type="button" onclick={() => onOpen('draft')}>Open draft v{list.draft.revision}</button></div>
   {/if}
@@ -615,15 +630,19 @@
   .old-tag { font-weight: 700; }
   .rev-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; padding: 8px 8px 8px 12px; border: 1px solid var(--draft-border); border-radius: 8px; background: var(--draft-bg); }
   .rev-note.old { border-color: var(--border); background: var(--card); }
-  .rev-note.stay { position: sticky; top: 0; z-index: 5; }
-  /* A row reached with the keyboard is not hidden under that line. */
-  .rev-note.stay ~ .sections input { scroll-margin-top: 120px; }
+  /* As wide as the page margins, so nothing shows beside it (change bars are in the margin). */
+  .sticky-head { position: sticky; top: 0; z-index: 30; margin: -8px -16px 8px; padding: 8px 16px; background: var(--bg); border-bottom: 1px solid var(--border); }
+  .sticky-head .toolbar { margin: 0; }
+  .sticky-head .rev-note { margin: 8px 0 0; }
+  /* At the top of the screen there is no room above for a tooltip. */
+  .sticky-head :global(.has-tip::after) { bottom: auto; top: calc(100% + 8px); }
   .rev-note p { flex: 1 1 200px; margin: 0; }
   .rev-note button { min-height: 40px; }
   .edit-btn, .done-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; font-weight: 600; }
   /* Edit mode: an amber bar replaces the toolbar, so the mode is always visible. */
   .editbar { background: var(--draft-bg); border: 1px solid var(--draft-border); border-radius: 8px; padding: 4px 4px 4px 12px; flex-wrap: nowrap; }
-  .edit-state { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 8px; color: var(--draft-fg); font-weight: 700; white-space: nowrap; overflow: hidden; }
+  .edit-state { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 8px; color: var(--draft-fg); font-weight: 700; white-space: nowrap; overflow: hidden; }
+  .editbar :global(.actions-fit) { justify-content: flex-end; }
   .edit-state span { overflow: hidden; text-overflow: ellipsis; }
   .done-btn { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
   .details-btn { display: block; width: 100%; text-align: left; background: none; border: none; padding: 0; border-radius: 6px; min-height: 0; }

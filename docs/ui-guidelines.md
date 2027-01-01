@@ -40,7 +40,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - **Revisions** (⋯ menu, `History`) lists the draft, the current version and the superseded ones, with date and note.
   A superseded version can't be edited. It can be run (with ticks of its own), exported on its own and printed, says SUPERSEDED
   on screen and paper, and offers *New draft from v3*. Its trash button in the list deletes it, after confirmation.
-- **The line that says *superseded* or *draft* stays at the top while scrolling**, so it is always clear which version is shown.
+- **The line that says *superseded* or *draft* stays at the top while scrolling**, under the toolbar, so it is always clear which version is shown.
 - **Change marks** (⋯ menu, *Show changes since v5*, `FileDiff`; a checkbox in Print) are off each time a view opens.
   A neutral bar in the left margin, outside the row so it can't be taken for a caution or warning colour, marks new,
   changed and moved rows; rows that were only pushed down have none. In Run the row also says *New*, *Moved* or
@@ -54,8 +54,8 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 ## Editing (in the Run view)
 - **A checklist is edited where it is run**: Edit (in the Run toolbar) switches the same view to edit
   mode, Done switches back. The layout stays the Run layout, so what you edit is what you will run.
-- Edit mode is always visible: an amber bar (*Editing v6*) replaces the toolbar, with **Undo**, the
-  ⋯ menu and **Done**. Ticks stay visible but cannot change while editing.
+- Edit mode is always visible: an amber bar (*Editing v6*) replaces the toolbar, with the actions,
+  **Undo** and **Done**. Ticks stay visible but cannot change while editing.
 - **Tap a row to edit it in place**: its text and expected value become fields where they are, with only a line under
   each (no boxes), and a slim tool line below (indent under the tick box, then Move up / down; delete and Done for the row at the right).
   The tick box itself chooses the item type (`TypeSelect.svelte`): it looks as in Run plus a small yellow chevron
@@ -134,6 +134,11 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - **Actions on an object that are used less often go in a "⋯" menu** (`MenuButton.svelte`, icon
   `Ellipsis`), e.g. a checklist's *Checklist details*, *Print* and *Release*. Destructive menu items
   have a solid red background and still ask for confirmation when data would be lost.
+- **An open checklist shows its actions in the toolbar** (`ToolbarActions.svelte`): icon buttons with a tooltip as far as there is
+  room, and the rest under "⋯", which is gone when all fit. The most used come first, a destructive one last. Where this document says
+  "⋯ menu" for an open checklist, it means either place.
+- **That toolbar stays at the top while scrolling**, in Run and when editing. Its tooltips open downwards, and a row that gets the
+  focus is never hidden under it (`scroll-padding-top`).
 - **A choice that has a colour** (e.g. a section's box style) uses a dropdown button with a colour
   square and the name (`SwatchSelect.svelte`): same height as other buttons, with a ▾ arrow.
 - Both work with the keyboard: Arrow keys move, Enter chooses, Escape closes and returns focus.

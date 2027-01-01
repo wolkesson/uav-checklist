@@ -292,7 +292,8 @@
       if (!drag) return
       const cy = drag.lastClientY
       // Only when dragging towards an edge: a row grabbed near the edge doesn't scroll by itself.
-      const up = cy < EDGE && cy < drag.startClientY - DRAG_THRESHOLD
+      const top = EDGE + (parseFloat(document.documentElement.style.scrollPaddingTop) || 0) // below the toolbar that stays there
+      const up = cy < top && cy < drag.startClientY - DRAG_THRESHOLD
       const down = cy > innerHeight - EDGE && cy > drag.startClientY + DRAG_THRESHOLD
       const speed = up ? -12 : down ? 12 : 0
       if (speed) { scrollBy(0, speed); update() }

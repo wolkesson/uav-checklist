@@ -36,7 +36,7 @@
     <div class="body">
       <strong>{storage.saveError.message}</strong>
       {#if storage.saveError.reason === 'quota'}
-        <p>Back up now so nothing is lost. Then delete checklists or earlier versions you don't need (open a checklist, ⋯ menu, Revisions), or use a smaller logo.</p>
+        <p>Back up now so nothing is lost. Then delete checklists or earlier versions you don't need (open a checklist, then Revisions in its toolbar or ⋯ menu), or use a smaller logo.</p>
       {:else}
         <p>The browser may be in private mode or set to block site data. Back up now so nothing is lost.</p>
       {/if}
