@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte'
   import VersionTag from './lib/components/VersionTag.svelte'
   import StorageBanner from './lib/components/StorageBanner.svelte'
   import { app, addChecklist, backUpAll, importFile } from './lib/store.svelte'
@@ -27,8 +28,9 @@
   let logoOpen = $state(false)
   let exportOpen = $state(false)
 
-  // Opening a checklist view from the list pushes one history entry; moving between
-  // edit/run/print replaces it. So browser Back always returns to the list.
+  // Opening a checklist view from the list pushes one history entry, and so does Print from Run or Edit;
+  // moving between run and edit replaces it. So Back returns from Print to where it was opened, and
+  // otherwise to the list. Each entry knows how many steps above the list it is (`depth`).
   const url = (v: View) => location.pathname + location.search + formatHash(v)
   let start = parseHash(location.hash)
   // Reloaded during a Word import: nothing was saved and the files are gone, so back to the list.
@@ -37,15 +39,20 @@
     history.replaceState(null, '', url(start))
   }
   // A view opened directly (bookmark/reload without our state) gets a list entry under it.
-  if (start.name !== 'list' && !history.state?.fromList) {
+  if (start.name !== 'list' && !history.state?.depth) {
     history.replaceState(null, '', url({ name: 'list' }))
-    history.pushState({ fromList: true }, '', url(start))
+    history.pushState({ depth: 1 }, '', url(start))
   }
   let view = $state<View>(start)
   // A checklist just created with New checklist: its details open first.
   let freshId = $state<string | null>(null)
-  window.addEventListener('popstate', () => { 
+  // The Run or Edit view that Print was opened from. It stays loaded, so its ticks and undo steps are kept.
+  let behind = $state.raw<{ view: View; scroll: number } | undefined>()
+  window.addEventListener('popstate', () => {
+    const back = view.name === 'print' ? behind : undefined
     view = parseHash(location.hash)
+    if (view.name !== 'print') behind = undefined
+    if (back && formatHash(back.view) === formatHash(view)) void tick().then(() => window.scrollTo(0, back.scroll))
     if (view.name === 'list') freshId = null
     if (view.name !== 'import') clearWordImport() // Back during the review cancels it
   })
@@ -53,6 +60,10 @@
   const current = $derived.by(() => {
     const v = view
     return v.name === 'list' || v.name === 'import' ? undefined : app.checklists.find((c) => c.id === v.id)
+  })
+  const runView = $derived.by(() => {
+    const v = view.name === 'print' ? behind?.view : view
+    return v && (v.name === 'run' || v.name === 'edit') ? v : undefined
   })
   /** What Export starts with: the checklist and revision on the screen. */
   const shown = $derived(current && { checklist: current, rev: view.name === 'edit' ? 'draft' as const : view.name === 'run' || view.name === 'print' ? view.rev : undefined })
@@ -103,10 +114,18 @@
     if (v.name !== 'list') { importError = ''; importNotes = [] }
     if (v.name === 'list') freshId = null
     if (v.name === 'list') {
-      if (view.name !== 'list' && history.state?.fromList) history.back()
+      behind = undefined
+      if (view.name !== 'list' && history.state?.depth) history.go(-history.state.depth)
       else history.replaceState(null, '', url(v))
-    } else if (view.name === 'list') history.pushState({ fromList: true }, '', url(v))
-    else history.replaceState({ fromList: true }, '', url(v))
+    } else if (view.name === 'list') history.pushState({ depth: 1 }, '', url(v))
+    else if (v.name === 'print' && runView) {
+      behind = { view, scroll: window.scrollY }
+      history.pushState({ depth: (history.state?.depth ?? 0) + 1 }, '', url(v))
+      window.scrollTo(0, 0)
+    } else {
+      behind = undefined
+      history.replaceState({ depth: history.state?.depth ?? 1 }, '', url(v))
+    }
     view = v
   }
 </script>
@@ -129,15 +148,21 @@
   <StorageBanner />
   <LogoBanner onChoose={() => (logoOpen = true)} />
   {#if view.name === 'print' && current}
-    <PrintView checklist={current} rev={view.rev} onDone={() => go({ name: 'list' })} />
-  {:else if (view.name === 'run' || view.name === 'edit') && current}
-    <!-- One view for Run and Edit, so ticks stay when switching (the address follows the mode). -->
-    <ChecklistRunner checklist={current} editing={view.name === 'edit'} openDetails={current.id === freshId}
-      onDone={() => go({ name: 'list' })}
-      rev={view.name === 'run' ? view.rev : 'draft'}
-      onEditing={(on) => go(on ? { name: 'edit', id: current.id } : { name: 'run', id: current.id, rev: current.draft && 'draft' })}
-      onOpen={(rev) => go({ name: 'run', id: current.id, rev })}
-      onPrint={(rev) => go({ name: 'print', id: current.id, rev })} />
+    <PrintView checklist={current} rev={view.rev} onBack={() => history.back()} />
+  {/if}
+  {#if runView && current}
+    <!-- One view for Run and Edit, so ticks stay when switching (the address follows the mode), and while printing. -->
+    <!-- `contents`: the toolbar sticks to the top of the page, not just of this element. -->
+    <div style:display={view.name === 'print' ? 'none' : 'contents'}>
+      <ChecklistRunner checklist={current} editing={runView.name === 'edit'} openDetails={current.id === freshId}
+        onDone={() => go({ name: 'list' })}
+        rev={runView.name === 'run' ? runView.rev : 'draft'}
+        onEditing={(on) => go(on ? { name: 'edit', id: current.id } : { name: 'run', id: current.id, rev: current.draft && 'draft' })}
+        onOpen={(rev) => go({ name: 'run', id: current.id, rev })}
+        onPrint={(rev) => go({ name: 'print', id: current.id, rev })} />
+    </div>
+  {:else if view.name === 'print' && current}
+    <!-- Shown above. -->
   {:else if view.name === 'import' && wordImport.current}
     <WordImportReview {importError} onDone={() => go({ name: 'list' })} />
   {:else}

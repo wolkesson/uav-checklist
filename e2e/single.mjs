@@ -66,7 +66,9 @@ try {
   ]).catch(() => [null])
   if (!docx || !docx.suggestedFilename().endsWith('.docx')) fail('Export Word did not download a .docx')
 
-  // Browser Back returns to the list (routing uses the # part of the address, which works for files).
+  // Browser Back returns from print to the checklist, and then to the list (routing uses the # part of the address, which works for files).
+  await page.goBack()
+  await page.locator('.progress').waitFor({ timeout: 3000 }).catch(() => fail('Back from print did not return to the checklist'))
   await page.goBack()
   await page.getByRole('button', { name: 'New checklist' }).waitFor({ timeout: 3000 }).catch(() => fail('Back did not return to the list'))
 

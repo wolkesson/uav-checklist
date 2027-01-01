@@ -54,6 +54,8 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - An import says what it did in a line under the page title. Two different drafts are a question (*Keep my draft* / *Replace my draft*).
   So is a released version that differs from the one here with the same number: the differences are shown, and the file's
   version can be left out (*Keep only mine*) or added as the next draft. The released one stays as it is.
+- **Back in Print returns to where it was opened**: the list, or the same version in Run with its ticks, undo steps and
+  scroll position kept. Back in Run and Edit returns to the list.
 - Drafts can be run and printed; printouts, PDF and Word show **DRAFT** next to the date.
 
 ## Editing (in the Run view)
