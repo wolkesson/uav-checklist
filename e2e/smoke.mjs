@@ -994,6 +994,15 @@ try {
         await p.screenshot({ path: `${process.env.SHOTS}/revisions-draft-phone.png` })
         await p.setViewportSize({ width: 1280, height: 720 })
       }
+      // Each revision's frame holds its buttons too, also when they wrap on a phone.
+      await p.setViewportSize({ width: 360, height: 640 })
+      if (!(await revs.getByRole('listitem').evaluateAll((rows) => rows.every((li) => {
+        const f = li.getBoundingClientRect()
+        return parseFloat(getComputedStyle(li).borderTopWidth) >= 1 && [...li.querySelectorAll('button')].every((b) => { const r = b.getBoundingClientRect(); return r.top >= f.top && r.bottom <= f.bottom && r.left >= f.left && r.right <= f.right })
+      })))) fail('the frame of a revision should hold its buttons')
+      if (!(await revs.getByRole('listitem').evaluateAll((rows) => rows.every((li) => new Set([...li.querySelectorAll('button:not(.open)')].map((b) => Math.round(b.getBoundingClientRect().top))).size <= 1)))) fail('the buttons of a revision should stay on one line')
+      if (new Set(await revs.locator('.date').evaluateAll((ds) => ds.map((d) => Math.round(d.getBoundingClientRect().right)))).size !== 1) fail('the dates should line up on a phone')
+      await p.setViewportSize({ width: 1280, height: 720 })
       await revs.getByRole('button', { name: 'Delete draft v6' }).click()
       await p.getByRole('dialog', { name: 'Delete draft v6?' }).getByRole('button', { name: 'Delete draft' }).click()
       await revs.getByRole('button', { name: 'Close' }).click()
