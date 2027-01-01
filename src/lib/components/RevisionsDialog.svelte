@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Trash2 } from '@lucide/svelte'
+  import { CircleCheck, FilePlus, Pen, Trash2 } from '@lucide/svelte'
   import type { Checklist, Revision } from '../model'
   import type { RevisionRef } from '../revision'
   import { isDraft } from '../revision'
@@ -8,8 +8,11 @@
   import IconButton from './IconButton.svelte'
   import ModalDialog from './ModalDialog.svelte'
 
-  /** Every revision of a checklist: the draft, the current one and the earlier ones. Choosing one opens it; an earlier one can be deleted. */
-  let { open = $bindable(false), checklist: c, shown, onopen, ondelete }: {
+  /**
+   * Every revision of a checklist, and all that is done with them: choosing one opens it, a draft is released,
+   * corrected or deleted, a new draft starts from any released one, and an earlier one can be deleted.
+   */
+  let { open = $bindable(false), checklist: c, shown, onopen, ondelete, onrelease, oncorrect, ondeletedraft, onnewdraft }: {
     open: boolean
     checklist: Checklist
     /** The one open behind the dialog. */
@@ -17,6 +20,12 @@
     onopen: (rev: RevisionRef) => void
     /** Deletes an earlier revision (already confirmed). */
     ondelete: (revision: number) => void
+    // These ask first, in a dialog of their own.
+    onrelease: () => void
+    /** Version and date of the draft. */
+    oncorrect: () => void
+    ondeletedraft: () => void
+    onnewdraft: (from: RevisionRef) => void
   } = $props()
 
   let deleteOpen = $state(false)
@@ -37,9 +46,19 @@
           <span class="head"><strong>v{r.revision}</strong> <span class={['state', tone]}>{state}</span> <span class="date">{r.revisionDate ?? '—'}</span></span>
           {#if r.changeNote}<span class="note"><Markup text={r.changeNote} /></span>{/if}
         </button>
-        {#if typeof ref === 'number'}
-          <IconButton icon={Trash2} label={`Delete v${r.revision}`} variant="danger" tipAlign="end" onclick={() => { toDelete = ref; deleteOpen = true }} />
-        {/if}
+        <div class="buttons-of">
+          {#if isDraft(r)}
+            <button type="button" class="text-btn release" onclick={onrelease}><CircleCheck size={18} aria-hidden="true" />Release v{r.revision}</button>
+            <IconButton icon={Pen} label="Edit version and date" tipAlign="end" onclick={oncorrect} />
+            {#if r !== c}<IconButton icon={Trash2} label={`Delete draft v${r.revision}`} variant="danger" tipAlign="end" onclick={ondeletedraft} />{/if}
+          {:else if r === c && !c.draft}
+            <button type="button" class="text-btn" onclick={() => onnewdraft(undefined)}><FilePlus size={18} aria-hidden="true" />New draft</button>
+          {/if}
+          {#if typeof ref === 'number'}
+            <IconButton icon={FilePlus} label={`New draft from v${r.revision}`} tipAlign="end" onclick={() => onnewdraft(ref)} />
+            <IconButton icon={Trash2} label={`Delete v${r.revision}`} variant="danger" tipAlign="end" onclick={() => { toDelete = ref; deleteOpen = true }} />
+          {/if}
+        </div>
       </li>
     {/each}
   </ul>
@@ -59,11 +78,17 @@
 
 <style>
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-  li { display: flex; align-items: center; gap: 8px; }
-  .open { flex: 1; min-width: 0; min-height: 44px; display: grid; gap: 4px; text-align: left; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: none; }
+  /* The frame holds the revision and its buttons, also when they wrap to a line of their own. */
+  li { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 8px; padding: 4px; border: 1px solid var(--border); border-radius: 8px; }
+  li:has(.open[aria-current="true"]) { border-color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-ink); }
+  .buttons-of { display: flex; gap: 8px; } /* they wrap together */
+  .buttons-of:not(:has(:global(button))) { display: none; }
+  .text-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; white-space: nowrap; }
+  .text-btn.release { background: var(--released-solid); border-color: var(--released-solid); color: #fff; font-weight: 600; }
+  .text-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .open { flex: 1 1 180px; min-width: 0; min-height: 44px; display: grid; gap: 4px; text-align: left; padding: 6px 8px; border: none; border-radius: 5px; background: none; }
   .open:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); }
-  .open[aria-current="true"] { border-color: var(--accent-ink); box-shadow: inset 0 0 0 1px var(--accent-ink); }
-  .open:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+  .open:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
   .head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
   .state { font-size: .8rem; font-weight: 700; color: var(--muted); }
   .state.draft { color: var(--draft-fg); }

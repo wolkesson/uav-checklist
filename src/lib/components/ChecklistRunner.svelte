@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onMount, tick, untrack, type Component } from 'svelte'
-  import { ArrowDown, ArrowLeft, ArrowUp, Bold, Check, CircleCheck, FileDiff, FilePlus, History, Info, Italic, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, SquarePen, Trash2, TriangleAlert, Underline, Undo2 } from '@lucide/svelte'
+  import { ArrowDown, ArrowLeft, ArrowUp, Bold, Check, FileDiff, FilePlus, History, Info, Italic, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, SquarePen, Trash2, TriangleAlert, Underline, Undo2 } from '@lucide/svelte'
   import { isStep, itemType, newSection, SECTION_STYLES, setIndent, setItemType, type Checklist, type ChecklistItem, type ChecklistSection, type ItemType, type SectionStyle } from '../model'
   import { touch } from '../store.svelte'
   import { plainText } from '../markup'
-  import { deleteDraft, deleteEarlier, findRevision, isDraft, nextRevision, release, setRevision, startNewDraft, type RevisionRef } from '../revision'
+  import { deleteDraft, deleteEarlier, draftOf, findRevision, isDraft, nextRevision, release, setRevision, startNewDraft, type RevisionRef } from '../revision'
   import { changeCount, marksFor, seenRevisions } from '../changes'
   import type { Change } from '../diff'
   import ChangeList from './ChangeList.svelte'
@@ -18,6 +18,7 @@
   import IconButton from './IconButton.svelte'
   import GuiIcon from './GuiIcon.svelte'
   import GuiButtonIcon from './GuiButtonIcon.svelte'
+  import ToolbarActions from './ToolbarActions.svelte'
   import MenuButton, { type MenuItem } from './MenuButton.svelte'
   import ConfirmDialog from './ConfirmDialog.svelte'
   import ReleaseDialog from './ReleaseDialog.svelte'
@@ -52,6 +53,8 @@
   const c = $derived(findRevision(list, rev))
   const old = $derived(c !== list && c !== list.draft)
   const slot = $derived(c === list.draft ? 'draft' : old ? `v${c.revision}` : 'current')
+  /** Under the title: aircraft, class and version, as far as they are set. */
+  const subtitle = $derived([c.aircraft, c.safetyClass, `v${c.revision}`].filter(Boolean).join(' · '))
   /** `c` as the address shows it. */
   const shownRev = $derived<RevisionRef>(old ? c.revision : c === list ? undefined : 'draft')
   const ticks = $state<Record<string, Record<string, boolean>>>({ current: {}, draft: {} })
@@ -86,6 +89,14 @@
   let revisionsOpen = $state(false)
   let deleteDraftOpen = $state(false)
   let startDraftOpen = $state(false)
+  /** What the new draft is a copy of. */
+  let draftFrom = $state<RevisionRef>()
+  const source = $derived(findRevision(list, draftFrom))
+  function askNewDraft(from: RevisionRef) {
+    draftFrom = from
+    startDraftOpen = true
+  }
+  const draft = $derived(draftOf(list))
   let releaseOpen = $state(false)
   let editRevisionOpen = $state(false)
   let sectionToDelete = $state<ChecklistSection | null>(null)
@@ -96,25 +107,26 @@
   // Released checklists are locked: Edit first starts a new draft (next version), after asking.
   function startEditing() {
     if (isDraft(c) || (list.draft && !old)) onEditing(true)
-    else startDraftOpen = true
+    else askNewDraft(shownRev)
   }
   // Opened in edit mode (list, address) while released: back to Run, and ask.
   $effect(() => {
     if (editing && !isDraft(c)) {
       onEditing(false)
-      startDraftOpen = true
+      askNewDraft(undefined)
     }
   })
-  /** From the revision shown: the current one, or an earlier one to go back to. */
+  /** From the current revision, or an earlier one to go back to. */
   function newDraft() {
-    startNewDraft(list, c)
-    ticks.draft = old ? {} : { ...ticks.current } // a row corrected during a run: the ticks follow
+    const earlier = source !== list
+    startNewDraft(list, source)
+    ticks.draft = earlier ? {} : { ...ticks.current } // a row corrected during a run: the ticks follow
     clearUndo()
-    detailsOpen = false
+    revisionsOpen = false
     onEditing(true)
   }
   function releaseDraft(note: string) {
-    const beside = slot === 'draft'
+    const beside = !!list.draft // whichever revision is shown
     release(list, note)
     seenRevisions.set(list.id, list.revision) // the release dialog just showed the changes
     seen++
@@ -122,16 +134,17 @@
     if (beside) ticks.current = ticks.draft
     ticks.draft = {}
     clearUndo()
-    detailsOpen = false
+    revisionsOpen = false
     active = null
     onOpen(undefined)
   }
   function removeDraft() {
+    const shown = c === list.draft
     active = null
     deleteDraft(list)
     ticks.draft = {}
     clearUndo()
-    onOpen(undefined)
+    if (shown) onOpen(undefined)
   }
   function removeEarlier(revision: number) {
     const shown = old && c.revision === revision
@@ -145,9 +158,6 @@
     { label: 'Print or export PDF / Word', icon: Printer, onselect: () => onPrint(shownRev) },
     { label: 'Revisions', icon: History, onselect: () => (revisionsOpen = true) },
     ...(marks?.changes.length ? [{ label: `${showChanges ? 'Hide' : 'Show'} changes since v${marks.from.revision}`, icon: FileDiff, onselect: toggleChanges }] : []),
-    ...(isDraft(c) ? [{ label: `Release v${c.revision}`, icon: CircleCheck, onselect: () => (releaseOpen = true) }] : []),
-    ...(!isDraft(c) && !list.draft ? [{ label: `New draft (v${nextRevision(list)})`, icon: FilePlus, onselect: () => (startDraftOpen = true) }] : []),
-    ...(c === list.draft ? [{ label: `Delete draft v${c.revision}`, icon: Trash2, danger: true, onselect: () => (deleteDraftOpen = true) }] : []),
   ])
 
   // ---- undo --------------------------------------------------------------------------------------
@@ -331,6 +341,14 @@
   const formatDisabled = (f: Format) =>
     (f === 'bold' && inValue) || (fmt.inGui && (f === 'bold' || f === 'italic' || f === 'underline'))
 
+  // The toolbar stays at the top: whatever gets the focus or is scrolled to must not end up under it.
+  let head: HTMLElement | undefined = $state()
+  let headHeight = $state(0)
+  $effect(() => {
+    document.documentElement.style.scrollPaddingTop = `${headHeight}px`
+    return () => { document.documentElement.style.scrollPaddingTop = '' }
+  })
+
   // On touch screens the toolbar floats just above the row (CSS), out of the way of the system's
   // Cut / Copy / Paste menu, which iOS shows under the selection. Keep it in view when typing starts
   // (the system only scrolls the caret into view) and when the keyboard opens.
@@ -338,7 +356,7 @@
     if (!window.matchMedia('(pointer: coarse)').matches) return
     const bar = document.querySelector<HTMLElement>('.active-editor .e-format')
     if (!bar) return
-    const top = (window.visualViewport?.offsetTop ?? 0) + 8
+    const top = Math.max(window.visualViewport?.offsetTop ?? 0, head?.getBoundingClientRect().bottom ?? 0) + 8
     const r = bar.getBoundingClientRect()
     if (r.top < top) window.scrollBy(0, r.top - top)
   }
@@ -378,33 +396,39 @@
   {/if}
 {/snippet}
 
-{#if editing}
-  <div class="toolbar editbar" role="toolbar" aria-label="Editing">
-    <span class="edit-state"><SquarePen size={18} aria-hidden="true" /><span>Editing v{c.revision}</span></span>
-    <IconButton icon={Undo2} label="Undo" disabled={!undoSize} onclick={undoLast} />
-    <MenuButton label="Checklist actions" items={menuItems} />
-    <button type="button" class="done-btn" onclick={finishEditing}><Check size={18} aria-hidden="true" />Done</button>
-  </div>
-{:else}
-  <div class="toolbar">
-    <IconButton icon={ArrowLeft} label="Back to checklists" onclick={onDone} />
-    <IconButton icon={RotateCcw} label="Reset: untick all items" onclick={() => (ticks[slot] = {})} />
+<!-- Stays at the top while scrolling, with the line that names another revision than the one to use. -->
+<div class="sticky-head" bind:this={head} bind:offsetHeight={headHeight}>
+  {#if editing}
+    <div class="toolbar editbar" role="toolbar" aria-label="Editing">
+      <span class="edit-state"><SquarePen size={18} aria-hidden="true" /><span>Editing v{c.revision}</span></span>
+      <ToolbarActions label="Checklist actions" items={menuItems} />
+      <IconButton icon={Undo2} label="Undo" disabled={!undoSize} onclick={undoLast} />
+      <button type="button" class="done-btn" onclick={finishEditing}><Check size={18} aria-hidden="true" />Done</button>
+    </div>
+  {:else}
+    <div class="toolbar">
+      <IconButton icon={ArrowLeft} label="Back to checklists" onclick={onDone} />
+      <IconButton icon={RotateCcw} label="Reset: untick all items" onclick={() => (ticks[slot] = {})} />
+      {#if old}
+        <button type="button" class="edit-btn" onclick={() => askNewDraft(shownRev)}><FilePlus size={18} aria-hidden="true" />New draft from v{c.revision}</button>
+      {:else}
+        <button type="button" class="edit-btn" onclick={startEditing}><SquarePen size={18} aria-hidden="true" />Edit</button>
+      {/if}
+      <ToolbarActions label="Checklist actions" items={menuItems} />
+      <span class="progress">{count} / {all.length}{criticalOpen ? ` · ${criticalOpen} critical open` : ''}</span>
+    </div>
+    <!-- Another revision than the one to use must never be mistaken for it: the line stays in view. -->
     {#if old}
-      <button type="button" class="edit-btn" onclick={() => (startDraftOpen = true)}><FilePlus size={18} aria-hidden="true" />New draft from v{c.revision}</button>
-    {:else}
-      <button type="button" class="edit-btn" onclick={startEditing}><SquarePen size={18} aria-hidden="true" />Edit</button>
+      <div class="rev-note old"><p><strong>v{c.revision} is superseded.</strong> v{list.revision} is the version to use.</p>
+        <button type="button" onclick={() => onOpen(undefined)}>Open v{list.revision}</button></div>
+    {:else if c === list.draft}
+      <div class="rev-note"><p><strong>Draft v{c.revision}, not released.</strong> v{list.revision} is the version to use.</p>
+        <button type="button" onclick={() => onOpen(undefined)}>Open v{list.revision}</button></div>
     {/if}
-    <MenuButton label="Checklist actions" items={menuItems} />
-    <span class="progress">{count} / {all.length}{criticalOpen ? ` · ${criticalOpen} critical open` : ''}</span>
-  </div>
-  <!-- Another revision than the one to use must never be mistaken for it: the line stays in view. -->
-  {#if old}
-    <div class="rev-note old stay"><p><strong>v{c.revision} is superseded.</strong> v{list.revision} is the version to use.</p>
-      <button type="button" onclick={() => onOpen(undefined)}>Open v{list.revision}</button></div>
-  {:else if c === list.draft}
-    <div class="rev-note stay"><p><strong>Draft v{c.revision}, not released.</strong> v{list.revision} is the version to use.</p>
-      <button type="button" onclick={() => onOpen(undefined)}>Open v{list.revision}</button></div>
-  {:else if list.draft}
+  {/if}
+</div>
+{#if !editing}
+  {#if c === list && list.draft}
     <div class="rev-note old"><p>Draft v{list.draft.revision} is being prepared.</p>
       <button type="button" onclick={() => onOpen('draft')}>Open draft v{list.draft.revision}</button></div>
   {/if}
@@ -421,11 +445,11 @@
 {#if editing}
   <button type="button" class="details-btn" onclick={() => (detailsOpen = true)} aria-label="Checklist details">
     <h1><Markup text={c.title} /><SquarePen size={16} aria-hidden="true" /></h1>
-    <p class="muted">{c.aircraft ? `${c.aircraft} · ` : ''}v{c.revision} · <span class="draft-tag">DRAFT</span></p>
+    <p class="muted">{subtitle} · <span class="draft-tag">DRAFT</span></p>
   </button>
 {:else}
   <h1><Markup text={c.title} /></h1>
-  <p class="muted">{c.aircraft ? `${c.aircraft} · ` : ''}v{c.revision}{#if c.status !== 'released'}{' · '}<span class="draft-tag">DRAFT</span>{:else if old}{' · '}<span class="old-tag">SUPERSEDED</span>{/if}</p>
+  <p class="muted">{subtitle}{#if c.status !== 'released'}{' · '}<span class="draft-tag">DRAFT</span>{:else if old}{' · '}<span class="old-tag">SUPERSEDED</span>{/if}</p>
 {/if}
 
 <div class={["sections", { editing }]}>
@@ -554,17 +578,15 @@
 
 {#if !editing && all.length && count === all.length}<p class="complete" role="status">Checklist complete{old ? ` (superseded v${c.revision})` : ''}.</p>{/if}
 
-<ChecklistDetailsDialog bind:open={detailsOpen} checklist={c} onbeforeedit={checkpoint}
-  onEditRevision={() => (editRevisionOpen = true)} onRelease={() => (releaseOpen = true)} onNewDraft={() => { if (list.draft && !old) { detailsOpen = false; onEditing(true) } else startDraftOpen = true }}
-  superseded={old} draftExists={!!list.draft} />
+<ChecklistDetailsDialog bind:open={detailsOpen} checklist={c} onbeforeedit={checkpoint} superseded={old} />
 
 <ConfirmDialog
   bind:open={startDraftOpen}
   tone={list.draft ? 'danger' : 'primary'}
-  title={list.draft ? `Replace draft v${list.draft.revision}?` : old ? `New draft from v${c.revision}?` : `Edit v${c.revision}?`}
+  title={list.draft ? `Replace draft v${list.draft.revision}?` : source !== list ? `New draft from v${source.revision}?` : `Edit v${source.revision}?`}
   message={(list.draft
     ? `There can be only one draft. The changes in draft v${list.draft.revision} are lost and cannot be restored. `
-    : '') + `Draft v${nextRevision(list)} starts as a copy of v${c.revision}. v${list.revision} stays the version to use until you release the draft.`}
+    : '') + `Draft v${nextRevision(list)} starts as a copy of v${source.revision}. v${list.revision} stays the version to use until you release the draft.`}
   confirmLabel={list.draft ? 'Replace draft' : `Start draft v${nextRevision(list)}`}
   onconfirm={newDraft}
 />
@@ -578,10 +600,13 @@
 />
 
 <ReleaseDialog bind:open={releaseOpen} checklist={list} onrelease={releaseDraft} />
-<RevisionsDialog bind:open={revisionsOpen} checklist={list} shown={c} onopen={onOpen} ondelete={removeEarlier} />
+<RevisionsDialog bind:open={revisionsOpen} checklist={list} shown={c} onopen={onOpen} ondelete={removeEarlier}
+  onrelease={() => (releaseOpen = true)} oncorrect={() => (editRevisionOpen = true)} ondeletedraft={() => (deleteDraftOpen = true)} onnewdraft={askNewDraft} />
 
-<EditRevisionDialog bind:open={editRevisionOpen} revision={c.revision} date={c.revisionDate ?? ''} min={c === list.draft ? nextRevision(list) : 1}
-  onsave={(r, d) => { checkpoint(); setRevision(c, r, d); touch(c) }} />
+{#if draft}
+  <EditRevisionDialog bind:open={editRevisionOpen} revision={draft.revision} date={draft.revisionDate ?? ''} min={list.draft ? nextRevision(list) : 1}
+    onsave={(r, d) => { undo.push(snapshotOf(draft)); undoSize = undo.size; setRevision(draft, r, d); touch(draft) }} />
+{/if}
 
 <ConfirmDialog
   bind:open={deleteItemOpen}
@@ -613,15 +638,19 @@
   .old-tag { font-weight: 700; }
   .rev-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; padding: 8px 8px 8px 12px; border: 1px solid var(--draft-border); border-radius: 8px; background: var(--draft-bg); }
   .rev-note.old { border-color: var(--border); background: var(--card); }
-  .rev-note.stay { position: sticky; top: 0; z-index: 5; }
-  /* A row reached with the keyboard is not hidden under that line. */
-  .rev-note.stay ~ .sections input { scroll-margin-top: 120px; }
+  /* As wide as the page margins, so nothing shows beside it (change bars are in the margin). */
+  .sticky-head { position: sticky; top: 0; z-index: 30; margin: -8px -16px 8px; padding: 8px 16px; background: var(--bg); border-bottom: 1px solid var(--border); }
+  .sticky-head .toolbar { margin: 0; }
+  .sticky-head .rev-note { margin: 8px 0 0; }
+  /* At the top of the screen there is no room above for a tooltip. */
+  .sticky-head :global(.has-tip::after) { bottom: auto; top: calc(100% + 8px); }
   .rev-note p { flex: 1 1 200px; margin: 0; }
   .rev-note button { min-height: 40px; }
   .edit-btn, .done-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; font-weight: 600; }
   /* Edit mode: an amber bar replaces the toolbar, so the mode is always visible. */
   .editbar { background: var(--draft-bg); border: 1px solid var(--draft-border); border-radius: 8px; padding: 4px 4px 4px 12px; flex-wrap: nowrap; }
-  .edit-state { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 8px; color: var(--draft-fg); font-weight: 700; white-space: nowrap; overflow: hidden; }
+  .edit-state { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 8px; color: var(--draft-fg); font-weight: 700; white-space: nowrap; overflow: hidden; }
+  .editbar :global(.actions-fit) { justify-content: flex-end; }
   .edit-state span { overflow: hidden; text-overflow: ellipsis; }
   .done-btn { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
   .details-btn { display: block; width: 100%; text-align: left; background: none; border: none; padding: 0; border-radius: 6px; min-height: 0; }

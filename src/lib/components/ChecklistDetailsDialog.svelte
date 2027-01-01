@@ -1,85 +1,79 @@
 <script lang="ts">
-  import { CircleCheck, FilePlus, Lock, LockOpen, Pen } from '@lucide/svelte'
   import type { Revision } from '../model'
   import { touch } from '../store.svelte'
   import { isDraft } from '../revision'
-  import IconButton from './IconButton.svelte'
 
   /**
    * Checklist details (⋯ menu → Checklist details): what is not a row of the list. Title, aircraft
-   * and description; effectivity and class for print; revision with Release / New draft.
-   * Read-only while the checklist is released.
+   * and description; effectivity and class for print. Read-only for a released revision;
+   * drafts and releases are handled in RevisionsDialog.svelte.
    */
   let {
     open = $bindable(false),
     checklist: c,
     onbeforeedit,
-    onEditRevision,
-    onRelease,
-    onNewDraft,
     superseded = false,
-    draftExists = false,
   }: {
     open: boolean
     checklist: Revision
     /** Called before a change, so it can be undone. */
     onbeforeedit: () => void
-    onEditRevision: () => void
-    onRelease: () => void
-    onNewDraft: () => void
     /** An earlier revision, replaced by a later one. */
     superseded?: boolean
-    /** A draft is being prepared beside this released revision. */
-    draftExists?: boolean
   } = $props()
 
   const uid = $props.id()
   let dialog: HTMLDialogElement | undefined = $state()
   let firstInput: HTMLInputElement | undefined = $state()
+  let closeButton: HTMLButtonElement | undefined = $state()
   const locked = $derived(!isDraft(c))
+
+  /** Where the tip that says why nothing can be changed is shown, if it is: a CSS position. */
+  let tipAt = $state('')
+  /** Shown on an attempt to change a locked field: a click or tap in it, typing or pasting. Reading and copying don't count. */
+  function onAttempt(e: Event) {
+    const field = e.target as HTMLElement
+    if (!locked || !field.matches('input, textarea')) return
+    if (e instanceof KeyboardEvent && (e.ctrlKey || e.metaKey || e.altKey || !(e.key.length === 1 || ['Backspace', 'Delete', 'Enter'].includes(e.key)))) return
+    // Under the field, or above it in the lower half, so it never covers Close or leaves the dialog.
+    const height = (e.currentTarget as HTMLElement).offsetHeight
+    const below = field.offsetTop + field.offsetHeight / 2 < height / 2
+    tipAt = below ? `top: ${field.offsetTop + field.offsetHeight + 6}px` : `bottom: ${height - field.offsetTop + 6}px`
+  }
 
   $effect(() => {
     if (!dialog) return
     if (open && !dialog.open) {
       dialog.showModal()
-      firstInput?.focus()
+      // Locked: nothing to type, so start at Close.
+      if (locked) closeButton?.focus()
+      else firstInput?.focus()
     } else if (!open && dialog.open) {
       dialog.close()
     }
   })
 </script>
 
-<dialog bind:this={dialog} onclose={() => (open = false)} aria-labelledby="{uid}-title">
-  <div class="body" onfocusin={(e) => { if ((e.target as HTMLElement).matches('input, textarea')) onbeforeedit() }} oninput={() => touch(c)}>
+<dialog bind:this={dialog} onclose={() => { open = false; tipAt = '' }} aria-labelledby="{uid}-title">
+  <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+  <div class="body" onclick={onAttempt} onkeydown={onAttempt} onpaste={onAttempt} onfocusout={() => (tipAt = '')}
+    onfocusin={(e) => { if (!locked && (e.target as HTMLElement).matches('input, textarea')) onbeforeedit() }} oninput={() => touch(c)}>
     <h2 id="{uid}-title">Checklist details</h2>
-    <label>Title <input bind:this={firstInput} bind:value={c.title} disabled={locked} /></label>
+    <label>Title <input bind:this={firstInput} bind:value={c.title} readonly={locked} /></label>
     <div class="aircraft">
-      <label>Aircraft <input bind:value={c.aircraft} disabled={locked} placeholder="e.g. model / serial" /></label>
-      <label>Class <input bind:value={c.safetyClass} disabled={locked} placeholder="e.g. K2" /></label>
+      <label>Aircraft <input bind:value={c.aircraft} readonly={locked} placeholder="e.g. model / serial" /></label>
+      <label>Class <input bind:value={c.safetyClass} readonly={locked} placeholder="e.g. K2" /></label>
     </div>
-    <label>Description <textarea bind:value={c.description} disabled={locked} rows="2"></textarea></label>
-    <label>Additional footer <input bind:value={c.effectivity} disabled={locked} placeholder="e.g. Effectivity: DJI Mavic 3 App 1.13.9" /></label>
+    <label>Description <textarea bind:value={c.description} readonly={locked} rows="2"></textarea></label>
+    <label>Additional footer <input bind:value={c.effectivity} readonly={locked} placeholder="e.g. Effectivity: DJI Mavic 3 App 1.13.9" /></label>
 
-    <p class="hint">The logo is the same for all checklists: <strong>Logo</strong> in the app menu (☰).</p>
-
-    <div class="label">Revision</div>
-    <div class={["rev-line", { released: locked, superseded }]} role="group" aria-label="Revision">
-      <span class="badge">
-        {#if locked}<Lock size={14} aria-hidden="true" />{superseded ? 'Superseded' : 'Released'}{:else}<LockOpen size={14} aria-hidden="true" />Draft{/if}
-      </span>
-      <span class="rev-text">v{c.revision} · {c.revisionDate ?? '—'}</span>
-      {#if locked}
-        <button type="button" class="rev-btn" onclick={onNewDraft}><FilePlus size={18} aria-hidden="true" />{draftExists && !superseded ? 'Edit draft' : 'New draft'}</button>
-      {:else}
-        <IconButton icon={Pen} label="Edit version and date" tipAlign="end" onclick={onEditRevision} />
-        <button type="button" class="rev-btn release" onclick={onRelease}><CircleCheck size={18} aria-hidden="true" />Release</button>
-      {/if}
+    <!-- Always in the page, so screen readers announce what is put in it. -->
+    <div role="status" class="tip-region">
+      {#if tipAt}<div class="tip" style={tipAt}>v{c.revision} is {superseded ? 'superseded' : 'released'}, so its details can't be changed. Start or open a draft under <strong>Revisions</strong>.</div>{/if}
     </div>
-
-    {#if c.changeNote}<p class="hint note">{c.changeNote}</p>{/if}
 
     <div class="buttons">
-      <button type="button" class="primary" onclick={() => (open = false)}>Close</button>
+      <button type="button" class="primary" bind:this={closeButton} onclick={() => (open = false)}>Close</button>
     </div>
   </div>
 </dialog>
@@ -90,32 +84,19 @@
     padding: 18px; background: var(--bg); color: var(--fg); box-shadow: 0 10px 40px rgba(0, 0, 0, .35);
   }
   dialog::backdrop { background: rgba(0, 0, 0, .45); }
-  .body { display: grid; gap: 10px; }
+  .body { position: relative; display: grid; gap: 10px; }
   h2 { font-size: 1.15rem; margin: 0; text-transform: none; letter-spacing: normal; }
   label { display: grid; gap: 4px; font-size: .9rem; }
-  .label { font-size: .9rem; }
   .aircraft { display: grid; grid-template-columns: 1fr 5rem; gap: 10px; } /* Class is about three letters long. */
   .aircraft input { min-width: 0; width: 100%; }
   input { min-height: 40px; }
-  input:disabled, textarea:disabled { background: var(--card); color: var(--fg); opacity: .75; }
-  .hint { margin: 0; color: var(--muted); font-size: .85rem; }
+  input:read-only, textarea:read-only { background: var(--card); color: var(--fg); opacity: .75; cursor: default; }
+  .tip-region { display: contents; }
+  .tip {
+    position: absolute; left: 0; right: 0; z-index: 20; pointer-events: none; padding: 8px 10px; border-radius: 5px;
+    background: var(--tip-bg); color: var(--tip-fg); font-size: .85rem; line-height: 1.35;
+  }
   .buttons { display: flex; justify-content: flex-end; }
   .buttons button { min-height: 40px; padding: 6px 18px; font-weight: 600; }
 
-  /* Revision: amber = draft, green = released. */
-  .rev-line {
-    display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 0 0 10px; min-width: 0;
-    border: 1px solid var(--draft-border); border-radius: 6px; background: var(--draft-bg);
-  }
-  .rev-line.released { border-color: var(--released-border); background: var(--released-bg); }
-  .rev-line.superseded { border-color: var(--border); background: var(--card); }
-  .note { white-space: pre-line; overflow-wrap: anywhere; }
-  .badge { display: inline-flex; align-items: center; gap: 4px; font-size: .8rem; font-weight: 700; color: var(--draft-fg); white-space: nowrap; flex: none; }
-  .released .badge { color: var(--released-fg); }
-  .superseded .badge { color: var(--muted); }
-  .rev-text { flex: 1; min-width: 0; font-family: var(--font-mono); font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .rev-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 6px 10px; white-space: nowrap; flex: none; }
-  .rev-btn.release { background: var(--released-solid); border-color: var(--released-solid); color: #fff; font-weight: 600; }
-  .rev-line :global(.icon-btn) { min-height: 38px; height: 38px; width: 38px; flex: none; }
-  @media (max-width: 420px) { .rev-btn :global(svg) { display: none; } }
 </style>

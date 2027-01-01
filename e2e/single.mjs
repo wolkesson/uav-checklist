@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { resolve } from 'node:path'
 import { fakeDocx, row, table, title } from './fake-docx.ts'
+import { checklistAction } from './actions.mjs'
 import { guardNetwork, isInBrowser, NO_DNS_ARGS } from './network-guard.mjs'
 
 const FILE = pathToFileURL(resolve('dist-single/uav-checklist.html')).href
@@ -51,8 +52,7 @@ try {
     page.getByRole('dialog', { name: 'Export checklists' }).getByRole('button', { name: 'Export', exact: true }).click(),
   ]).catch(() => [null])
   if (!json || !json.suggestedFilename().endsWith('.json')) fail('Export checklists did not download a .json')
-  await page.getByRole('button', { name: 'Checklist actions' }).click()
-  await page.getByRole('menuitem', { name: 'Print or export PDF / Word' }).click()
+  await checklistAction(page, 'Print or export PDF / Word')
   await page.locator('.sheet').first().waitFor({ timeout: 5000 }).catch(() => fail('print preview rendered no pages'))
   const [pdf] = await Promise.all([
     page.waitForEvent('download', { timeout: 15000 }),
@@ -98,11 +98,20 @@ try {
   await shows('Wind 8')
   if (await page.locator('.run input[type=checkbox]').isChecked()) fail('ticks of v4 should not show in the draft')
   await page.getByText('v4 is the version to use').waitFor({ timeout: 3000 }).catch(() => fail('the draft should name the version to use'))
-  await page.getByRole('button', { name: 'Checklist actions' }).click()
-  await page.getByRole('menuitem', { name: 'Revisions' }).click()
+  await checklistAction(page, 'Revisions')
   await page.getByRole('dialog', { name: 'Revisions' }).getByRole('button', { name: /^v3/ }).click()
   await shows('Wind 12')
   await page.getByText('v3 is superseded.').waitFor({ timeout: 3000 }).catch(() => fail('v3 should say it is superseded'))
+  await page.goBack()
+  // The draft released while v4 is shown: the new version starts without v4's ticks.
+  await two.locator('.card-main').click()
+  await shows('Wind 10')
+  await page.locator('.run input[type=checkbox]').check()
+  await checklistAction(page, 'Revisions')
+  await page.getByRole('dialog', { name: 'Revisions' }).getByRole('button', { name: 'Release v5' }).click()
+  await page.getByRole('dialog', { name: 'Release v5?' }).getByRole('button', { name: 'Release v5' }).click()
+  await shows('Wind 8')
+  if (await page.locator('.run input[type=checkbox]').isChecked()) fail('ticks of v4 should not carry over to v5 when it is released')
   await page.goBack()
 
   // Word import works from the single file too (its reader is loaded on demand elsewhere).

@@ -6,6 +6,7 @@ import { chromium, devices } from 'playwright'
 import { spawn } from 'node:child_process'
 import { bullet, cell, fakeDocx, p as para, row, table, title } from './fake-docx.ts'
 import { readFileSync } from 'node:fs'
+import { checklistAction } from './actions.mjs'
 import { guardNetwork, isInBrowser, NO_DNS_ARGS } from './network-guard.mjs'
 
 const PORT = 4179
@@ -90,21 +91,28 @@ try {
   await dialog.getByRole('button', { name: 'Delete checklist' }).click()
   if ((await page.locator('.card').count()) !== before - 1) fail('confirming delete did not remove the checklist')
 
-  // New checklist: opens in edit mode with its details (title, revision) in a dialog.
+  // New checklist: opens in edit mode with its details (title, aircraft) in a dialog.
   await page.getByRole('button', { name: 'New checklist' }).click()
   const details = page.getByRole('dialog', { name: 'Checklist details' })
   await details.waitFor({ timeout: 3000 }).catch(() => fail('a new checklist should open its details'))
   await details.getByLabel('Title', { exact: true }).fill('Smoke test')
+  if (await details.getByText(/Draft|v1\b/).count()) fail('revisions belong in the Revisions dialog, not in the details')
+  await details.getByRole('button', { name: 'Close' }).click()
   // Revision: a new checklist is a draft; version/date can be corrected (the date is then pinned).
-  const revLine = details.getByRole('group', { name: 'Revision' })
+  await checklistAction(page, 'Revisions')
+  const revisions = page.getByRole('dialog', { name: 'Revisions' })
+  const revLine = revisions.getByRole('listitem').first()
   if (!(await revLine.textContent()).includes('Draft')) fail('a new checklist should be a draft')
   await revLine.getByRole('button', { name: 'Edit version and date' }).click()
   const revDialog = page.getByRole('dialog', { name: 'Edit version and date' })
   await revDialog.getByRole('spinbutton', { name: 'Version' }).fill('12')
   await revDialog.getByLabel('Date', { exact: true }).fill('2026-11-20')
   await revDialog.getByRole('button', { name: 'Save' }).click()
+  if (!/v12\s*Draft\s*2026-11-20/.test(await revLine.textContent())) fail(`edited version/date not kept: ${await revLine.textContent()}`)
+  if (await revLine.getByRole('button', { name: /^Delete/ }).count()) fail('a draft that is the whole checklist is deleted with the checklist, not here')
+  await revisions.getByRole('button', { name: 'Close' }).click()
+  await checklistAction(page, 'Checklist details')
   await details.getByLabel('Title', { exact: true }).fill('Smoke test edited')
-  if (!(await revLine.textContent()).includes('v12 · 2026-11-20')) fail(`edited version/date not kept: ${await revLine.textContent()}`)
   await details.getByRole('button', { name: 'Close' }).click()
 
   // One logo for all checklists, in the app menu (LogoDialog.svelte); not in a checklist's details.
@@ -135,8 +143,8 @@ try {
   if (!/width="\d+"/.test(svgText) || !/height="240"/.test(svgText)) fail(`SVG logo did not get a size from its viewBox: ${svgText.slice(0, 120)}`)
   await logoDlg.getByRole('button', { name: 'Close' }).click()
 
-  // Edit mode keeps the Run layout: an amber bar with Undo, the ⋯ menu and Done; tap a row to edit it.
-  for (const name of ['Undo', 'Checklist actions', 'Done', 'Add item', 'Add section']) {
+  // Edit mode keeps the Run layout: an amber bar with the actions, Undo and Done; tap a row to edit it.
+  for (const name of ['Undo', 'Checklist details', 'Revisions', 'Done', 'Add item', 'Add section']) {
     if (!(await page.getByRole('button', { name, exact: true }).count())) fail(`edit mode button "${name}" missing`)
   }
   if (!(await page.locator('.editbar').textContent()).includes('Editing v12')) fail('edit bar should say Editing v12')
@@ -253,8 +261,7 @@ try {
     if ((await page.locator('.run .tickbox.on').count()) !== 1) fail('the tick should show (not tickable) in edit mode')
     await page.getByRole('button', { name: 'Done', exact: true }).click()
     if (!(await li.locator('input').isChecked())) fail('the tick was lost after editing')
-    await page.getByRole('button', { name: 'Checklist actions' }).click()
-    await page.getByRole('menuitem', { name: 'Print or export PDF / Word' }).click()
+    await checklistAction(page, 'Print or export PDF / Word')
     const row = page.locator('.sheet .cl-row.critical').first()
     await row.waitFor({ timeout: 5000 }).catch(() => fail('critical row missing in print'))
     const p = await row.evaluate((e) => ({ color: getComputedStyle(e).color, weight: getComputedStyle(e).fontWeight }))
@@ -414,15 +421,30 @@ try {
   await dragTo(page.locator('.sec').nth(1).locator('li [data-handle-id]').first(), empty.y + empty.height / 2)
   if ((await textsOf(0)) !== 'A' || (await textsOf(1)) !== '_BC') fail(`drag into empty section: got ${await textsOf(0)} / ${await textsOf(1)}`)
 
-  // Release (⋯ menu) asks first, locks the list and leaves edit mode; Edit then asks to start the next draft.
-  await page.getByRole('button', { name: 'Checklist actions' }).click()
-  await page.getByRole('menuitem', { name: 'Release v12' }).click()
-  await page.getByRole('dialog').getByRole('button', { name: 'Release v12' }).click()
+  // Release (Revisions) asks first, locks the list and leaves edit mode; Edit then asks to start the next draft.
+  for (const name of [/^Release/, /^Delete draft/, /^New draft/]) if (await page.locator('.sticky-head').getByRole('button', { name }).count()) fail(`${name} should be in the Revisions dialog only`)
+  await checklistAction(page, 'Revisions')
+  await revLine.getByRole('button', { name: 'Release v12' }).click()
+  await page.getByRole('dialog', { name: 'Release v12?' }).getByRole('button', { name: 'Release v12' }).click()
+  if (await page.locator('dialog[open]').count()) fail('releasing should close the dialogs')
   if (!(await page.getByRole('button', { name: 'Edit', exact: true }).count())) fail('Release should end edit mode')
-  await page.getByRole('button', { name: 'Checklist actions' }).click()
-  await page.getByRole('menuitem', { name: 'Checklist details' }).click()
-  if (!(await revLine.textContent()).includes('Released')) fail('Release did not release the checklist')
-  if (!(await details.getByLabel('Title', { exact: true }).isDisabled())) fail('a released checklist should be read-only')
+  await checklistAction(page, 'Checklist details')
+  const why = details.getByText("v12 is released, so its details can't be changed")
+  if (await why.count()) fail('the tip about locked details should wait for an attempt to change them')
+  await details.getByLabel('Title', { exact: true }).click()
+  await why.waitFor({ timeout: 3000 }).catch(() => fail('clicking a locked detail should say why it is locked'))
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/locked.png` })
+  await page.keyboard.press('Tab')
+  if (await why.count()) fail('the tip about locked details should go when the field is left')
+  await page.keyboard.type('x')
+  if (!(await why.count()) || (await details.getByLabel('Aircraft', { exact: true }).inputValue()).includes('x')) fail('typing in a locked detail should change nothing and say why')
+  if (process.env.SHOTS) {
+    await page.setViewportSize({ width: 360, height: 640 })
+    await details.getByLabel('Additional footer').click()
+    await page.screenshot({ path: `${process.env.SHOTS}/locked-phone.png` })
+    await page.setViewportSize({ width: 1280, height: 720 })
+  }
+  if (!(await details.getByLabel('Title', { exact: true }).evaluate((e) => e.readOnly))) fail('a released checklist should be read-only')
   await details.getByRole('button', { name: 'Close' }).click()
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Start draft v13' }).click()
@@ -444,8 +466,7 @@ try {
   await page.getByRole('option', { name: 'Notes' }).click()
   if (!(await secEdit.getByRole('button', { name: 'Box style: Notes' }).count())) fail('section style did not change to Notes')
 
-  await page.getByRole('button', { name: 'Checklist actions' }).click()
-  await page.getByRole('menuitem', { name: 'Print or export PDF / Word' }).click()
+  await checklistAction(page, 'Print or export PDF / Word')
   await page.locator('.sheet').first().waitFor({ timeout: 5000 }).catch(() => fail('print preview rendered no pages'))
   if (!(await page.locator('.sheet .page-header img').count())) fail('logo missing from printed header')
   if (!(await page.locator('.sheet .page-header .draft').count())) fail('DRAFT missing from the printed header of a draft')
@@ -584,13 +605,14 @@ try {
     if (!(await imported.textContent()).includes('v4')) fail('imported Word checklist not saved with its version')
     await imported.locator('.card-main').click()
     if ((await page.locator('.run input[type=checkbox]').count()) !== 2) fail('type chosen in the review was not kept, or a heading got a tick box')
-    await page.getByRole('button', { name: 'Checklist actions' }).click()
-    await page.getByRole('menuitem', { name: 'Checklist details' }).click()
+    await checklistAction(page, 'Checklist details')
     const dlg = page.getByRole('dialog', { name: 'Checklist details' })
     await dlg.getByLabel('Class', { exact: true }).fill('K2')
+    await dlg.getByLabel('Aircraft', { exact: true }).fill('Quad')
     await dlg.getByRole('button', { name: 'Close' }).click()
-    await page.getByRole('button', { name: 'Checklist actions' }).click()
-    await page.getByRole('menuitem', { name: 'Print or export PDF / Word' }).click()
+    await page.getByText(/^Quad · K2 · v4 · DRAFT$/).waitFor({ timeout: 3000 }).catch(() => fail('the class should be between the aircraft and the version under the title'))
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/class.png` })
+    await checklistAction(page, 'Print or export PDF / Word')
     const head = page.locator('.sheet .page-header').first()
     await head.waitFor({ timeout: 5000 }).catch(() => fail('print preview of the Word checklist rendered no pages'))
     if ((await head.locator('.safety-class').textContent()) !== 'K2') fail('class not printed')
@@ -828,7 +850,7 @@ try {
         await fc.setFiles({ name: 'history.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ kind: 'uav-checklist', schemaVersion: 9, checklists: lists })) })
       }
       const status = async (text) => p.getByRole('status').filter({ hasText: text }).waitFor({ timeout: 3000 }).catch(() => fail(`import should say: ${text}`))
-      const menu = async (name) => { await p.getByRole('button', { name: 'Checklist actions' }).click(); await p.getByRole('menuitem', { name }).click() }
+      const menu = (name) => checklistAction(p, name)
       const card = p.locator('.card').filter({ hasText: 'History' })
       const exp = p.getByRole('dialog', { name: 'Export checklists' })
       const openExport = async () => { await p.getByRole('button', { name: 'Menu', exact: true }).click(); await p.getByRole('menuitem', { name: 'Export checklists' }).click() }
@@ -842,7 +864,8 @@ try {
       await p.getByRole('dialog').getByRole('button', { name: 'Start draft v5' }).click()
       await p.locator('.row-grab').click()
       await p.getByLabel('Item text').fill('Wind 8')
-      await menu('Release v5')
+      await menu('Revisions')
+      await p.getByRole('dialog', { name: 'Revisions' }).getByRole('button', { name: 'Release v5' }).click()
       const rel = p.getByRole('dialog', { name: 'Release v5?' })
       const changes = await rel.getByRole('region', { name: 'Changes since v4' }).textContent()
       if (!/Changed\s*Limits\s*Wind 10.*Wind 8/s.test(changes)) fail(`release should show what changed: ${changes}`)
@@ -857,8 +880,25 @@ try {
       await menu('Show changes since v4')
       await p.locator('.run li.marked .change-note').getByText('Was Wind 10').waitFor({ timeout: 3000 }).catch(() => fail('a changed row should show how it was'))
       if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/marks.png` })
-      await p.getByRole('button', { name: 'Hide changes' }).click()
+      await p.getByRole('button', { name: 'Hide changes', exact: true }).click()
       if (await p.locator('.run li.marked').count()) fail('Hide changes should remove the marks')
+      // The toolbar shows the actions that fit, the rest is under ⋯, and it stays at the top.
+      {
+        const bar = p.locator('.sticky-head')
+        const more = bar.getByRole('button', { name: 'Checklist actions' })
+        if (await more.count()) fail('on a wide screen every action should be in the toolbar')
+        await p.setViewportSize({ width: 360, height: 400 })
+        await more.waitFor({ timeout: 3000 }).catch(() => fail('on a narrow screen the actions that do not fit should be under ⋯'))
+        await more.click()
+        if (!(await p.getByRole('menuitem', { name: 'Revisions' }).count()) || (await bar.getByRole('button', { name: 'Revisions' }).count())) fail('an action should be either in the toolbar or under ⋯')
+        await p.keyboard.press('Escape')
+        if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) fail('the toolbar makes a narrow page scroll sideways')
+        await p.evaluate(() => { document.querySelector('main').style.minHeight = '1500px'; scrollTo(0, 500) })
+        if (Math.abs((await bar.boundingBox()).y) > 1) fail('the toolbar should stay at the top while scrolling')
+        await p.evaluate(() => { document.querySelector('main').style.minHeight = ''; scrollTo(0, 0) })
+        await p.setViewportSize({ width: 1280, height: 720 })
+        await more.waitFor({ state: 'detached', timeout: 3000 }).catch(() => fail('the actions should return to the toolbar when there is room'))
+      }
       await menu('Revisions')
       const revs = p.getByRole('dialog', { name: 'Revisions' })
       const shown = await revs.getByRole('listitem').allTextContents()
@@ -947,8 +987,25 @@ try {
       await row('Wind 8')
       await p.getByRole('button', { name: 'Open draft v6' }).click()
       await row('Wind 10')
-      await menu('Delete draft v6')
-      await p.getByRole('dialog').getByRole('button', { name: 'Delete draft' }).click()
+      await menu('Revisions')
+      if (process.env.SHOTS) {
+        await p.screenshot({ path: `${process.env.SHOTS}/revisions-draft.png` })
+        await p.setViewportSize({ width: 360, height: 640 })
+        await p.screenshot({ path: `${process.env.SHOTS}/revisions-draft-phone.png` })
+        await p.setViewportSize({ width: 1280, height: 720 })
+      }
+      // Each revision's frame holds its buttons too, also when they wrap on a phone.
+      await p.setViewportSize({ width: 360, height: 640 })
+      if (!(await revs.getByRole('listitem').evaluateAll((rows) => rows.every((li) => {
+        const f = li.getBoundingClientRect()
+        return parseFloat(getComputedStyle(li).borderTopWidth) >= 1 && [...li.querySelectorAll('button')].every((b) => { const r = b.getBoundingClientRect(); return r.top >= f.top && r.bottom <= f.bottom && r.left >= f.left && r.right <= f.right })
+      })))) fail('the frame of a revision should hold its buttons')
+      if (!(await revs.getByRole('listitem').evaluateAll((rows) => rows.every((li) => new Set([...li.querySelectorAll('button:not(.open)')].map((b) => Math.round(b.getBoundingClientRect().top))).size <= 1)))) fail('the buttons of a revision should stay on one line')
+      if (new Set(await revs.locator('.date').evaluateAll((ds) => ds.map((d) => Math.round(d.getBoundingClientRect().right)))).size !== 1) fail('the dates should line up on a phone')
+      await p.setViewportSize({ width: 1280, height: 720 })
+      await revs.getByRole('button', { name: 'Delete draft v6' }).click()
+      await p.getByRole('dialog', { name: 'Delete draft v6?' }).getByRole('button', { name: 'Delete draft' }).click()
+      await revs.getByRole('button', { name: 'Close' }).click()
       await row('Wind 8')
       if (await p.getByText('is being prepared').count()) fail('the draft was not deleted')
       if (await p.locator('dialog[open]').count()) fail('no dialog should open after deleting a draft')
@@ -961,8 +1018,16 @@ try {
       await row('Wind 8')
       await p.getByRole('button', { name: 'Open draft v6' }).click()
       await row('Wind 99')
-      await menu('Delete draft v6')
-      await p.getByRole('dialog').getByRole('button', { name: 'Delete draft' }).click()
+      await menu('Revisions')
+      if (process.env.SHOTS) {
+        await p.screenshot({ path: `${process.env.SHOTS}/revisions-draft.png` })
+        await p.setViewportSize({ width: 360, height: 640 })
+        await p.screenshot({ path: `${process.env.SHOTS}/revisions-draft-phone.png` })
+        await p.setViewportSize({ width: 1280, height: 720 })
+      }
+      await revs.getByRole('button', { name: 'Delete draft v6' }).click()
+      await p.getByRole('dialog', { name: 'Delete draft v6?' }).getByRole('button', { name: 'Delete draft' }).click()
+      await revs.getByRole('button', { name: 'Close' }).click()
       await row('Wind 8')
       // Export: the current version, with the history if asked for.
       await openExport()

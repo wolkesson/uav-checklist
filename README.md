@@ -37,7 +37,7 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
 - Title, aircraft, description, footer text and class live in **Checklist details**. The company logo is the same for all checklists: **Logo** in the ☰ menu.
 - Revisions: a checklist is a **Draft** until you **Release** it. A released list is locked; editing it starts
   the next draft (v4, v5 …) beside it, and the released version stays in use until the draft is released.
-  Drafts can be deleted, and print with *DRAFT* in the header.
+  **Revisions** has it all in one place: release, new draft, correct the version or date, delete. Drafts print with *DRAFT* in the header.
 - Revision history: every released version is kept and can be opened, run, exported, printed (marked *SUPERSEDED*) or used
   as the start of a new draft. Nothing is deleted automatically; earlier versions you don't need can be deleted under
   **Revisions**. Releasing shows what changed and takes an optional note.
