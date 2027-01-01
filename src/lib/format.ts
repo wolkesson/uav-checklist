@@ -59,7 +59,8 @@ export function pathAround(t: string, i: number): [number, number] | null {
 
 /** Symbols offered by the Symbol menu when editing an item; inserted at the cursor as plain text.
  *  The hourglass has the text-style selector (U+FE0E), so phones draw it like the text, not as a
- *  coloured emoji. ² and ↑ ↓ are in the bundled Inter font; ← → and ⌛ come from the system font. */
+ *  coloured emoji. ² and all four arrows are in the bundled fonts (src/fonts-arrows.css); ⌛ comes
+ *  from the system font. */
 export const SYMBOLS: readonly { char: string; label: string }[] = [
   { char: '\u231B\uFE0E', label: 'Hourglass (wait)' },
   { char: '\u00B2', label: 'Squared' },

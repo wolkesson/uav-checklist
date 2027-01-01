@@ -53,9 +53,17 @@
 
   const enabled = () => [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])]
 
+  // The side the menu opens to: `align`, unless that would run off the screen (e.g. a button near the
+  // right edge of a phone in the floating bar).
+  let side: 'start' | 'end' = $state('end')
+
   async function show(focusLast = false, focusItem = true) {
+    side = align
     open = true
     await tick()
+    const r = menu?.getBoundingClientRect()
+    if (r && side === 'start' && r.right > window.innerWidth - 4) side = 'end'
+    else if (r && side === 'end' && r.left < 4) side = 'start'
     const all = enabled()
     if (focusItem) (focusLast ? all[all.length - 1] : all[0])?.focus()
   }
@@ -111,7 +119,7 @@
   </button>
 
   {#if open}
-    <div class={["menu", { start: align === 'start' }]} id={`${uid}-menu`} role="menu" aria-label={label} tabindex="-1" bind:this={menu} onkeydown={onMenuKey}>
+    <div class={["menu", { start: side === 'start' }]} id={`${uid}-menu`} role="menu" aria-label={label} tabindex="-1" bind:this={menu} onkeydown={onMenuKey}>
       {#each items as item (item.label)}
         <button type="button" role="menuitem" class={{ danger: item.danger }} disabled={item.disabled} onclick={(e) => run(item, e)}
           onmousedown={(e) => { if (keepFocus) e.preventDefault() }}>

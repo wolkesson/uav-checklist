@@ -724,6 +724,20 @@ try {
     const barBottom = await phone.getByRole('toolbar', { name: 'Formatting' }).evaluate((e) => e.getBoundingClientRect().bottom)
     const textTop = await phone.getByLabel('Item text').evaluate((e) => e.getBoundingClientRect().top)
     if (barBottom > textTop) fail(`on touch screens the formatting bar should float above the text (bar bottom ${barBottom}, text top ${textTop})`)
+    // The Symbol button sits in that bar, second to last (just before Undo), finger-sized.
+    const barOrder = await phone.getByRole('toolbar', { name: 'Formatting' }).evaluate((bar) =>
+      [...bar.querySelectorAll('button[aria-label]')].filter((b) => b.getClientRects().length)
+        .map((b) => ({ name: b.getAttribute('aria-label'), x: b.getBoundingClientRect().left, h: b.getBoundingClientRect().height }))
+        .sort((p, q) => p.x - q.x))
+    const order = barOrder.map((b) => b.name.split(' (')[0])
+    if (order.at(-2) !== 'Insert symbol' || order.at(-1) !== 'Undo') fail(`floating bar on a phone should end with Symbol, Undo: ${order.join(', ')}`)
+    if (barOrder.find((b) => b.name === 'Insert symbol').h < 44) fail('the Symbol button should be 44 px on touch screens')
+    // Its menu opens on the side that fits the screen.
+    await phone.getByRole('button', { name: 'Insert symbol' }).click()
+    const menuBox = await phone.getByRole('menu', { name: 'Insert symbol' }).boundingBox()
+    const vw = phone.viewportSize().width
+    if (!menuBox || menuBox.x < 0 || menuBox.x + menuBox.width > vw) fail(`the Symbol menu should fit on a phone screen: ${JSON.stringify(menuBox)} in ${vw}`)
+    await phone.getByRole('button', { name: 'Insert symbol' }).click()
     await phone.getByRole('button', { name: 'Done with this item' }).click()
     const names = () => rows.evaluateAll((els) => els.map((e) => e.querySelector('.text')?.textContent.trim().slice(0, 8)).join('|'))
     const before = await names()

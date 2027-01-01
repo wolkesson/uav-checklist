@@ -526,6 +526,11 @@
                       disabled={formatDisabled(b.format)}
                       onclick={() => { checkpoint(); (inValue ? richValue : richText)?.command(b.format) }} />
                   {/each}
+                  <!-- Commonly used symbols, inserted at the cursor; a mouse or finger leaves the cursor in the field.
+                       Desktop: before the move arrows (CSS order). Touch: in the floating bar, just before Undo. -->
+                  <span class="e-symbol">
+                    <MenuButton label="Insert symbol" icon={Omega} items={symbolItems} plain align="start" keepFocus />
+                  </span>
                   <!-- Undo is not formatting: a thin line sets it apart. -->
                   <span class="sep sep-undo" role="separator" aria-orientation="vertical"></span>
                   <span class="e-undo">
@@ -533,10 +538,6 @@
                       disabled={!undoSize} onclick={() => undoLast(true)} />
                   </span>
                 </div>
-                <!-- Commonly used symbols, inserted at the cursor; a mouse or finger leaves the cursor in the field. -->
-                <span class="e-symbol">
-                  <MenuButton label="Insert symbol" icon={Omega} items={symbolItems} plain align="start" keepFocus />
-                </span>
                 <span class="sep sep-move" aria-hidden="true"></span>
                 <!-- Moving without dragging (WCAG 2.5.7); dragging the row is the usual way. -->
                 <span class="e-move">
@@ -757,7 +758,7 @@
   .sep { flex: none; width: 1px; height: 24px; margin: 0 4px; background: var(--border); }
   .item-bar .e-indent { order: 1; }
   .item-bar .e-format > :global(.icon-btn) { order: 2; }
-  .item-bar .e-symbol { order: 3; display: flex; }
+  .item-bar .e-format > .e-symbol { order: 3; display: flex; }
   .item-bar .sep-move { order: 4; }
   .item-bar .e-move { order: 5; }
   .item-bar .sep-undo { order: 6; }
@@ -774,11 +775,11 @@
     .item-bar .e-undo { order: 3; }
     .item-bar::before { content: ''; flex-basis: 100%; order: 4; }
     .item-bar .e-indent { order: 5; }
-    .item-bar .e-symbol { order: 6; }
+    .item-bar .e-format > .e-symbol { order: 6; }
     .item-bar .e-move { order: 7; }
     .item-bar .sep-move { display: none; }
   }
-  /* Touch screens: the formatting and its Undo in a bar floating just above the row (over the row above it),
+  /* Touch screens: the formatting, Symbol and Undo in a bar floating just above the row (over the row above it),
      where iOS's Cut / Copy / Paste menu, shown under the selection, doesn't cover it; 44 px targets. */
   @media (pointer: coarse) {
     .run li .row.active-editor { position: relative; }
