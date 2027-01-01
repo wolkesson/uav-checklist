@@ -116,7 +116,8 @@
   .trigger.plain:hover, .trigger.plain[aria-expanded="true"] { background: var(--card); border-color: var(--border); }
   .trigger:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
   .menu {
-    position: absolute; top: calc(100% + 4px); right: 0; z-index: 25; min-width: 190px;
+    /* Above the sticky bar of an open checklist (30), which comes later in the page. */
+    position: absolute; top: calc(100% + 4px); right: 0; z-index: 35; min-width: 190px;
     display: grid; gap: 2px; padding: 4px;
     background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
     box-shadow: 0 6px 20px rgba(0, 0, 0, .2);

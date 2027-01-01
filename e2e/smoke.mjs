@@ -428,6 +428,18 @@ try {
   await dragTo(page.locator('.sec').nth(1).locator('li [data-handle-id]').first(), empty.y + empty.height / 2)
   if ((await textsOf(0)) !== 'A' || (await textsOf(1)) !== '_BC') fail(`drag into empty section: got ${await textsOf(0)} / ${await textsOf(1)}`)
 
+  // The app menu opens over the sticky bar of the open checklist, not behind it.
+  // Phone width: on a wide window the bar does not reach the menu.
+  await page.setViewportSize({ width: 465, height: 800 })
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  const covered = await page.getByRole('menuitem').evaluateAll((items) => items.filter((e) => {
+    const r = e.getBoundingClientRect()
+    return !e.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))
+  }).map((e) => e.textContent.trim()))
+  if (covered.length) fail(`app menu items hidden behind the page: ${covered.join(', ')}`)
+  await page.keyboard.press('Escape')
+  await page.setViewportSize(wide)
+
   // Release (Revisions) asks first, locks the list and leaves edit mode; Edit then asks to start the next draft.
   for (const name of [/^Release/, /^Delete draft/, /^New draft/]) if (await page.locator('.sticky-head').getByRole('button', { name }).count()) fail(`${name} should be in the Revisions dialog only`)
   if (await page.locator('.change-bar, .gone').count()) fail('a checklist that was never released has no changes to show')

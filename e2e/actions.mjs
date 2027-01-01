@@ -4,6 +4,8 @@ export async function checklistAction(page, name) {
   const more = page.getByRole('button', { name: 'Checklist actions' })
   await button.or(more).first().waitFor({ timeout: 5000 })
   if (await button.count()) return button.click()
-  await more.click()
+  // Until the toolbar has measured its width everything is in the ⋯ menu, which may be gone again by now.
+  const opened = await more.click({ timeout: 2000 }).then(() => true, () => false)
+  if (!opened) return button.click({ timeout: 5000 })
   await page.getByRole('menuitem', { name, exact: true }).click()
 }
