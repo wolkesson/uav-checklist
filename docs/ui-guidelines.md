@@ -35,7 +35,7 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
     *Edit version and date*, and a trash button if it is beside a released version. The date follows the latest edit unless it was set by hand.
   - Current: **New draft**, if there is none.
   - Superseded: *New draft from v3*, and a trash button that deletes it, after confirmation.
-- Released: nothing can be changed, and *Checklist details* says so. **Edit** asks *"Edit v5?"* and starts the next
+- Released: nothing can be changed. *Checklist details* says so in a tooltip when someone tries (a click or typing in a field). **Edit** asks *"Edit v5?"* and starts the next
   draft (v6) on confirmation. v5 stays the version to use, and its ticks stay; the draft starts with the same ticks.
 - **The version to use is what opens.** With a draft beside it, Run shows the released version and a line with
   *Open draft v6*; **Edit** opens the draft. The draft can be run to try it, under an amber line that names the version to use.
