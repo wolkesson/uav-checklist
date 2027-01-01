@@ -3,7 +3,7 @@
  * them on; nothing is stored in the checklist.
  */
 import { diffRevisions, type Change } from './diff'
-import type { Checklist, ChecklistSection, PrintableChecklist, Revision } from './model'
+import type { Checklist, ChecklistItem, ChecklistSection, PrintableChecklist, Revision } from './model'
 
 /** The released revision that `r` replaced or, for a draft, will replace. */
 export function previousRevision(c: Checklist, r: Revision): Revision | undefined {
@@ -38,27 +38,47 @@ export function marksFor(c: Checklist, r: Revision): Marks | undefined {
   return m
 }
 
+/** Rows and sections of the previous revision that are gone, by the place they had: the id of what was before them, '' at the start. */
+export interface Removed {
+  /** Per section that is still there. */
+  items: Map<string, Map<string, ChecklistItem[]>>
+  sections: Map<string, { section: ChecklistSection; items: ChecklistItem[] }[]>
+}
+
+export function removedFrom(from: Revision, r: Revision): Removed {
+  const out: Removed = { items: new Map(), sections: new Map() }
+  const now = new Map(r.sections.map((s) => [s.id, new Set(s.items.map((i) => i.id))]))
+  const left = new Set(r.sections.flatMap((s) => s.items.map((i) => i.id)))
+  const isGone = (i: ChecklistItem) => !left.has(i.id)
+  let afterSection = ''
+  for (const section of from.sections) {
+    const ids = now.get(section.id)
+    if (!ids) {
+      // Rows that were moved to another section first are not gone.
+      out.sections.set(afterSection, [...(out.sections.get(afterSection) ?? []), { section, items: section.items.filter(isGone) }])
+      continue
+    }
+    afterSection = section.id
+    const places = new Map<string, ChecklistItem[]>()
+    let after = ''
+    for (const i of section.items) {
+      if (ids.has(i.id)) after = i.id
+      else if (isGone(i)) places.set(after, [...(places.get(after) ?? []), i])
+    }
+    if (places.size) out.items.set(section.id, places)
+  }
+  return out
+}
+
 /** "3 changes" */
 export const changeCount = (n: number) => (n === 1 ? '1 change' : `${n} changes`)
 
 /**
- * The checklist to print with a bar at every new, changed or moved row and a list of the rest last. The
- * list is an ordinary Notes section, so it flows and looks the same on paper, in PDF and in Word.
+ * The checklist to print with a bar at every new, changed or moved row. What was removed has no row on paper, so
+ * it has no bar there either.
  */
-export function withMarks(c: PrintableChecklist, m: Marks): PrintableChecklist {
-  const list: ChecklistSection = {
-    id: 'changes', title: `Changes since v${m.from.revision}`, style: 'notes',
-    items: [
-      ...(m.items.size || m.sections.size ? [{ id: 'changes-bar', kind: 'note' as const, text: 'A bar on the left marks what is new, changed or moved.' }] : []),
-      ...m.rest.map((ch, i) => ({
-        id: `changes-${i}`, kind: 'note' as const,
-        text: ch.part === 'details' ? `Changed: ${ch.where}`
-          : ch.part === 'section' ? `Removed section: ${ch.text || '(no title)'}` : `Removed from ${ch.where || '(no title)'}: ${ch.text}`,
-      })),
-    ],
-  }
-  return { ...c, sections: [...c.sections, list], marks: { items: [...m.items.keys()], sections: [...m.sections.keys()] } }
-}
+export const withMarks = (c: PrintableChecklist, m: Marks): PrintableChecklist =>
+  ({ ...c, marks: { items: [...m.items.keys()], sections: [...m.sections.keys()] } })
 
 // ---- which new revisions the user has been told about -------------------------------------------
 

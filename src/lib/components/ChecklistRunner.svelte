@@ -5,9 +5,9 @@
   import { touch } from '../store.svelte'
   import { plainText } from '../markup'
   import { deleteDraft, deleteEarlier, draftOf, findRevision, isDraft, nextRevision, release, setRevision, startNewDraft, type RevisionRef } from '../revision'
-  import { changeCount, marksFor, seenRevisions } from '../changes'
+  import { changeCount, marksFor, removedFrom, seenRevisions } from '../changes'
   import type { Change } from '../diff'
-  import ChangeList from './ChangeList.svelte'
+  import ChangeBar from './ChangeBar.svelte'
   import { moveBlock } from '../reorder'
   import { addItemAfter, canMoveItem, isEmptyItem, moveItemBy, moveSectionBy, restore, snapshotOf, UndoStack } from '../edit'
   import Markup from './Markup.svelte'
@@ -66,9 +66,12 @@
   const criticalOpen = $derived(all.filter((i) => i.type === 'critical' && !done[i.id]).length)
 
   // ---- changes since the previous released revision (changes.ts) ----------------------------------
-  const marks = $derived(editing ? undefined : marksFor(list, c))
+  const marks = $derived(marksFor(list, c))
   let showChanges = $state(false)
-  const marked = $derived(showChanges ? marks : undefined)
+  // Shown changes look the same in Run and while editing (where they always show): a bar with details (ChangeBar),
+  // and what is removed struck through in its place.
+  const marked = $derived(editing || showChanges ? marks : undefined)
+  const removed = $derived(marked && removedFrom(marked.from, c))
   // The first run of a new revision says that it has changes, until they are shown or declined.
   let seen = $state(0) // counts answers, as seenRevisions itself is not reactive
   const isNew = $derived(seen >= 0 && c === list && !!marks?.changes.length && !seenRevisions.has(list.id, list.revision))
@@ -382,14 +385,31 @@
   </span>
 {/snippet}
 
-{#snippet changeNote(changes: Change[] | undefined)}
-  {#if changes}
-    <span class="change-note">{#each changes as ch, i (i)}{#if i}{' · '}{/if}{#if ch.kind === 'added'}New{:else if ch.kind === 'moved'}Moved{:else}Was {#if ch.was?.trim()}<Markup text={ch.was} />{:else}empty{/if}{/if}{/each}</span>
-  {/if}
+<!-- What this revision no longer has, where it was. Not a row: it can't be edited, moved or dropped on. -->
+{#snippet goneRows(items: ChecklistItem[] | undefined)}
+  {#each items ?? [] as item (item.id)}
+    <li class={['gone', { bullet: item.indent === 1 }]} data-flip-key={`gone-${item.id}`}>
+      <ChangeBar changes={marked?.rest.filter((ch) => ch.part === 'item' && ch.id === item.id)} />
+      <div class="row">
+        <span class="mark"></span>
+        <span class="text"><span class="visually-hidden">Removed: </span><del><Markup text={item.text.trim() ? item.text : '(empty)'} /></del></span>
+        {#if item.expected?.trim()}<span class="spacer"></span><del class="expected"><Markup text={item.expected} /></del>{/if}
+      </div>
+    </li>
+  {/each}
+{/snippet}
+
+{#snippet goneSections(after: string)}
+  {#each removed?.sections.get(after) ?? [] as { section, items } (section.id)}
+    <div class="gone-sec" data-flip-key={`gone-${section.id}`}>
+      <h2 class="gone"><ChangeBar changes={marked?.rest.filter((ch) => ch.part === 'section' && ch.id === section.id)} /><span class="visually-hidden">Removed section: </span><del><Markup text={section.title || '(no title)'} /></del></h2>
+      <ul class="run">{@render goneRows(items)}</ul>
+    </div>
+  {/each}
 {/snippet}
 
 {#snippet content(item: ChecklistItem)}
-  <span class="text">{#if item.type === 'caution' || item.type === 'warning' || item.type === 'abort'}<span class="visually-hidden">{item.type}: </span>{/if}{#if editing && !item.text.trim()}<span class="placeholder">Empty item</span>{:else}<Markup text={item.text} />{/if}{#if item.type === 'critical'}<span class="visually-hidden"> (critical)</span>{/if}{@render changeNote(marked?.items.get(item.id))}</span>
+  <span class="text">{#if item.type === 'caution' || item.type === 'warning' || item.type === 'abort'}<span class="visually-hidden">{item.type}: </span>{/if}{#if editing && !item.text.trim()}<span class="placeholder">Empty item</span>{:else}<Markup text={item.text} />{/if}{#if item.type === 'critical'}<span class="visually-hidden"> (critical)</span>{/if}</span>
   {#if item.expected?.trim()}
     <span class="spacer"></span>
     <span class="expected"><Markup text={item.expected} /></span>
@@ -400,10 +420,9 @@
 <div class="sticky-head" bind:this={head} bind:offsetHeight={headHeight}>
   {#if editing}
     <div class="toolbar editbar" role="toolbar" aria-label="Editing">
-      <span class="edit-state"><SquarePen size={18} aria-hidden="true" /><span>Editing v{c.revision}</span></span>
-      <ToolbarActions label="Checklist actions" items={menuItems} />
+      <span class="edit-state"><SquarePen size={18} aria-hidden="true" /><span><span class="edit-word">Editing</span> v{c.revision}</span></span>
       <IconButton icon={Undo2} label="Undo" disabled={!undoSize} onclick={undoLast} />
-      <button type="button" class="done-btn" onclick={finishEditing}><Check size={18} aria-hidden="true" />Done</button>
+      <button type="button" class="done-btn" onclick={finishEditing}><Check size={18} aria-hidden="true" />Done editing</button>
     </div>
   {:else}
     <div class="toolbar">
@@ -433,7 +452,7 @@
       <button type="button" onclick={() => onOpen('draft')}>Open draft v{list.draft.revision}</button></div>
   {/if}
   {#if marked}
-    <div class="rev-note old"><p>A bar marks what is new, changed or moved since v{marked.from.revision} ({changeCount(marked.changes.length)}).</p>
+    <div class="rev-note old"><p>{changeCount(marked.changes.length)} since v{marked.from.revision}. Hover or tap a bar for details.</p>
       <button type="button" onclick={() => (showChanges = false)}>Hide changes</button></div>
   {:else if isNew && marks}
     <div class="rev-note old" role="status"><p><strong>New revision, {changeCount(marks.changes.length)}</strong> since v{marks.from.revision}.</p>
@@ -443,21 +462,29 @@
 {/if}
 
 {#if editing}
+  <div class="details-head">
+  <ChangeBar changes={marked?.rest.filter((ch) => ch.part === 'details')} />
   <button type="button" class="details-btn" onclick={() => (detailsOpen = true)} aria-label="Checklist details">
     <h1><Markup text={c.title} /><SquarePen size={16} aria-hidden="true" /></h1>
     <p class="muted">{subtitle} · <span class="draft-tag">DRAFT</span></p>
   </button>
+  </div>
 {:else}
+  <div class="details-head">
+  <ChangeBar changes={marked?.rest.filter((ch) => ch.part === 'details')} />
   <h1><Markup text={c.title} /></h1>
   <p class="muted">{subtitle}{#if c.status !== 'released'}{' · '}<span class="draft-tag">DRAFT</span>{:else if old}{' · '}<span class="old-tag">SUPERSEDED</span>{/if}</p>
+  </div>
 {/if}
 
 <div class={["sections", { editing }]}>
+{@render goneSections('')}
 {#each c.sections as s, si (s.id)}
   <section class="sec" data-flip-key={s.id} aria-label={editing ? `Section ${plainText(s.title) || "(no title)"}` : undefined}>
     {#if editing && active?.kind === 'section' && active.id === s.id}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape from any control inside closes the editor) -->
       <div class="sec-edit active-editor sec-{s.style ?? 'normal'}" role="group" aria-label="Edit section" onfocusin={checkpoint} onkeydown={editorKey}>
+        <ChangeBar changes={marked?.sections.get(s.id)} />
         <input class="e-text sec-title" bind:value={s.title} placeholder="New section" aria-label="Section title" oninput={() => touch(c)} onkeydown={headKey} />
         <div class="e-bar">
           <SwatchSelect label="Box style" value={s.style ?? 'normal'} options={styleOptions}
@@ -474,20 +501,23 @@
       </div>
     {:else if editing}
       <h2 class="sec-{s.style ?? 'normal'}">
+        <ChangeBar changes={marked?.sections.get(s.id)} />
         <button type="button" class="head-btn" data-edit-id={s.id} onclick={() => activate({ kind: 'section', id: s.id })}>
           {#if s.title.trim()}<Markup text={s.title} />{:else}<span class="placeholder">Empty section</span>{/if}<SquarePen size={14} aria-hidden="true" /><span class="visually-hidden"> (edit section)</span>
         </button>
       </h2>
     {:else}
-      <h2 class={[`sec-${s.style ?? 'normal'}`, { marked: marked?.sections.has(s.id) }]}><Markup text={s.title} />{@render changeNote(marked?.sections.get(s.id))}</h2>
+      <h2 class="sec-{s.style ?? 'normal'}"><ChangeBar changes={marked?.sections.get(s.id)} /><Markup text={s.title} /></h2>
     {/if}
 
     <ul class={['run', `sec-${s.style ?? 'normal'}`, { notes: s.style === 'notes' }]}
       data-sortable-list={editing || undefined} data-group="items" data-list-id={s.id} data-list-label={`section ${plainText(s.title)}`}>
+      {@render goneRows(removed?.items.get(s.id)?.get(''))}
       {#each s.items as item, ii (item.id)}
-        <li class={{ marked: marked?.items.has(item.id), done: done[item.id], critical: item.type === 'critical', bullet: item.indent === 1,
+        <li class={{ done: done[item.id], critical: item.type === 'critical', bullet: item.indent === 1,
           abort: item.type === 'abort', caution: item.type === 'caution', warning: item.type === 'warning' }}
           data-sortable-item={editing || undefined} data-bullet={item.indent === 1 || undefined} data-flip-key={item.id}>
+          <ChangeBar changes={marked?.items.get(item.id)} />
           {#if editing && active?.kind === 'item' && active.id === item.id}
             <!-- The row being edited: text and value become fields where they are; tools below. -->
             <!-- svelte-ignore a11y_no_noninteractive_element_interactions (Escape from any control inside closes the editor) -->
@@ -561,20 +591,15 @@
             </div>
           {/if}
         </li>
+        {@render goneRows(removed?.items.get(s.id)?.get(item.id))}
       {/each}
     </ul>
     {#if editing}<button type="button" class="add-btn" onclick={() => addItem(s)}><Plus size={18} aria-hidden="true" />Add item</button>{/if}
   </section>
+  {@render goneSections(s.id)}
 {/each}
 </div>
 {#if editing}<button type="button" class="add-btn" onclick={addSection}><Plus size={18} aria-hidden="true" />Add section</button>{/if}
-
-{#if marked?.rest.length}
-  <section class="rest">
-    <h2>Also changed since v{marked.from.revision}</h2>
-    <ChangeList only={marked.rest} label={`Also changed since v${marked.from.revision}`} />
-  </section>
-{/if}
 
 {#if !editing && all.length && count === all.length}<p class="complete" role="status">Checklist complete{old ? ` (superseded v${c.revision})` : ''}.</p>{/if}
 
@@ -631,10 +656,10 @@
 <style>
   .draft-tag { color: var(--draft-fg); font-weight: 700; }
   /* Changed since the previous revision: a bar in the page margin, clear of the row's own colours. */
-  .marked { position: relative; }
-  .marked::before { content: ''; position: absolute; left: -10px; top: 0; bottom: 0; width: 4px; background: var(--fg); }
-  .change-note { display: block; color: var(--fg); font-size: .85rem; font-weight: 400; text-transform: none; letter-spacing: normal; }
-  .abort .change-note, .warning .change-note, .critical .change-note { font-weight: 400; }
+  /* Changes: what the bar (ChangeBar) is placed in, and what was removed. */
+  .details-head, .run li, .sections h2, .sec-edit { position: relative; }
+  .gone, .gone .expected { color: var(--muted); font-weight: 400; }
+  .gone del { text-decoration: line-through; }
   .old-tag { font-weight: 700; }
   .rev-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; padding: 8px 8px 8px 12px; border: 1px solid var(--draft-border); border-radius: 8px; background: var(--draft-bg); }
   .rev-note.old { border-color: var(--border); background: var(--card); }
@@ -649,8 +674,10 @@
   .edit-btn, .done-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; font-weight: 600; }
   /* Edit mode: an amber bar replaces the toolbar, so the mode is always visible. */
   .editbar { background: var(--draft-bg); border: 1px solid var(--draft-border); border-radius: 8px; padding: 4px 4px 4px 12px; flex-wrap: nowrap; }
-  .edit-state { flex: 0 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 8px; color: var(--draft-fg); font-weight: 700; white-space: nowrap; overflow: hidden; }
-  .editbar :global(.actions-fit) { justify-content: flex-end; }
+  .edit-state { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 8px; color: var(--draft-fg); font-weight: 700; white-space: nowrap; overflow: hidden; }
+  /* The version must stay readable beside the buttons on a narrow phone; the amber bar says the rest. */
+  @media (max-width: 400px) { .edit-state > :global(svg) { display: none; } }
+  @media (max-width: 350px) { .edit-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
   .edit-state span { overflow: hidden; text-overflow: ellipsis; }
   .done-btn { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
   .details-btn { display: block; width: 100%; text-align: left; background: none; border: none; padding: 0; border-radius: 6px; min-height: 0; }

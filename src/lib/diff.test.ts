@@ -29,9 +29,22 @@ describe('diffRevisions', () => {
     a.sections[0].items[0].expected = '> 80 %'
     Object.assign(b.sections[0].items[0], { expected: '> 90 %', type: 'critical' })
     expect(diffRevisions(a, b)).toEqual([
-      { kind: 'changed', part: 'item', id: 'a', where: 'A', text: 'a … > 90 %', before: 'a … > 80 %', was: '> 80 %' },
-      { kind: 'changed', part: 'item', id: 'a', where: 'A', text: 'a … > 90 % (critical)', before: 'check', was: 'check' },
+      { kind: 'changed', part: 'item', id: 'a', where: 'A', text: 'a … > 90 %', before: 'a … > 80 %', notes: [{ label: 'Expected value was', was: '> 80 %' }] },
+      { kind: 'changed', part: 'item', id: 'a', where: 'A', text: 'a … > 90 %', notes: [{ label: 'Type was', was: 'Check' }] },
     ])
+  })
+  it('says what changed in words', () => {
+    const a = rev('A: a b c d', 'B: e', 'C:')
+    a.sections[0].items[0].indent = 1
+    const b = structuredClone(a)
+    const [first, second] = b.sections
+    delete first.items[0].indent
+    Object.assign(first.items[1], { text: 'new', expected: 'ON' })
+    first.items.splice(2, 1)
+    second.items.push(first.items.pop()!, item('x'))
+    b.sections.pop()
+    const said = diffRevisions(a, b).map((c) => c.notes.map((n) => (n.was === undefined ? n.label : `${n.label}: ${n.was}`)))
+    expect(said).toEqual([['Indentation changed'], ['Text was: b', 'Expected value was: '], ['Item moved from: A'], ['New item'], ['Item removed'], ['Section removed']])
   })
   it('compares details and sections', () => {
     const a = rev('A: a')

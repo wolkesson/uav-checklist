@@ -41,7 +41,10 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
 - Revision history: every released version is kept and can be opened, run, exported, printed (marked *SUPERSEDED*) or used
   as the start of a new draft. Nothing is deleted automatically; earlier versions you don't need can be deleted under
   **Revisions**. Releasing shows what changed and takes an optional note.
-- Changes since the previous version can be marked with a bar when running and printing (also in PDF and Word). The first
+- While you edit, what differs from the released version is marked: a bar at new and changed rows (hover or tap it for
+  details), and removed rows struck through.
+- Changes since the previous version can be marked with a bar when running and printing (also in PDF and Word). Running
+  shows them as editing does. The first
   run of a new version tells you that it has changes.
 - Import adds the versions you don't have and never replaces a released one. If the file's version differs from yours with the
   same number, you see the differences and can add it as a draft. An unchanged checklist always exports to
