@@ -44,12 +44,12 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 - **The line that says *superseded* or *draft* stays at the top while scrolling**, under the toolbar, so it is always clear which version is shown.
 - **Change marks** (⋯ menu, *Show changes since v5*, `FileDiff`; a checkbox in Print) are off each time a view opens.
   A neutral bar in the left margin, outside the row so it can't be taken for a caution or warning colour, marks new,
-  changed and moved rows; rows that were only pushed down have none. In Run the row also says *New*, *Moved* or
-  *Was …*. Removed rows and changed details are listed last. The first run of a new version offers to show them.
-- **While editing, the changes since the released version are always shown.** New, changed and moved rows, headings and the title
-  have the same bar (`ChangeBar.svelte`); hovering or tapping it, or reaching it with the keyboard, shows what changed (*New*, *Moved*,
-  *Was …*). Removed rows and sections stay in their place, struck through and muted, and can't be edited. A list that was never
-  released has nothing to compare with, so no marks.
+  changed and moved rows, headings and the title; rows that were only pushed down have none. The first run of a new
+  version offers to show them.
+- **Changes look the same in Run and while editing**, where they are always shown. Hovering or tapping the bar
+  (`ChangeBar.svelte`), or reaching it with the keyboard, shows what changed (*New*, *Moved*, *Was …*). Removed rows and
+  sections stay in their place, struck through and muted, and can't be ticked or edited. A list that was never released has
+  nothing to compare with, so no marks.
 - Deleting or replacing a draft is destructive: red and confirmed. A released version is never changed, and never deleted automatically.
 - An import says what it did in a line under the page title. Two different drafts are a question (*Keep my draft* / *Replace my draft*).
   So is a released version that differs from the one here with the same number: the differences are shown, and the file's

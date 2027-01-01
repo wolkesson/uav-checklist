@@ -299,7 +299,7 @@ Date: 2026-12-29 · Status: Accepted. Amended 2027-01-01: always shown while edi
   colour. Word can't draw outside a table, so there it is a thick left border on the row.
 - What has no row to mark is listed in a last *Changes since v4* section. It is added to the printed copy as an
   ordinary Notes section, so all three outputs lay it out alike. The old values are shown on screen only.
-- While a draft is edited the marks are always on, and removed rows are struck through where they were.
+- On screen, removed rows are struck through where they were. While a draft is edited the marks are always on.
 - In Run and Print off by default, so a checklist in use looks as usual. Which revisions the user has been told about is kept in the
   browser, apart from the data, and is not exported.
 

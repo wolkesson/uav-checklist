@@ -4,7 +4,7 @@
   import Markup from './Markup.svelte'
 
   /**
-   * The bar in the margin of a row, heading or title that differs from the released revision, while editing.
+   * The bar in the margin of a row, heading or title that differs from the released revision before it.
    * Hovering it, tapping it or reaching it with the keyboard shows what changed. Needs a positioned parent.
    */
   let { changes }: { changes: Change[] | undefined } = $props()

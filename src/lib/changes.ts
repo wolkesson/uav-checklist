@@ -3,7 +3,6 @@
  * them on; nothing is stored in the checklist.
  */
 import { diffRevisions, type Change } from './diff'
-import { isEmptyItem } from './edit'
 import type { Checklist, ChecklistItem, ChecklistSection, PrintableChecklist, Revision } from './model'
 
 /** The released revision that `r` replaced or, for a draft, will replace. */
@@ -50,7 +49,7 @@ export function removedFrom(from: Revision, r: Revision): Removed {
   const out: Removed = { items: new Map(), sections: new Map() }
   const now = new Map(r.sections.map((s) => [s.id, new Set(s.items.map((i) => i.id))]))
   const left = new Set(r.sections.flatMap((s) => s.items.map((i) => i.id)))
-  const isGone = (i: ChecklistItem) => !left.has(i.id) && !isEmptyItem(i)
+  const isGone = (i: ChecklistItem) => !left.has(i.id)
   let afterSection = ''
   for (const section of from.sections) {
     const ids = now.get(section.id)
