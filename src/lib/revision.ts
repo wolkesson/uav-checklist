@@ -122,31 +122,65 @@ export interface Merge {
   notes: string[]
   /** Both have a draft and they differ: the user chooses. `checklist` has the user's own. */
   otherDraft?: Revision
+  /** The file's current version is released here with other content: ask, then merge again with the choice. */
+  conflict?: Conflict
 }
+
+export interface Conflict {
+  /** The checklist in the app, unchanged. */
+  checklist: Checklist
+  mine: Revision
+  theirs: Revision
+  fileDraft?: Revision
+}
+/** Leave the file's version out, or take it in as a new draft (which replaces a draft that is already there). */
+export type ConflictChoice = 'keep' | 'draft'
 
 /**
  * Adds the revisions in `file` to `mine`, the same checklist in the app. A released revision is never
- * replaced: the same number with other content throws. The highest released number becomes the current one.
+ * replaced: if the file's current version has the number of another one here the user chooses (`conflict`), and
+ * a difference in its earlier versions alone throws. The highest released number becomes the current one.
  */
-export function mergeRevisions(mine: Checklist, file: Checklist): Merge {
+export function mergeRevisions(mine: Checklist, file: Checklist, choice?: ConflictChoice): Merge {
   const released = (c: Checklist) => (isDraft(c) ? [] : [contentOf(c), ...(c.history ?? [])])
   const byNumber = new Map(released(mine).map((r) => [num(r), r]))
   const added: number[] = []
+  const different: Revision[] = []
   for (const r of released(file)) {
     const have = byNumber.get(num(r))
     if (!have) {
       byNumber.set(num(r), r)
       added.push(num(r))
     } else if (!sameContent(have, r)) {
-      throw new Error(`“${file.title}”: v${num(r)} is already released here with different content. A released version is never replaced; release the change as a new version instead.`)
+      different.push(r)
     }
   }
   const myDraft = draftOf(mine)
   const fileDraft = draftOf(file)
-  const [current, ...history] = [...byNumber.values()].sort((a, b) => num(b) - num(a))
   const notes: string[] = []
 
-  let draft = myDraft && (myDraft === mine ? contentOf(mine) : myDraft)
+  const theirCurrent = different.find((r) => num(r) === num(file))
+  let asDraft: Revision | undefined
+  if (theirCurrent) {
+    const n = num(theirCurrent)
+    // It may differ in its date only, or have been taken in before.
+    const same = [...released(mine), ...(myDraft ? [myDraft] : [])].find((r) => sameContent(r, theirCurrent, false))
+    if (same) {
+      notes.push(num(same) === n
+        ? `v${n} in the file differs only in its date, so yours was kept`
+        : `v${n} in the file is the same as your ${same === myDraft ? 'draft ' : ''}v${num(same)}`)
+    } else if (!choice) {
+      return { checklist: mine, notes: [], conflict: { checklist: mine, mine: byNumber.get(n)!, theirs: theirCurrent, fileDraft } }
+    } else if (choice === 'draft') asDraft = theirCurrent
+    else notes.push(`v${n} in the file was not imported, yours was kept`)
+    const older = different.filter((r) => r !== theirCurrent).map((r) => `v${num(r)}`).reverse()
+    if (older.length) notes.push(`${older.join(', ')} in the file also ${older.length === 1 ? 'differs' : 'differ'} and ${older.length === 1 ? 'was' : 'were'} not imported`)
+  } else if (different.length) {
+    throw new Error(`“${file.title}”: v${num(different[0])} is already released here with different content. A released version is never replaced; release the change as a new version instead.`)
+  }
+  const [current, ...history] = [...byNumber.values()].sort((a, b) => num(b) - num(a))
+
+  let draft = asDraft || !myDraft ? undefined : myDraft === mine ? contentOf(mine) : myDraft
   if (current) {
     if (added.includes(num(current))) notes.push(`v${num(current)} is now the current version`)
     const older = added.filter((n) => n !== num(current)).sort((a, b) => a - b)
@@ -166,7 +200,7 @@ export function mergeRevisions(mine: Checklist, file: Checklist): Merge {
   }
 
   let otherDraft: Revision | undefined
-  if (fileDraft) {
+  if (fileDraft && !asDraft) {
     const theirs = fileDraft === file ? contentOf(file) : fileDraft
     const n = num(theirs)
     if (current && n <= num(current)) {
@@ -187,6 +221,11 @@ export function mergeRevisions(mine: Checklist, file: Checklist): Merge {
   const checklist: Checklist = { ...base, ...current }
   if (draft) checklist.draft = draft
   if (history.length) checklist.history = history
+  if (asDraft) {
+    startNewDraft(checklist, asDraft)
+    notes.push(`v${num(asDraft)} in the file was added as draft v${num(checklist.draft!)}${myDraft ? ', instead of your draft' : ''}`)
+    if (fileDraft) notes.push(`draft v${num(fileDraft)} in the file was not imported`)
+  }
   return { checklist, notes, otherDraft }
 }
 

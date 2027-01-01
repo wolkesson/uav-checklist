@@ -5,6 +5,7 @@
   import { readChecklistFile } from './lib/io'
   import ImportDraftDialog from './lib/components/ImportDraftDialog.svelte'
   import ExportDialog from './lib/components/ExportDialog.svelte'
+  import ImportVersionDialog from './lib/components/ImportVersionDialog.svelte'
   import MenuButton, { type MenuItem } from './lib/components/MenuButton.svelte'
   import ChecklistList from './lib/components/ChecklistList.svelte'
   import ChecklistRunner from './lib/components/ChecklistRunner.svelte'
@@ -59,6 +60,7 @@
   let importInput: HTMLInputElement | undefined = $state()
   let importError = $state('')
   let importNotes = $state<string[]>([])
+  let versionDialog: ImportVersionDialog | undefined = $state()
   let draftDialog: ImportDraftDialog | undefined = $state()
   function newChecklist() {
     freshId = addChecklist().id
@@ -75,7 +77,7 @@
     input.value = ''
     for (const f of files.filter((f) => !isWordFile(f))) {
       try {
-        notes.push(...await importFile(await readChecklistFile(f), (m) => draftDialog!.ask(m)))
+        notes.push(...await importFile(await readChecklistFile(f), { draft: (m) => draftDialog!.ask(m), version: (c) => versionDialog!.ask(c) }))
       } catch (err) {
         errors.push(`“${f.name}” was not imported. ${(err as Error).message}`)
       }
@@ -152,6 +154,7 @@
 
 <ImportDraftDialog bind:this={draftDialog} />
 <ExportDialog bind:open={exportOpen} {shown} />
+<ImportVersionDialog bind:this={versionDialog} />
 <LogoDialog bind:open={logoOpen} />
 <VersionTag />
 {#if showAddToHome}<AddToHomeDialog bind:open={addToHomeOpen} />{/if}

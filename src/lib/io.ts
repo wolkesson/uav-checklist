@@ -1,7 +1,7 @@
 import { FILE_KIND, SCHEMA_VERSION, type AppData, type Checklist, type ChecklistFile } from './model'
 import { LIMITS, validateFile } from './import'
 import { plainText } from './markup'
-import { contentOf, findRevision, mergeRevisions, type Merge } from './revision'
+import { contentOf, findRevision, mergeRevisions, type Conflict, type ConflictChoice, type Merge } from './revision'
 
 export function toFile({ checklists, logo, logoChoices }: AppData): ChecklistFile {
   return { kind: FILE_KIND, schemaVersion: SCHEMA_VERSION, logo, logoChoices, checklists }
@@ -76,6 +76,12 @@ export async function readChecklistFile(file: File): Promise<AppData> {
 
 const FILE_TOO_LARGE = `File is too large (the limit is ${LIMITS.fileBytes / 1024 / 1024} MB)`
 
+/** What only the user can decide during an import. Each rejects if the import is cancelled. */
+export interface ImportQuestions {
+  draft: (m: Merge) => Promise<Merge>
+  version: (c: Conflict) => Promise<ConflictChoice>
+}
+
 export interface ImportPlan {
   /** The app's checklists after the import, in a new list so the caller can put it in place in one step. */
   checklists: Checklist[]
@@ -88,7 +94,7 @@ export interface ImportPlan {
  * lacks (revision.ts, mergeRevisions); others are added at the end. Throws if a released revision would be
  * replaced: then nothing in the file is imported. `chooseDraft` is asked when both sides have a draft.
  */
-export async function planImport(current: Checklist[], imported: Checklist[], chooseDraft: (m: Merge) => Promise<Merge>): Promise<ImportPlan> {
+export async function planImport(current: Checklist[], imported: Checklist[], ask: ImportQuestions): Promise<ImportPlan> {
   const checklists = [...current]
   const notes: string[] = []
   let added = 0
@@ -103,7 +109,9 @@ export async function planImport(current: Checklist[], imported: Checklist[], ch
       added++
       continue
     }
-    const done = m.otherDraft ? await chooseDraft(m) : m
+    // With the choice made, only the drafts can be left to ask about.
+    const merged = m.conflict ? mergeRevisions(current[at], c, await ask.version(m.conflict)) : m
+    const done = merged.otherDraft ? await ask.draft(merged) : merged
     checklists[at] = done.checklist
     if (done.notes.length) notes.push(`“${plainText(done.checklist.title)}”: ${done.notes.join('; ')}.`)
     else same++

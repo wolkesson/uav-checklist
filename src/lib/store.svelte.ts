@@ -1,10 +1,9 @@
-import { type Merge } from './revision'
 import { seenRevisions } from './changes'
 import { mergeLogos, newChecklist, type AppData, type Checklist } from './model'
 import { LocalStorageRepository, lastBackup, markBackedUp, requestPersistentStorage } from './storage'
 import { Persistence, type PersistStatus } from './persistence'
 import sample from '../../samples/quadcopter-basic.json'
-import { backupFilename, checklistsFile, download, exportFilename, parseFile, planImport, type ExportPick } from './io'
+import { backupFilename, checklistsFile, download, exportFilename, parseFile, planImport, type ExportPick, type ImportQuestions } from './io'
 import { shrinkLogo } from './image'
 
 /** Load and save state, shown by StorageBanner.svelte. */
@@ -69,8 +68,8 @@ export function removeChecklist(id: string) {
  * Adds the (validated) contents of one file, all in one step, and returns what it did. Another logo than
  * the app's becomes a choice. `chooseDraft` rejects to cancel; then nothing is changed.
  */
-export async function importFile(file: AppData, chooseDraft: (m: Merge) => Promise<Merge>): Promise<string[]> {
-  const { checklists, notes } = await planImport($state.snapshot(app.checklists) as Checklist[], file.checklists, chooseDraft)
+export async function importFile(file: AppData, ask: ImportQuestions): Promise<string[]> {
+  const { checklists, notes } = await planImport($state.snapshot(app.checklists) as Checklist[], file.checklists, ask)
   const { logo, logoChoices } = mergeLogos($state.snapshot(app), file)
   app.checklists = checklists
   app.logo = logo
