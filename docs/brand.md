@@ -147,6 +147,8 @@ differs from the system, so switching back follows the system again. See `src/li
 
 Both fonts are **bundled with the app** (npm `@fontsource-variable/*`, SIL Open Font Licence),
 so they work offline and airgapped. There is no CDN (ADR 0001).
+The arrows ← ↑ → ↓ come from small subsets of the full fonts (`src/assets/fonts/`, see
+`src/fonts-arrows.css`), because the @fontsource subsets lack ← →; all four arrows share one design.
 
 - **Inter** (`--font-sans`): all UI text. Variable weight, upright and italic (for `*italic*`).
 - **JetBrains Mono** (`--font-mono`): values to read exactly, such as expected responses when

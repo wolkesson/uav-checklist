@@ -150,5 +150,7 @@ input[type=checkbox] { width: auto; accent-color: var(--done); }
   border-radius: 6px;
 }
 .is-dragging .has-tip::after { display: none !important; }
+/* An open menu covers what its button's tooltip would say. */
+.has-tip[aria-expanded="true"]::after { display: none !important; }
 .is-dragging { cursor: grabbing; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

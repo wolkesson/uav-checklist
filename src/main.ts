@@ -3,6 +3,7 @@ import { mount } from 'svelte'
 import '@fontsource-variable/inter/wght.css'
 import '@fontsource-variable/inter/wght-italic.css'
 import '@fontsource-variable/jetbrains-mono/wght.css'
+import './fonts-arrows.css' // all four arrows in one design (after the faces above)
 import './app.css'
 import App from './App.svelte'
 import { initTheme } from './lib/theme.svelte'

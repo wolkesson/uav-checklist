@@ -56,6 +56,7 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
   floating above the row) and shortcuts apply formatting and light up for the text at the cursor, as in a word
   processor: Ctrl+B / I / U, Ctrl+K (button), Ctrl+Shift+K (screen text, or the whole menu path `a > b` at the cursor), Ctrl+Z (undo);
   ⌘ instead of Ctrl on a Mac.
+- A Symbol menu (Ω) in the row being edited inserts common symbols at the cursor: ⌛ (wait), ², °, ↑ ↓ ← →.
 
 ### Print and export
 
@@ -188,6 +189,8 @@ npm test           # unit tests
 npm run e2e        # build + browser smoke test with the production security headers,
                    # then the single HTML file opened from disk, then check:network
 npm run check:network  # gate: no network access in dist/ and dist-single/
+npm run test:print # the Symbol menu's symbols rendered in the PDF and Word exports
+                   # (needs poppler-utils and LibreOffice; CI runs it)
 npm run build      # static build in dist/
 npm run build:single  # the whole app in one file: dist-single/uav-checklist.html
 ```

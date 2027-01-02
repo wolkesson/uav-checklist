@@ -56,3 +56,17 @@ export function pathAround(t: string, i: number): [number, number] | null {
   if (cut > 0) b = lastStart + last[cut - 1].index! + last[cut - 1][0].length
   return i >= a && i <= b ? [a, b] : null
 }
+
+/** Symbols offered by the Symbol menu when editing an item; inserted at the cursor as plain text.
+ *  The hourglass has the text-style selector (U+FE0E), so phones draw it like the text, not as a
+ *  coloured emoji. ² and all four arrows are in the bundled fonts (src/fonts-arrows.css); ⌛ comes
+ *  from the system font. */
+export const SYMBOLS: readonly { char: string; label: string }[] = [
+  { char: '\u231B\uFE0E', label: 'Hourglass (wait)' },
+  { char: '\u00B2', label: 'Squared' },
+  { char: '\u00B0', label: 'Degree' },
+  { char: '\u2191', label: 'Arrow up' },
+  { char: '\u2193', label: 'Arrow down' },
+  { char: '\u2190', label: 'Arrow left' },
+  { char: '\u2192', label: 'Arrow right' },
+]

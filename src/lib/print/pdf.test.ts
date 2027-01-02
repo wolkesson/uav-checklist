@@ -4,6 +4,7 @@ import { buildPdf } from './pdf'
 import { parseFile } from '../io'
 import { newId, type Checklist, type PrintableChecklist } from '../model'
 import sample from '../../../samples/quadcopter-basic.json'
+import { SYMBOLS } from '../format'
 
 // 2x1 px PNG, generated, so no real logo is ever needed in the repo.
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DwnwEIGAEAHPAD/dK8i6IAAAAASUVORK5CYII='
@@ -61,6 +62,14 @@ describe('PDF export', () => {
     expect(all).toEqual(expect.arrayContaining(['\u2212', '\u2193', '\u2713']))
     expect(shapes).toBe(1)
     expect(all.filter((t) => t.includes('?'))).toEqual(['?']) // only the Chinese character
+  })
+
+  it('prints every symbol of the Symbol menu, none as "?" (the hourglass as a drawn shape)', async () => {
+    const { text, shapes } = await drawn({ sections: [{ id: 's', title: 'Symbols', items: SYMBOLS.map((sym) => item(`a${sym.char}b`, { expected: sym.char })) }] })
+    expect(text.filter((x) => x.t.includes('?'))).toEqual([])
+    expect(shapes).toBe(2) // ⌛ in the text and in the value
+    const all = text.map((x) => x.t).join('')
+    for (const { char } of SYMBOLS.filter((sym) => !sym.char.startsWith('\u231B'))) expect(all.split(char).length - 1).toBe(2)
   })
 
   it('breaks a web address that is wider than the column', async () => {

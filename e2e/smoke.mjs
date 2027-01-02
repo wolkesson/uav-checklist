@@ -244,6 +244,56 @@ try {
     if ((await value.getAttribute('data-markup')) !== 'Set to *auto*') fail(`italic in the value: ${await value.getAttribute('data-markup')}`)
     if (!(await fmtBtn('Bold').isDisabled())) fail('Bold should be disabled in the value field')
     await value.fill('')
+    // Symbol menu (before the move arrows): inserts at the cursor. With the mouse the cursor stays in
+    // the field; from the keyboard the menu takes focus and the symbol still lands where the cursor was.
+    const symbolBtn = page.getByRole('button', { name: 'Insert symbol' })
+    const symbol = (name) => page.getByRole('menuitem', { name })
+    await itemText.fill('Wait 5 s')
+    await selectIn(' 5')
+    await page.evaluate(() => getSelection().collapseToStart())
+    await symbolBtn.click()
+    if (!(await itemText.evaluate((e) => e === document.activeElement))) fail('opening the Symbol menu with the mouse should keep the cursor in the text')
+    const names = await page.getByRole('menuitem').allTextContents()
+    const expected = ['⌛\uFE0EHourglass (wait)', '²Squared', '°Degree', '↑Arrow up', '↓Arrow down', '←Arrow left', '→Arrow right']
+    if (JSON.stringify(names) !== JSON.stringify(expected)) fail(`Symbol menu items: ${JSON.stringify(names)}`)
+    await symbol('Hourglass (wait)').click()
+    if ((await md()) !== 'Wait\u231B\uFE0E 5 s') fail(`hourglass at the cursor: ${await md()}`)
+    if (!(await itemText.evaluate((e) => e === document.activeElement))) fail('the cursor should stay in the text after inserting a symbol')
+    await page.keyboard.type('!')
+    if ((await md()) !== 'Wait\u231B\uFE0E! 5 s') fail(`typing after the symbol: ${await md()}`)
+    await fmtBtn('Undo').click()
+    if ((await md()) !== 'Wait 5 s') fail(`Undo after a symbol: ${await md()}`)
+    // Keyboard: select "5", open with Enter, pick with the arrow keys; the symbol replaces the selection.
+    await itemText.focus()
+    await selectIn('5')
+    await symbolBtn.focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    if ((await md()) !== 'Wait ² s') fail(`Symbol menu from the keyboard: ${await md()}`)
+    // Same, when the field redraws on blur and focus leaves in the same tick as the selection was made
+    // (seen on CI): the cursor is saved on blur, and the redraw's selection doesn't overwrite it.
+    await itemText.fill('Wait 5 s')
+    await itemText.press('End')
+    await itemText.press('ArrowLeft')
+    await itemText.evaluate((root) => {
+      root.appendChild(document.createElement('br')) // a DOM the field redraws on blur
+      const n = root.firstChild; const r = document.createRange(); r.setStart(n, 5); r.setEnd(n, 6)
+      getSelection().removeAllRanges(); getSelection().addRange(r)
+      document.querySelector('[aria-label="Insert symbol"]').focus()
+    })
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('ArrowDown')
+    await page.keyboard.press('Enter')
+    if ((await md()) !== 'Wait ² s') fail(`Symbol menu after a redraw on blur: ${await md()}`)
+    // Into the value, the field used last.
+    await value.fill('Alt ')
+    await value.focus()
+    await page.keyboard.press('End')
+    await symbolBtn.click()
+    await symbol('Arrow up').click()
+    if ((await value.getAttribute('data-markup')) !== 'Alt ↑') fail(`symbol in the value: ${await value.getAttribute('data-markup')}`)
+    await value.fill('')
   }
   // Text for the next checks: a button and a menu path made with the shortcuts.
   await itemText.fill('Critical step: press Land in Mode > Auto')
@@ -726,6 +776,20 @@ try {
     const barBottom = await phone.getByRole('toolbar', { name: 'Formatting' }).evaluate((e) => e.getBoundingClientRect().bottom)
     const textTop = await phone.getByLabel('Item text').evaluate((e) => e.getBoundingClientRect().top)
     if (barBottom > textTop) fail(`on touch screens the formatting bar should float above the text (bar bottom ${barBottom}, text top ${textTop})`)
+    // The Symbol button sits in that bar, second to last (just before Undo), finger-sized.
+    const barOrder = await phone.getByRole('toolbar', { name: 'Formatting' }).evaluate((bar) =>
+      [...bar.querySelectorAll('button[aria-label]')].filter((b) => b.getClientRects().length)
+        .map((b) => ({ name: b.getAttribute('aria-label'), x: b.getBoundingClientRect().left, h: b.getBoundingClientRect().height }))
+        .sort((p, q) => p.x - q.x))
+    const order = barOrder.map((b) => b.name.split(' (')[0])
+    if (order.at(-2) !== 'Insert symbol' || order.at(-1) !== 'Undo') fail(`floating bar on a phone should end with Symbol, Undo: ${order.join(', ')}`)
+    if (barOrder.find((b) => b.name === 'Insert symbol').h < 44) fail('the Symbol button should be 44 px on touch screens')
+    // Its menu opens on the side that fits the screen.
+    await phone.getByRole('button', { name: 'Insert symbol' }).click()
+    const menuBox = await phone.getByRole('menu', { name: 'Insert symbol' }).boundingBox()
+    const vw = phone.viewportSize().width
+    if (!menuBox || menuBox.x < 0 || menuBox.x + menuBox.width > vw) fail(`the Symbol menu should fit on a phone screen: ${JSON.stringify(menuBox)} in ${vw}`)
+    await phone.getByRole('button', { name: 'Insert symbol' }).click()
     await phone.getByRole('button', { name: 'Done with this item' }).click()
     const names = () => rows.evaluateAll((els) => els.map((e) => e.querySelector('.text')?.textContent.trim().slice(0, 8)).join('|'))
     const before = await names()

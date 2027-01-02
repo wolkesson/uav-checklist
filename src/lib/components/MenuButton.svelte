@@ -3,6 +3,8 @@
   export interface MenuItem {
     label: string
     icon?: Component<{ size?: number | string; 'aria-hidden'?: boolean | 'true' }>
+    /** A character shown before the label instead of an icon (Symbol menu). */
+    glyph?: string
     danger?: boolean
     disabled?: boolean
     onselect: () => void
@@ -25,6 +27,8 @@
     id = undefined,
     plain = false,
     icon: Icon = Ellipsis,
+    align = 'end',
+    keepFocus = false,
   }: {
     /** Accessible name and tooltip, e.g. "Section actions". */
     label: string
@@ -35,6 +39,10 @@
     plain?: boolean
     /** The button's icon: "⋯" for an object's actions, `Menu` for the app menu. */
     icon?: MenuItem['icon']
+    /** Which edge of the button the menu lines up with: 'end' (opens leftwards) or 'start'. */
+    align?: 'start' | 'end'
+    /** Pressing the button with a mouse or finger doesn't take the cursor out of a text field. */
+    keepFocus?: boolean
   } = $props()
 
   const uid = $props.id()
@@ -45,20 +53,31 @@
 
   const enabled = () => [...(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])]
 
-  async function show(focusLast = false) {
+  // The side the menu opens to: `align`, unless that would run off the screen (e.g. a button near the
+  // right edge of a phone in the floating bar).
+  let side: 'start' | 'end' = $state('end')
+
+  async function show(focusLast = false, focusItem = true) {
+    side = align
     open = true
     await tick()
+    const r = menu?.getBoundingClientRect()
+    if (r && side === 'start' && r.right > window.innerWidth - 4) side = 'end'
+    else if (r && side === 'end' && r.left < 4) side = 'start'
     const all = enabled()
-    ;(focusLast ? all[all.length - 1] : all[0])?.focus()
+    if (focusItem) (focusLast ? all[all.length - 1] : all[0])?.focus()
   }
+
+  // keepFocus with a mouse or finger (click detail > 0): the menu leaves focus where it was.
+  const byPointer = (e: MouseEvent) => keepFocus && e.detail > 0
 
   function close(focusButton = true) {
     open = false
     if (focusButton) button?.focus()
   }
 
-  function run(item: MenuItem) {
-    close()
+  function run(item: MenuItem, e: MouseEvent) {
+    close(!byPointer(e))
     item.onselect()
   }
 
@@ -84,7 +103,7 @@
 <div class="menu-button" bind:this={wrapper}>
   <button
     type="button"
-    class={["trigger", "has-tip", "tip-end", { plain }]}
+    class={["trigger", "has-tip", align === 'start' ? "tip-start" : "tip-end", { plain }]}
     bind:this={button}
     data-menu-id={id}
     aria-label={label}
@@ -92,17 +111,19 @@
     aria-haspopup="menu"
     aria-expanded={open}
     aria-controls={`${uid}-menu`}
-    onclick={() => (open ? close() : show())}
+    onclick={(e) => (open ? close(!byPointer(e)) : show(false, !byPointer(e)))}
     onkeydown={onButtonKey}
+    onmousedown={(e) => { if (keepFocus) e.preventDefault() }}
   >
     <Icon size={20} aria-hidden="true" />
   </button>
 
   {#if open}
-    <div class="menu" id={`${uid}-menu`} role="menu" aria-label={label} tabindex="-1" bind:this={menu} onkeydown={onMenuKey}>
+    <div class={["menu", { start: side === 'start' }]} id={`${uid}-menu`} role="menu" aria-label={label} tabindex="-1" bind:this={menu} onkeydown={onMenuKey}>
       {#each items as item (item.label)}
-        <button type="button" role="menuitem" class={{ danger: item.danger }} disabled={item.disabled} onclick={() => run(item)}>
-          {#if item.icon}<item.icon size={18} aria-hidden="true" />{/if}{item.label}
+        <button type="button" role="menuitem" class={{ danger: item.danger }} disabled={item.disabled} onclick={(e) => run(item, e)}
+          onmousedown={(e) => { if (keepFocus) e.preventDefault() }}>
+          {#if item.glyph}<span class="glyph" aria-hidden="true">{item.glyph}</span>{:else if item.icon}<item.icon size={18} aria-hidden="true" />{/if}{item.label}
         </button>
       {/each}
     </div>
@@ -122,7 +143,9 @@
     background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
     box-shadow: 0 6px 20px rgba(0, 0, 0, .2);
   }
+  .menu.start { right: auto; left: 0; }
   .menu:focus { outline: none; }
+  .glyph { flex: none; width: 1.5em; text-align: center; font-size: 1.15rem; line-height: 1; }
   .menu button {
     display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 10px;
     border: none; border-radius: 6px; background: none; text-align: left; white-space: nowrap;

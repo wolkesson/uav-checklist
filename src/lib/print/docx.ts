@@ -28,16 +28,24 @@ const NONE = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }
 
 interface RunOpts { font?: string; size?: number; bold?: boolean; color?: string }
 
+/** Symbols that Arial lacks, such as ⌛ (Symbol menu): Word is given a font that has them, as its own
+ *  fallback varies. Segoe UI Symbol is on every Windows since 7; elsewhere Word still falls back. */
+const SYMBOL_FONT = 'Segoe UI Symbol'
+const NEEDS_SYMBOL_FONT = /[\u2300-\u23FF]/u
+/** Text split where it switches between Arial and the symbol font (a GUI button stays one framed run). */
+const symbolSplit = (t: string, button: boolean): { text: string; symbol: boolean }[] =>
+  button ? [{ text: t, symbol: false }] : (t.match(/[\u2300-\u23FF][\uFE0E\uFE0F]?|[^\u2300-\u23FF]+/gu) ?? []).map((text) => ({ text, symbol: NEEDS_SYMBOL_FONT.test(text) }))
+
 function runs(text: string, o: RunOpts = {}): TextRun[] {
   // GUI buttons ([Land]) get a run border, with no-break spaces inside as padding; menu items are bold.
-  return parseMarkup(text).map(
-    (r) => new TextRun({
-      text: r.gui === 'button' ? `\u00A0${r.text}\u00A0` : r.text, font: o.font ?? FONT, size: o.size ?? 20, color: o.color,
+  return parseMarkup(text).flatMap((r) => symbolSplit(r.gui === 'button' ? `\u00A0${r.text}\u00A0` : r.text, r.gui === 'button').map(
+    ({ text: t, symbol }) => new TextRun({
+      text: t, font: symbol ? SYMBOL_FONT : (o.font ?? FONT), size: o.size ?? 20, color: o.color,
       bold: o.bold || r.bold || r.gui === 'button' || r.gui === 'menu', italics: r.italic, superScript: r.sup,
       underline: r.underline ? {} : undefined,
       border: r.gui === 'button' ? { style: BorderStyle.SINGLE, size: 4, color: o.color ?? '000000', space: 0 } : undefined,
     }),
-  )
+  ))
 }
 
 // Word's 'single' line spacing; AUTO lets a line grow to fit a picture.

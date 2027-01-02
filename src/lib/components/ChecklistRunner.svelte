@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, tick, untrack, type Component } from 'svelte'
-  import { ArrowDown, ArrowLeft, ArrowUp, Bold, Check, FileDiff, FilePlus, History, Info, Italic, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, SquarePen, Trash2, TriangleAlert, Underline, Undo2 } from '@lucide/svelte'
+  import { ArrowDown, ArrowLeft, ArrowUp, Bold, Check, FileDiff, FilePlus, History, Info, Italic, ListIndentDecrease, ListIndentIncrease, OctagonX, Plus, Printer, RotateCcw, SquarePen, Trash2, TriangleAlert, Underline, Undo2, Omega } from '@lucide/svelte'
   import { isStep, itemType, newSection, SECTION_STYLES, setIndent, setItemType, type Checklist, type ChecklistItem, type ChecklistSection, type ItemType, type SectionStyle } from '../model'
   import { touch } from '../store.svelte'
   import { plainText } from '../markup'
@@ -12,7 +12,7 @@
   import { addItemAfter, canMoveItem, isEmptyItem, moveItemBy, moveSectionBy, restore, snapshotOf, UndoStack } from '../edit'
   import Markup from './Markup.svelte'
   import TypeSelect from './TypeSelect.svelte'
-  import { formatForKey, FORMATS, shortcutLabel, type Format } from '../format'
+  import { SYMBOLS, formatForKey, FORMATS, shortcutLabel, type Format } from '../format'
   import RichText, { NO_FORMAT, type FormatState } from './RichText.svelte'
   import { caretAtEnd, caretAtStart, caretToEnd } from '../richtext'
   import IconButton from './IconButton.svelte'
@@ -341,6 +341,11 @@
   const richFor = (el: HTMLElement) => (el.classList.contains('e-expected') ? richValue : richText)
   let fmt: FormatState = $state(NO_FORMAT)
   const pressed = (f: Format) => fmt[f]
+  // Symbol menu: inserts at the cursor of the field last used (text or value).
+  const symbolItems: MenuItem[] = SYMBOLS.map((sym) => ({
+    label: sym.label, glyph: sym.char,
+    onselect: () => { checkpoint(); (inValue ? richValue : richText)?.insert(sym.char) },
+  }))
   const formatDisabled = (f: Format) =>
     (f === 'bold' && inValue) || (fmt.inGui && (f === 'bold' || f === 'italic' || f === 'underline'))
 
@@ -532,7 +537,7 @@
               <RichText bind:this={richValue} class="e-expected" value={item.expected ?? ''} label="Expected value" placeholder="Expected" noBold
                 onchange={(md) => { typed(); item.expected = md; touch(c) }} onstate={(st) => (fmt = st)} onfocus={() => { inValue = true; revealSoon() }}
                 onkeydown={(e) => rowKey(e, s, item)} />
-              <!-- One line of tools under the text: indent + formatting | move | undo, then delete and done.
+              <!-- One line of tools under the text: indent + formatting + symbol | move | undo, then delete and done.
                    On touch screens the formatting (with its own Undo) floats just above the row instead. -->
               <div class="e-bar item-bar">
                 <!-- Under the tick box: indenting moves the box. -->
@@ -551,6 +556,11 @@
                       disabled={formatDisabled(b.format)}
                       onclick={() => { checkpoint(); (inValue ? richValue : richText)?.command(b.format) }} />
                   {/each}
+                  <!-- Commonly used symbols, inserted at the cursor; a mouse or finger leaves the cursor in the field.
+                       Desktop: before the move arrows (CSS order). Touch: in the floating bar, just before Undo. -->
+                  <span class="e-symbol">
+                    <MenuButton label="Insert symbol" icon={Omega} items={symbolItems} plain align="start" keepFocus />
+                  </span>
                   <!-- Undo is not formatting: a thin line sets it apart. -->
                   <span class="sep sep-undo" role="separator" aria-orientation="vertical"></span>
                   <span class="e-undo">
@@ -769,32 +779,34 @@
   .active-editor :global(.rich.e-expected) { flex: none; display: block; min-width: 8ch; max-width: 50%; text-align: right; line-height: 1.35; font-family: var(--font-mono); font-weight: 700; letter-spacing: .02em; }
   .active-editor :global(.rich.e-expected:empty::before) { font-family: var(--font-sans); font-weight: 400; text-transform: none; letter-spacing: normal; }
   /* Formatting buttons, starting under the text: past the 24 px marker slot and its 10 px gap. */
-  /* The row's tool line (desktop): indent, formatting | move up / down | undo, then delete and done.
+  /* The row's tool line (desktop): indent, formatting, symbol | move up / down | undo, then delete and done.
      The toolbar is display: contents, so its buttons and Undo take part in this order. */
   .e-format { display: contents; }
   .sep { flex: none; width: 1px; height: 24px; margin: 0 4px; background: var(--border); }
   .item-bar .e-indent { order: 1; }
   .item-bar .e-format > :global(.icon-btn) { order: 2; }
-  .item-bar .sep-move { order: 3; }
-  .item-bar .e-move { order: 4; }
-  .item-bar .sep-undo { order: 5; }
-  .item-bar .e-undo { order: 6; display: flex; }
-  .item-bar .sp { order: 7; }
-  .item-bar > :global(.icon-btn) { order: 8; }
+  .item-bar .e-format > .e-symbol { order: 3; display: flex; }
+  .item-bar .sep-move { order: 4; }
+  .item-bar .e-move { order: 5; }
+  .item-bar .sep-undo { order: 6; }
+  .item-bar .e-undo { order: 7; display: flex; }
+  .item-bar .sp { order: 8; }
+  .item-bar > :global(.icon-btn) { order: 9; }
   .e-bar.item-bar { gap: 2px; }
   .item-bar > :global(.icon-btn.danger) { margin-left: 4px; }
   .item-bar > :global(.icon-btn.primary) { margin-left: 6px; }
-  /* Narrow window with a mouse: two lines, formatting | undo, then indent, move, delete and done. */
+  /* Narrow window with a mouse: two lines, formatting | undo, then indent, symbol, move, delete and done. */
   @media (max-width: 639px) and (pointer: fine) {
     .item-bar .e-format > :global(.icon-btn) { order: 1; }
     .item-bar .sep-undo { order: 2; }
     .item-bar .e-undo { order: 3; }
     .item-bar::before { content: ''; flex-basis: 100%; order: 4; }
     .item-bar .e-indent { order: 5; }
-    .item-bar .e-move { order: 6; }
+    .item-bar .e-format > .e-symbol { order: 6; }
+    .item-bar .e-move { order: 7; }
     .item-bar .sep-move { display: none; }
   }
-  /* Touch screens: the formatting and its Undo in a bar floating just above the row (over the row above it),
+  /* Touch screens: the formatting, Symbol and Undo in a bar floating just above the row (over the row above it),
      where iOS's Cut / Copy / Paste menu, shown under the selection, doesn't cover it; 44 px targets. */
   @media (pointer: coarse) {
     .run li .row.active-editor { position: relative; }
@@ -804,6 +816,7 @@
       box-shadow: 0 2px 8px rgb(0 0 0 / .25);
     }
     .e-format :global(.icon-btn) { min-width: 44px; height: 44px; }
+    .e-symbol :global(.trigger) { width: 44px; height: 44px; }
     .item-bar .sep-move { display: none; }
     .e-bar.item-bar { gap: 6px; }
   }
