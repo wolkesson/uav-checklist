@@ -1,4 +1,4 @@
-/** Text for the version label: just the version on production, plus branch and commit on previews. */
+/** The app version as shown in About: just the version on production, plus branch and commit on previews. */
 export function versionLabel(version: string, branch: string, commit: string): string {
   const production = !branch || branch === 'main' || /^v\d/.test(branch)
   return production ? `v${version}` : [`v${version}`, branch, commit].filter(Boolean).join(' · ')

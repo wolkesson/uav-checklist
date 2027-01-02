@@ -152,7 +152,7 @@ The arrows ← ↑ → ↓ come from small subsets of the full fonts (`src/asset
 
 - **Inter** (`--font-sans`): all UI text. Variable weight, upright and italic (for `*italic*`).
 - **JetBrains Mono** (`--font-mono`): values to read exactly, such as expected responses when
-  running and editing, the revision line, the progress counter and the version label.
+  running and editing, the revision line, the progress counter and the app version (About).
   Notes sections keep Inter, because they hold reference text, not responses.
 - Only the Latin and Latin Extended files are cached for offline use (Swedish and other European
   languages). Other scripts load when online, otherwise system fonts are used.
