@@ -54,13 +54,23 @@ try {
   })
   if (!fontsOk) fail('bundled fonts (Inter, JetBrains Mono) did not load')
 
-  // Version label, bottom right: starts with the app version from package.json.
+  // The app version is in About (last in the app menu), not on the page.
   const version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version
-  const tag = page.locator('.version-tag')
-  if (!(await tag.isVisible()) || !(await tag.textContent()).startsWith(`v${version}`)) fail(`version label missing or wrong: ${await tag.textContent()}`)
-
-  // The version label is plain text: nothing to tap, no hidden menu.
-  if (await tag.evaluate((e) => e.tagName !== 'SPAN' || getComputedStyle(e).pointerEvents !== 'none')) fail('the version label should be plain text')
+  if ((await page.locator('body').innerText()).includes(`v${version}`)) fail('the app version should only be in About')
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await page.getByRole('menuitem').last().click()
+  const about = page.getByRole('dialog', { name: 'About UAV Checklist' })
+  await about.waitFor({ timeout: 3000 }).catch(() => fail('About is not last in the app menu, or did not open'))
+  const shownVersion = await about.locator('.version').textContent()
+  if (!shownVersion.startsWith(`v${version}`)) fail(`app version in About: ${shownVersion}`)
+  await about.getByRole('button', { name: 'Copy version' }).click()
+  await about.getByText('Version copied.').waitFor({ timeout: 3000 }).catch(() => fail('Copy version did not confirm'))
+  const copied = await page.evaluate(() => navigator.clipboard.readText())
+  if (copied !== `UAV Checklist ${shownVersion}`) fail(`copied version: ${copied}`)
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/about.png` })
+  await about.getByRole('button', { name: 'Close' }).click()
+  await about.waitFor({ state: 'hidden', timeout: 3000 }).catch(() => fail('About did not close'))
 
   // Checklist list: Run and Edit buttons, the rest in a ⋯ menu; tapping the checklist runs it;
   // delete (from the menu) asks for confirmation.
@@ -594,10 +604,10 @@ try {
   if (!touch.ok() || touch.headers()['content-type'] !== 'image/png' || touchPng.readUInt32BE(16) !== 180 || touchPng.readUInt32BE(20) !== 180) fail('apple-touch-icon is not a 180 x 180 PNG')
   const manifest = await (await page.request.get(new URL(await page.locator('link[rel="manifest"]').getAttribute('href'), BASE).href)).json()
   for (const size of ['192x192', '512x512']) if (!manifest.icons.some((i) => i.sizes === size && i.type === 'image/png')) fail(`manifest has no ${size} PNG icon`)
-  // App menu (☰ in the header): New, Import, Export, Back up, Logo; the light switch stays outside it.
+  // App menu (☰ in the header): New, Import, Export, Back up, Logo, About; the light switch stays outside it.
   await page.getByRole('button', { name: 'Menu', exact: true }).click()
   const menuNames = await page.getByRole('menu', { name: 'Menu' }).getByRole('menuitem').allTextContents()
-  if (menuNames.join('|') !== 'New checklist|Import checklists|Export checklists|Back up all checklists|Logo') fail(`app menu items: ${menuNames.join('|')}`)
+  if (menuNames.join('|') !== 'New checklist|Import checklists|Export checklists|Back up all checklists|Logo|About UAV Checklist') fail(`app menu items: ${menuNames.join('|')}`)
   await page.keyboard.press('Escape')
   if (!(await page.locator('header').getByRole('button', { name: /^Switch to (dark|light) mode$/ }).count())) fail('the light switch should stay in the header')
   if (await page.getByRole('button', { name: 'Add to Home Screen' }).count()) fail('Add to Home Screen should only show on iOS')
@@ -1302,7 +1312,7 @@ try {
   if (blocked.length || blockedIos.length) fail(`the app tried to reach the network (blocked): ${[...blocked, ...blockedIos].join(', ')}`)
   await ctx.unrouteAll({ behavior: 'ignoreErrors' })
   await browser.close()
-  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, version label, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG; large logos stored at print size, photos as JPEG, old logos shrunk), print preview, PDF and Word export, Back button, data safety (unreadable or newer data kept, storage full warning, back up all and restore by import), revision history (draft beside the released version, changes and note on release, old revisions run, exported alone, printed as SUPERSEDED and deleted on request, going back, deleting a draft, import never replaces a released version), change marks in Run and Print (off by default, announced on the first run of a new revision), strict import (whole file or nothing, specific errors, SVG logos cleaned), one logo for all checklists (choice between older logos, never replaced by an import), Word import with review, class printed, app menu, light switch, fields at least 16 px on phones (no iOS zoom), home screen icons and iOS Add to Home Screen, CSP applied)')
+  if (!process.exitCode) console.log('e2e smoke test passed (no network requests outside the app (blocked and checked), bundled fonts, app version in About, list icons and menu, tap to run, delete confirmation, edit mode in the Run view (details dialog, Enter for new rows, undo, ticks kept), revision draft/release, item types, critical in red, caution notes and Notes sections, indent and remove indent, reorder by dragging the row (mouse, touch hold), Alt+Arrow keys and the row menu, with indented groups and across sections, logo upload (PNG and SVG; large logos stored at print size, photos as JPEG, old logos shrunk), print preview, PDF and Word export, Back button, data safety (unreadable or newer data kept, storage full warning, back up all and restore by import), revision history (draft beside the released version, changes and note on release, old revisions run, exported alone, printed as SUPERSEDED and deleted on request, going back, deleting a draft, import never replaces a released version), change marks in Run and Print (off by default, announced on the first run of a new revision), strict import (whole file or nothing, specific errors, SVG logos cleaned), one logo for all checklists (choice between older logos, never replaced by an import), Word import with review, class printed, app menu, light switch, fields at least 16 px on phones (no iOS zoom), home screen icons and iOS Add to Home Screen, CSP applied)')
 } finally {
   server.kill()
 }

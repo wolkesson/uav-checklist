@@ -37,7 +37,11 @@ try {
   if (!fontsOk) fail('inlined fonts (Inter, JetBrains Mono) did not load')
 
   const version = JSON.parse(readFileSync('package.json', 'utf8')).version
-  if (!(await page.locator('.version-tag').textContent()).startsWith(`v${version}`)) fail('version label missing or wrong')
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await page.getByRole('menuitem', { name: 'About UAV Checklist' }).click()
+  const about = page.getByRole('dialog', { name: 'About UAV Checklist' })
+  if (!(await about.locator('.version').textContent()).startsWith(`v${version}`)) fail('app version in About missing or wrong')
+  await about.getByRole('button', { name: 'Close' }).click()
 
   // The sample checklist runs; ticking works.
   await page.locator('.card-main').first().click()

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { tick } from 'svelte'
-  import VersionTag from './lib/components/VersionTag.svelte'
   import StorageBanner from './lib/components/StorageBanner.svelte'
   import { app, addChecklist, backUpAll, importFile } from './lib/store.svelte'
   import { readChecklistFile } from './lib/io'
@@ -15,9 +14,10 @@
   import { clearWordImport, isWordFile, loadWordFile, wordImport } from './lib/wordImport.svelte'
   import { formatHash, parseHash, type View } from './lib/route'
   import IconButton from './lib/components/IconButton.svelte'
-  import { DatabaseBackup, Download, ImageUp, Menu, Moon, Plus, SquarePlus, Sun, Upload } from '@lucide/svelte'
+  import { DatabaseBackup, Download, ImageUp, Info, Menu, Moon, Plus, SquarePlus, Sun, Upload } from '@lucide/svelte'
   import LogoBanner from './lib/components/LogoBanner.svelte'
   import LogoDialog from './lib/components/LogoDialog.svelte'
+  import AboutDialog from './lib/components/AboutDialog.svelte'
   import AddToHomeDialog from './lib/components/AddToHomeDialog.svelte'
   import { canAddToHomeScreen } from './lib/install'
   import { theme, toggleTheme } from './lib/theme.svelte'
@@ -27,6 +27,7 @@
   let addToHomeOpen = $state(false)
   let logoOpen = $state(false)
   let exportOpen = $state(false)
+  let aboutOpen = $state(false)
 
   // Opening a checklist view from the list pushes one history entry, and so does Print from Run or Edit;
   // moving between run and edit replaces it. So Back returns from Print to where it was opened, and
@@ -108,6 +109,7 @@
     { label: 'Back up all checklists', icon: DatabaseBackup, onselect: backUpAll },
     { label: 'Logo', icon: ImageUp, onselect: () => (logoOpen = true) },
     ...(showAddToHome ? [{ label: 'Add to Home Screen', icon: SquarePlus, onselect: () => (addToHomeOpen = true) }] : []),
+    { label: 'About UAV Checklist', icon: Info, onselect: () => (aboutOpen = true) },
   ])
 
   function go(v: View) {
@@ -181,5 +183,5 @@
 <ExportDialog bind:open={exportOpen} {shown} />
 <ImportVersionDialog bind:this={versionDialog} />
 <LogoDialog bind:open={logoOpen} />
-<VersionTag />
+<AboutDialog bind:open={aboutOpen} />
 {#if showAddToHome}<AddToHomeDialog bind:open={addToHomeOpen} />{/if}

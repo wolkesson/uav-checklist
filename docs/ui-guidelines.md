@@ -103,8 +103,10 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
 
 ## Checklist list
 - The header holds the light switch and the **app menu** (☰, `Menu`, last): **New checklist**, **Import checklists**, **Export checklists**,
-  **Back up all checklists**, **Logo** (one for all checklists, ADR 0008) and, on iOS in a browser tab, **Add to Home Screen**. Actions that aren't about one
-  checklist go in this menu, not as separate buttons; the light switch stays outside it.
+  **Back up all checklists**, **Logo** (one for all checklists, ADR 0008) and, on iOS in a browser tab, **Add to Home Screen**. **About UAV Checklist** is always last.
+  Actions that aren't about one checklist go in this menu, not as separate buttons; the light switch stays outside it.
+- **The app version is only in About** (`AboutDialog.svelte`), with *Copy version* for problem reports; previews add the branch and commit.
+  It is not shown on the pages, where it could be taken for a checklist's version.
 - The page starts with the title **Checklists** on the left and a quick **New checklist** button on the right
   (`Plus`, icon only, primary).
 - Each checklist shows **Run** and **Edit**; less frequent actions (print / PDF / Word,
@@ -249,6 +251,8 @@ every screen. They build on **WCAG 2.2 level AA** (the standard web accessibilit
   | Good to know (Word review) | `Info` |
   | Switch to dark / light mode | `Moon` / `Sun` |
   | Add to Home Screen (iOS only, app menu) | `SquarePlus` |
+  | About the app (app menu, last) | `Info` |
+  | Copy version (About) | `Copy` (with text) |
   | Abort note (when running) | `OctagonX` |
   | Warning note (when running) | `TriangleAlert` |
   | Indent under the row above / Remove indent (frameless, under the tick box) | `ListIndentIncrease` / `ListIndentDecrease` |
