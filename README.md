@@ -56,7 +56,7 @@ installed as an app on a phone or tablet, or as a single HTML file on an airgapp
   floating above the row) and shortcuts apply formatting and light up for the text at the cursor, as in a word
   processor: Ctrl+B / I / U, Ctrl+K (button), Ctrl+Shift+K (screen text, or the whole menu path `a > b` at the cursor), Ctrl+Z (undo);
   ⌘ instead of Ctrl on a Mac.
-- A Symbol menu (Ω) in the row being edited inserts common symbols at the cursor: ⌛ (wait), ², ↑ ↓ ← →.
+- A Symbol menu (Ω) in the row being edited inserts common symbols at the cursor: ⌛ (wait), ², °, ↑ ↓ ← →.
 
 ### Print and export
 

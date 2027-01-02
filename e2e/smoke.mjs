@@ -254,7 +254,7 @@ try {
     await symbolBtn.click()
     if (!(await itemText.evaluate((e) => e === document.activeElement))) fail('opening the Symbol menu with the mouse should keep the cursor in the text')
     const names = await page.getByRole('menuitem').allTextContents()
-    const expected = ['⌛\uFE0EHourglass (wait)', '²Squared', '↑Arrow up', '↓Arrow down', '←Arrow left', '→Arrow right']
+    const expected = ['⌛\uFE0EHourglass (wait)', '²Squared', '°Degree', '↑Arrow up', '↓Arrow down', '←Arrow left', '→Arrow right']
     if (JSON.stringify(names) !== JSON.stringify(expected)) fail(`Symbol menu items: ${JSON.stringify(names)}`)
     await symbol('Hourglass (wait)').click()
     if ((await md()) !== 'Wait\u231B\uFE0E 5 s') fail(`hourglass at the cursor: ${await md()}`)

@@ -45,8 +45,8 @@ describe('pathAround', () => {
 })
 
 describe('symbols', () => {
-  it('offers the hourglass, squared and four arrows, each with a name', () => {
-    expect(SYMBOLS.map((s) => s.char)).toEqual(['\u231B\uFE0E', '²', '↑', '↓', '←', '→'])
+  it('offers the hourglass, squared, degree and four arrows, each with a name', () => {
+    expect(SYMBOLS.map((s) => s.char)).toEqual(['\u231B\uFE0E', '²', '°', '↑', '↓', '←', '→'])
     for (const s of SYMBOLS) expect(s.label).toMatch(/\w/)
   })
   it('are plain text in markup: stored as typed, in text and inside a button', () => {

@@ -64,6 +64,7 @@ export function pathAround(t: string, i: number): [number, number] | null {
 export const SYMBOLS: readonly { char: string; label: string }[] = [
   { char: '\u231B\uFE0E', label: 'Hourglass (wait)' },
   { char: '\u00B2', label: 'Squared' },
+  { char: '\u00B0', label: 'Degree' },
   { char: '\u2191', label: 'Arrow up' },
   { char: '\u2193', label: 'Arrow down' },
   { char: '\u2190', label: 'Arrow left' },
